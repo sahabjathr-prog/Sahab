@@ -15,7 +15,7 @@ mkdir -p "$T/classes"
 python3 tools/fetch_engine.py "$T"
 cd android
 "$B/aapt" package -f -M AndroidManifest.xml -S res -A assets -I "$API" -F "$T/base.apk"
-java -jar ../tools/ecj-3.38.0.jar -nowarn -8 -proc:none -classpath "$API" -d "$T/classes" Main.java
+java -jar ../tools/ecj-3.38.0.jar -nowarn -8 -proc:none -classpath "$API" -d "$T/classes" Main.java Work.java
 cd "$T"
 "$B/d8" --lib "$API" --min-api 29 classes/app/sahab/video/*.class
 zip -q base.apk classes.dex assets/engine.id

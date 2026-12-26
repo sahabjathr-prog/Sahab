@@ -22,3 +22,18 @@ for n in (1,2,4,8):
   print(n,peak,len(frames.splitlines()),flush=True)
   if n==1:base=frames
   assert frames==base and peak==n
+# Causes the app explains to the user, and "cancel".
+def engine(url,mode='save',**kw):
+ return subprocess.Popen([sys.executable,'-S',os.path.abspath('engine.py'),os.getcwd(),mode,'best',url,'1'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,**kw)
+base=f'http://127.0.0.1:{server.server_port}'
+for url,want in ((base+'/none.mp4','gone'),(base+'/','link'),('http://127.0.0.1:1/a.mp4','net')):
+ p=engine(url);out=p.communicate(timeout=60)[0]
+ print(want,repr(out.splitlines()[-1]),flush=True)
+ assert p.returncode==1 and out.splitlines()[-1]=='FAIL '+want,out
+with tempfile.TemporaryDirectory() as folder:
+ p=engine(base+'/list.m3u8',cwd=folder)
+ for line in p.stdout:
+  if line.startswith('PROGRESS'):break
+ p.terminate();t=time.time();p.communicate(timeout=20)
+ print('cancel',p.returncode,round(time.time()-t,1),flush=True)
+ assert p.returncode not in (0,1) and not os.path.exists(folder+'/clip.mp4')

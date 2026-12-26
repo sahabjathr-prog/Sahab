@@ -1,0 +1,7 @@
+plugins { id 'com.android.library' version '8.7.3' }
+android { namespace 'app.sahab.video'; compileSdk 35; buildToolsVersion '35.0.0'
+ defaultConfig { minSdk 29 }
+ compileOptions { sourceCompatibility 17; targetCompatibility 17 }
+ lint { abortOnError false }
+ testOptions { unitTests { includeAndroidResources = true; all { maxHeapSize='3g'; systemProperty 'robolectric.dependency.repo.url','https://maven-central.storage-download.googleapis.com/maven2'; systemProperty 'robolectric.dependency.repo.id','gmirror'; systemProperty 'out', System.getProperty('out','/tmp'); outputs.upToDateWhen{false}; testLogging.showStandardStreams=true } } } }
+dependencies { testImplementation 'junit:junit:4.13.2'; testImplementation 'org.robolectric:robolectric:4.14.1' }
