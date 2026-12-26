@@ -132,6 +132,28 @@ public class ShotTest{
   f.set(m,1f);((View)m).invalidate();shot(a,"up_bolt",false);f.set(m,0f);
   jobs().clear();call(a,"sync",null,null);idle();Assert.assertEquals(0,(int)flashes.call());
  }
+ /** The logo's lightning as a row of pictures, when FILM names a folder. */
+ @Test public void film()throws Exception{
+  String to=System.getenv("FILM");if(to==null)return;new File(to).mkdirs();
+  for(int mode=2;mode>0;mode--){
+   jobs().clear();Activity a=open(mode,1f);View m=(View)get(a,"mark");m.measure(View.MeasureSpec.makeMeasureSpec(760,1<<30),View.MeasureSpec.makeMeasureSpec(510,1<<30));m.layout(0,0,760,510);
+   Class<?> c=m.getClass();Map<String,java.lang.reflect.Field> f=new HashMap<>();for(String k:new String[]{"power","life","pulse","progress","saved","all","coils","ring","began"}){f.put(k,c.getDeclaredField(k));f.get(k).setAccessible(true);}
+   java.lang.reflect.Method fl=c.getDeclaredMethod("flash",boolean.class),dot=c.getDeclaredMethod("dot",android.graphics.Canvas.class,long.class);fl.setAccessible(true);
+   ((Random)get(a,"random")).setSeed(11+mode);
+   int[] at={20,75,150,200,255};float[] st={},soft={0,.35f,.6f,.7f,.6f,.35f,.12f,0};int from=-999;long ms=1;
+   for(int n=0;n<390;n++){
+    SystemClock.setCurrentTimeMillis(SystemClock.uptimeMillis()+33);
+    for(int k=0;k<at.length;k++)if(at[k]==n){fl.invoke(m,k%3==1);android.animation.ValueAnimator v=(android.animation.ValueAnimator)f.get("pulse").get(m);ms=v.getDuration();v.cancel();from=n;st=k%3==1?new float[]{0,1,.35f,.12f,.05f,.85f,.4f,.15f,0}:new float[]{0,1,.5f,.7f,.3f,.1f,0};}
+    if(n==45)f.get("began").setLong(m,SystemClock.uptimeMillis());
+    if(n>=45&&n<300)f.get("progress").setInt(m,(n-45)*100/254);
+    if(n==300){f.get("progress").setInt(m,-1);f.get("saved").setLong(m,SystemClock.uptimeMillis());from=n;ms=1300;st=soft;f.get("all").setBoolean(m,true);((List<?>)f.get("coils").get(m)).clear();}
+    float x=Math.min(1,(n-from)*33f/ms);float y=0;if(from>=0&&x<1){float q=x*(st.length-1);int i=Math.min(st.length-2,(int)q);y=st[i]+(st[i+1]-st[i])*(q-i);}
+    f.get("power").setFloat(m,y);f.get("life").setFloat(m,from<0?1:x);
+    android.graphics.Bitmap b=android.graphics.Bitmap.createBitmap(760,510,android.graphics.Bitmap.Config.ARGB_8888);android.graphics.Canvas cv=new android.graphics.Canvas(b);cv.drawColor(mode==2?0xff102143:0xff4691cd);m.draw(cv);
+    try(OutputStream o=new FileOutputStream(String.format(Locale.ROOT,"%s/%d_%04d.png",to,mode,n))){b.compress(android.graphics.Bitmap.CompressFormat.PNG,100,o);}
+   }
+  }
+ }
  @Test public void lists()throws Exception{
   Class<?> e=Class.forName("app.sahab.video.Engine");java.lang.reflect.Method l=e.getDeclaredMethod("list",String.class),n=e.getDeclaredMethod("links",CharSequence.class),q=e.getDeclaredMethod("same",String.class);l.setAccessible(true);n.setAccessible(true);q.setAccessible(true);
   Assert.assertEquals("https://www.youtube.com/playlist?list=PLabc_-1",l.invoke(null,"https://youtu.be/abcdefghijk?list=PLabc_-1&si=x"));

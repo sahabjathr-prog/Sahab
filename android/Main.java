@@ -98,9 +98,8 @@ public class Main extends Activity {
     path.quadTo(12,2,14,3.5f);path.lineTo(19.5f,7.5f);path.quadTo(21,8.5f,21,10);
     path.lineTo(21,17);path.quadTo(21,21,17,21);path.lineTo(7,21);path.quadTo(3,21,3,17);path.close();
     c.drawLine(9.5f,16.7f,14.5f,16.7f,p);break;
-   case 1:
-    c.drawLine(12,3,12,14,p);path.moveTo(7,10);path.lineTo(12,15);path.lineTo(17,10);
-    path.moveTo(3,15);path.quadTo(3,21,8,21);path.lineTo(16,21);path.quadTo(21,21,21,15);break;
+   case DOWN: // the sign of the app's icon
+    path.moveTo(6,5.5f);path.lineTo(12,11.5f);path.lineTo(18,5.5f);path.moveTo(6,12.5f);path.lineTo(12,18.5f);path.lineTo(18,12.5f);break;
    case 2:
     c.drawRoundRect(2,4,22,9,2,2,p);
     path.moveTo(4,9);path.lineTo(4,17);path.quadTo(4,21,8,21);path.lineTo(16,21);path.quadTo(20,21,20,17);path.lineTo(20,9);
@@ -271,7 +270,7 @@ public class Main extends Activity {
   }};
   paint[0].run();return s;
  }
- Bitmap sheet,bolts;
+ Bitmap sheet,bolts;float[][] letters;
  final Random random=new Random();
  Mark mark,small;
  class Mark extends ImageView {
@@ -291,25 +290,70 @@ public class Main extends Activity {
     setImageBitmap(Bitmap.createBitmap(sheet,0,night?0:h,sheet.getWidth(),h));
    }else setImageResource(getApplicationInfo().icon);
    setOnClickListener(v->spark());
-   if(bolts==null)try(InputStream data=getAssets().open("bolts.png")){bolts=BitmapFactory.decodeStream(data);}catch(IOException ignored){}
+   if(bolts==null)try(InputStream data=getAssets().open("bolts.png");BufferedReader way=new BufferedReader(new InputStreamReader(getAssets().open("letters.txt")))){
+    letters=new float[2][];
+    for(int k=0;k<2;k++){String[] t=way.readLine().split("[ ,]");letters[k]=new float[t.length];for(int i=0;i<t.length;i++)letters[k][i]=Float.parseFloat(t[i]);}
+    bolts=BitmapFactory.decodeStream(data);
+   }catch(IOException ignored){}
   }
   void spark(){flash(false);}
   void flash(boolean twice){
-   if(twice)play(520+random.nextInt(120),0,1,.35f,.12f,.05f,.85f,.4f,.15f,0);else play(420,0,1,.45f,.62f,.22f,.08f,0);
+   if(progress<0&&fx)rolled=SystemClock.uptimeMillis();
+   if(twice)play(760+random.nextInt(160),0,1,.35f,.12f,.05f,.85f,.4f,.15f,0);else play(560+random.nextInt(140),0,1,.5f,.7f,.3f,.1f,0);
   }
   void play(int ms,float... steps){
    if(!fx||bolts==null||!isShown()||(pulse!=null&&pulse.isRunning()))return;
-   all=false;place=(place+1+random.nextInt(2))%3;run(ms,steps);
+   all=false;place=(place+1+random.nextInt(2))%3;
+   coils.clear();for(int n=random.nextInt(5)==0?0:random.nextInt(3)==0?2:1;n>0;n--)coils.add(new Coil());
+   run(ms,steps);
   }
   /** Saved: light passes softly through the whole cloud, once. */
   void calm(){
+   saved=SystemClock.uptimeMillis();invalidate();
    if(!fx||bolts==null||!isShown())return;
    if(pulse!=null)pulse.cancel();
-   all=true;run(1300,0,.35f,.6f,.7f,.6f,.35f,.12f,0);
+   all=true;coils.clear();run(1300,0,.35f,.6f,.7f,.6f,.35f,.12f,0);
   }
   private void run(int ms,float... steps){
    pulse=android.animation.ValueAnimator.ofFloat(steps);pulse.setDuration(ms);pulse.setInterpolator(new android.view.animation.LinearInterpolator());
-   pulse.addUpdateListener(a->{power=(float)a.getAnimatedValue();invalidate();});pulse.start();
+   pulse.addUpdateListener(a->{power=(float)a.getAnimatedValue();life=a.getAnimatedFraction();invalidate();});pulse.start();
+  }
+  // Stray sparks that coil round a part of the word: before the letter, then lost behind it, then before it again.
+  // Where, how long, how tight and which way are by chance, and the crackle is new with every frame.
+  final List<Coil> coils=new ArrayList<>();float life;
+  final Paint wire=new Paint(Paint.ANTI_ALIAS_FLAG);
+  class Coil{
+   final float[] way=letters[random.nextInt(2)];
+   final int size=way.length/3,span=22+random.nextInt(20),start=4+random.nextInt(Math.max(1,size-span-8)),step=random.nextBoolean()?1:-1;
+   final float turn=(float)(Math.PI*2*(2+random.nextInt(3))/span),phase=random.nextFloat()*6.28f,loose=1.16f+random.nextFloat()*.22f;
+   final Path path=new Path(),stray=new Path();
+   /** life 0..1: it runs along the letter, then goes out from its tail. */
+   void draw(Canvas c,float life){
+    path.rewind();stray.rewind();
+    float head=span*Math.min(1,life*2.6f),tail=span*Math.max(0,life*1.7f-.7f);boolean down=false;
+    for(float t=tail;t<=head;t+=.5f){
+     float at=start+(step>0?t:span-t);int i=(int)at;if(i<1||i>=size-2)continue;float f=at-i;
+     float x=mix(way,i,0,f),y=mix(way,i,1,f),r=mix(way,i,2,f);
+     float dx=way[i*3+3]-way[i*3-3],dy=way[i*3+4]-way[i*3-2],d=(float)Math.hypot(dx,dy);if(d==0)continue;dx/=d;dy/=d;
+     double angle=phase+t*turn;float side=(float)Math.sin(angle)*r*loose,ahead=(float)Math.cos(angle)*r*.45f;
+     // behind the letter only what stands out beyond its edge is seen
+     if(Math.cos(angle)<0&&Math.abs(side)<r*.97f){down=false;continue;}
+     float shake=(random.nextFloat()-.5f)*r*.34f;side+=shake;ahead+=(random.nextFloat()-.5f)*r*.2f;
+     float px=x-dy*side+dx*ahead,py=y+dx*side+dy*ahead;
+     if(down)path.lineTo(px,py);else path.moveTo(px,py);down=true;
+     if(Math.abs(side)>r*1.08f&&random.nextInt(7)==0){
+      float out=Math.signum(side)*r*(.35f+random.nextFloat()*.6f),lean=(random.nextFloat()-.5f)*r;
+      stray.moveTo(px,py);stray.lineTo(px-dy*out*.5f+dx*lean,py+dx*out*.5f+dy*lean);stray.lineTo(px-dy*out+dx*lean*.4f,py+dx*out+dy*lean*.4f);
+     }
+    }
+    float a=Math.min(1,life*9)*Math.min(1,(1-life)*3.2f)*(.72f+.28f*random.nextFloat());
+    line(c,path,a,1);line(c,stray,a*.75f,.6f);
+   }
+   float mix(float[] w,int i,int k,float f){return w[i*3+k]*(1-f)+w[i*3+3+k]*f;}
+   void line(Canvas c,Path p,float a,float thin){
+    int[] color=night?new int[]{0x3a8bff,0x35b4ff,0xf2fdff}:new int[]{0x2f6dff,0x1f62ff,0xffffff};float[] wide={21,10,4.2f},strong={.26f,.8f,1};
+    for(int i=0;i<3;i++){wire.setColor(color[i]);wire.setAlpha((int)(255*a*strong[i]));wire.setStrokeWidth(wide[i]*thin);c.drawPath(p,wire);}
+   }
   }
   final Runnable storm=new Runnable(){public void run(){
    if(!Work.visible||!busy())return;
@@ -321,11 +365,69 @@ public class Main extends Activity {
    if(on==storming)return;storming=on;removeCallbacks(storm);if(on)postDelayed(storm,1200);
   }
   public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);if(f&&storming){removeCallbacks(storm);postDelayed(storm,1200);}}
+  // The dot of the last letter, as in the app's icon: still when idle, falling while something comes down with its
+  // way round it, and a tick for a moment when it is saved.
+  int progress=-1;float ring;long saved,began,rolled=-9999;
+  final Paint disc=new Paint(Paint.ANTI_ALIAS_FLAG);final Path sign=new Path(),hole=new Path();
+  void now(int p){storm(p>=0);if(p!=progress){if(p<0||progress<0){ring=Math.max(0,p);began=SystemClock.uptimeMillis();}progress=p;invalidate();}}
+  void dot(Canvas c,long now){
+   final float r=60;boolean busy=progress>=0;float fresh=(now-saved)/2600f;boolean ok=!busy&&saved>0&&fresh<1;
+   c.save();c.translate(384,604);
+   // it feels the lightning, and calms down with it
+   if(power>0&&!all&&fx){c.translate((random.nextFloat()-.5f)*power*r*.17f,(random.nextFloat()-.5f)*power*r*.13f);c.rotate((random.nextFloat()-.5f)*power*11);}
+   disc.setStyle(Paint.Style.FILL);
+   disc.setShader(new RadialGradient(0,0,r*1.5f,new int[]{0x99ff6a10,0x00ff6a10},new float[]{.6f,1},Shader.TileMode.CLAMP));c.drawCircle(0,0,r*1.5f,disc);
+   disc.setShader(new RadialGradient(-r*.25f,-r*.45f,r*1.6f,new int[]{0xffffa02a,0xffff6a08,0xfff04a00},new float[]{0,.55f,1},Shader.TileMode.CLAMP));c.drawCircle(0,0,r,disc);disc.setShader(null);
+   disc.setStyle(Paint.Style.STROKE);disc.setStrokeCap(Paint.Cap.ROUND);disc.setStrokeJoin(Paint.Join.ROUND);disc.setColor(Color.WHITE);
+   if(busy){
+    ring+=(progress-ring)*(fx?.12f:1);
+    disc.setStrokeWidth(8);disc.setAlpha(80);c.drawCircle(0,0,r+5,disc);disc.setAlpha(255);c.drawArc(-r-5,-r-5,r+5,r+5,-90,Math.max(10,ring*3.6f),false,disc);
+   }
+   disc.setStrokeWidth(r*.2f);
+   if(ok){
+    float grow=fx?Math.min(1,fresh*7):1;sign.rewind();sign.moveTo(-r*.4f,r*.02f);sign.lineTo(-r*.4f+r*.3f*Math.min(1,grow*2),r*.02f+r*.3f*Math.min(1,grow*2));
+    if(grow>.5f)sign.lineTo(-r*.1f+r*.54f*(grow*2-1),r*.32f-r*.62f*(grow*2-1));
+    c.drawPath(sign,disc);
+   }else{
+    hole.rewind();hole.addCircle(0,0,r*.86f,Path.Direction.CW);c.clipPath(hole);
+    // three falls, then the two arrows go once round the ball: over its foot, behind it, and back from its top
+    long beat=busy&&fx?(now-began)%5050:-1;
+    float round=beat>=3900?(beat-3900)/1150f:!busy&&now-rolled<1150?(now-rolled)/1150f:-1;
+    float gap=r*.46f,fall=beat>=0&&round<0?beat%1300/1300f:0;
+    if(round>=0){
+     float at=round*round*(3-2*round)*6.2832f;
+     for(int i=0;i<2;i++){
+      sign.rewind();boolean down=false;
+      for(int k=-8;k<=8;k++){
+       float x=r*.4f*k/8,y=-r*.42f+i*gap+r*.37f*(1-Math.abs(k)/8f),in=(float)Math.sqrt(r*r*.86f-x*x);
+       double angle=Math.asin(Math.max(-1,Math.min(1,y/in)))+at;
+       if(Math.cos(angle)<0){down=false;continue;}
+       y=in*(float)Math.sin(angle);if(down)sign.lineTo(x,y);else sign.moveTo(x,y);down=true;
+      }
+      c.drawPath(sign,disc);
+     }
+    }else for(int i=beat>=0?-2:0;i<2;i++){
+     float y=-r*.42f+(i+fall*2)*gap,far=Math.abs(y+r*.42f-gap*.5f)/gap;
+     disc.setAlpha(beat>=0?(int)(255*Math.max(0,Math.min(1,1.5f-far))):255);
+     sign.rewind();sign.moveTo(-r*.4f,y);sign.lineTo(0,y+r*.37f);sign.lineTo(r*.4f,y);c.drawPath(sign,disc);
+    }
+    disc.setAlpha(255);
+   }
+   c.restore();
+   if((busy||ok||now-rolled<1500)&&fx&&Work.visible&&isShown())postInvalidateDelayed(33);else if(ok)postInvalidateDelayed(2700);
+  }
   protected void onDraw(Canvas c){
-   super.onDraw(c);if(power<=0||bolts==null)return;
+   super.onDraw(c);
+   if(sheet!=null){c.save();c.concat(getImageMatrix());c.scale(getDrawable().getIntrinsicWidth()/1086f,getDrawable().getIntrinsicHeight()/724f);dot(c,SystemClock.uptimeMillis());c.restore();}
+   if((power<=0&&coils.isEmpty())||life>=1||bolts==null)return;
    c.save();c.concat(getImageMatrix());to.set(0,0,getDrawable().getIntrinsicWidth(),getDrawable().getIntrinsicHeight());
    int w=bolts.getWidth()/3,h=bolts.getHeight()/2,y=night?0:h;light.setAlpha((int)(255*power));
    for(int i=0;i<3;i++)if(all||i==place){from.set(i*w,y,(i+1)*w,y+h);c.drawBitmap(bolts,from,to,light);}
+   // too small to be seen in the little logo
+   if(!coils.isEmpty()&&getHeight()>dp(60)){
+    c.scale(to.width()/1086f,to.height()/724f);wire.setStyle(Paint.Style.STROKE);wire.setStrokeJoin(Paint.Join.ROUND);wire.setStrokeCap(Paint.Cap.ROUND);
+    for(Coil k:coils)k.draw(c,life);
+   }
    c.restore();
   }
   protected void onDetachedFromWindow(){removeCallbacks(storm);if(pulse!=null)pulse.cancel();super.onDetachedFromWindow();}
@@ -701,7 +803,7 @@ public class Main extends Activity {
    rest();
   }else for(Card c:cards.values())c.show();
   int p=-1;for(Work.Job j:Work.jobs)if(j.state==Work.RUN&&!j.app())p=j.percent;
-  mark.storm(p>=0);small.storm(p>=0);
+  mark.now(p);small.now(p);
   nav.progress(p);updates();
   if(Work.arrived&&Work.visible){Work.arrived=false;installUpdate();}
  }

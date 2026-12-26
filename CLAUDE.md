@@ -46,6 +46,7 @@ NOT: a browser inside, accounts, breaking a site's protection. Measure: 9 of 10 
 - A real download on the owner's phone is still not confirmed. The `engine` workflow was never run.
 - 4.6 (19) PUBLISHED (release v4.6). The owner confirmed on his phone: the update button works and a download works.
 - 5.0 (20) written, NOT published = stage 3 done: lists (`Job` state ASK, `choice`, `Work.take/news`, `Main.choose`; first 200), a list a single video was shared from (`Engine.list`, «القائمة كلها»), several links at once (`Engine.links`), sites of songs, files (Download/Sahab) and pictures (Pictures/Sahab, only offered when a page has no video), subtitles inside the video (switch `subs`, off; Arabic first). engine.py takes ONE JSON argument now (protocol 3).
+- The dot of the word (`Mark.dot`) = the icon's two arrows: falling, its way round it and a roll round the ball while downloading, a tick when saved, a tremble with lightning. Sparks (`Coil`, way of the letters in assets/letters.txt) coil round the word by chance. FILM=<folder> makes the tests write it as pictures.
 - The logo's lightning comes out of its own folds (`tools/lightning.py` -> assets/bolts.png) and means something: a flash = accepted, now and then = a download is running (alone or two in a row), soft light in all folds = saved.
 - YouTube and SoundCloud themselves are blocked here: lists were tried on made-up pages only.
 - WAITS for the owner: the word to publish 5.0. Then stage 4 (library).

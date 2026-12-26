@@ -55,3 +55,19 @@ for r,row in enumerate(cells):
  for c,i in enumerate(row):out.paste(i,(c*w,r*h))
 
 out.save(root/'bolts.png',optimize=True);print(out.size,(root/'bolts.png').stat().st_size)
+# The way of the letters, for the sparks that coil round them: they are what looks the same by night and by day.
+word=(np.abs(night[...,:3]-day[...,:3]).sum(2)<.75)&(alpha>.95)&(light>.36)
+word=nd.binary_opening(word,iterations=3);lab,n=nd.label(word);sizes=nd.sum(word,lab,range(1,n+1));word=np.isin(lab,1+np.flatnonzero(sizes>4000))
+word=nd.binary_closing(word,iterations=5)&~button
+deepness=nd.distance_transform_edt(word)
+middle=np.where(word,1/(1+deepness)**2,30)
+lines=[]
+for points in (((470,240),(300,222),(172,400),(330,510),(560,400),(668,225)),((588,440),(665,512),(795,440),(800,352),(700,408),(745,255),(830,300),(880,240),(902,170))):
+ p=[]
+ for a,b in zip(points,points[1:]):p+=route_through_array(middle,a[::-1],b[::-1],fully_connected=True,geometric=True)[0]
+ p=np.array(p,float);r=deepness[p[:,0].astype(int),p[:,1].astype(int)]
+ y,x,r=(nd.gaussian_filter1d(v,7,mode='nearest') for v in (p[:,0],p[:,1],r))
+ go=np.r_[0,np.cumsum(np.hypot(np.diff(x),np.diff(y)))];at=np.arange(0,go[-1],6)
+ lines.append(' '.join(f'{np.interp(t,go,x):.0f},{np.interp(t,go,y):.0f},{np.interp(t,go,r):.0f}' for t in at))
+(root/'letters.txt').write_text('\n'.join(lines))
+print([len(l.split()) for l in lines])
