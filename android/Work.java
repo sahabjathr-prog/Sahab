@@ -19,6 +19,9 @@ public class Work extends Service {
   int percent;long length,size;Bitmap pic;Uri uri;String type="video/mp4";
   volatile boolean cancelled;java.lang.Process process;
   void say(String s){line=s;changed();}
+  /** The app's own update: it goes through the same list, but is shown in the settings. */
+  boolean sound(){return "audio".equals(q);}
+  boolean app(){return "app".equals(q);}
   String name(){return title.isEmpty()?Uri.parse(url).getHost():title;}
  }
  static final List<Job> jobs=new CopyOnWriteArrayList<>();
@@ -53,15 +56,24 @@ public class Work extends Service {
  }
  static Job find(String id){for(Job j:jobs)if(j.id.equals(id))return j;return null;}
  static File dir(Context c,Job j){return new File(c.getFilesDir(),"jobs/"+j.id);}
- static int waiting(){int n=0;for(Job j:jobs)if(j.state==WAIT)n++;return n;}
+ static boolean pending(){for(Job j:jobs)if(j.state==WAIT)return true;return false;}
+ static int waiting(){int n=0;for(Job j:jobs)if(j.state==WAIT&&!j.app())n++;return n;}
  /** False when the link is already in the list. */
  static boolean add(Context c,String url,String q){
   load(c);
-  for(Job j:jobs)if(j.url.equals(url)&&j.state!=DONE){if(j.state==FAIL){retry(c,j);return true;}return false;}
+  for(Job j:jobs)if(j.url.equals(url)&&j.state!=DONE){if(j.state==FAIL){j.q=q;retry(c,j);return true;}if(j.q.equals(q))return false;}
   for(Job j:jobs)if(j.state==DONE)jobs.remove(j);
   Job j=new Job();j.id=Long.toString(System.currentTimeMillis(),36)+jobs.size();j.url=url;j.q=q;
   jobs.add(j);keep(c);changed();go(c);return true;
  }
+ static Job update(){for(Job j:jobs)if(j.app())return j;return null;}
+ static void getUpdate(Context c,String name){
+  load(c);Job j=update();
+  if(j!=null){if(j.state==FAIL)retry(c,j);return;}
+  j=new Job();j.id="update";j.q="app";j.url="";j.title=name;jobs.add(0,j);keep(c);changed();go(c);
+ }
+ /** Set when an update is in place and the app is in front: Android's installer opens at once. */
+ static volatile boolean arrived;
  static void retry(Context c,Job j){j.state=WAIT;j.cancelled=false;j.percent=0;j.line="";keep(c);changed();go(c);}
  static void cancel(Context c,Job j){
   if(j.state==RUN){
@@ -79,7 +91,7 @@ public class Work extends Service {
  }
  /** Starts whatever waits. The app must be in front, or Android refuses. */
  static void go(Context c){
-  load(c);if(running||waiting()==0)return;
+  load(c);if(running||!pending())return;
   try{c.startForegroundService(new Intent(c,Work.class).setAction("go"));}catch(RuntimeException ignored){}
  }
 
@@ -144,18 +156,26 @@ public class Work extends Service {
   main.post(()->{
    running=false;
    // one that was added while the last was closing
-   if(!over&&waiting()>0){running=true;main.postDelayed(tick,1000);new Thread(this::loop).start();return;}
+   if(!over&&pending()){running=true;main.postDelayed(tick,1000);new Thread(this::loop).start();return;}
    stopForeground(true);stopSelf();changed();
   });
  }
  void work(Job j){
   int tries=0;boolean renewed=false;
   while(true){
-   try{save(j);tell(j);return;}
+   try{
+    if(j.app()){
+     Engine.update(this,j,dir(this,j));Engine.wipe(dir(this,j));jobs.remove(j);
+     if(visible)arrived=true;else tell(j);
+     return;
+    }
+    save(j);tell(j);return;
+   }
    catch(Throwable e){
     if(over){j.state=WAIT;j.line="";return;}
     if(j.cancelled||e instanceof Engine.Cancelled){jobs.remove(j);Engine.wipe(dir(this,j));return;}
     String kind=Engine.kind(this,e);
+    if(j.app()&&kind.equals("other"))kind=e instanceof java.net.SocketException||e instanceof java.net.SocketTimeoutException||e instanceof java.net.UnknownHostException||e instanceof EOFException||e instanceof java.net.ProtocolException?"net":"app";
     if(kind.equals("net")&&++tries<=5&&back(j,tries))continue;
     if(j.cancelled){jobs.remove(j);Engine.wipe(dir(this,j));return;}
     if((kind.equals("other")||kind.equals("link"))&&!renewed){
@@ -181,20 +201,22 @@ public class Work extends Service {
   JSONObject result=Engine.run(this,j,dir,new int[]{1,4,8}[Math.max(0,Math.min(2,prefs.getInt("speed",1)))]);
   if(!result.optString("title").isEmpty())j.title=result.optString("title");
   File video=null;File[] files=dir.listFiles();
-  if(files!=null)for(File f:files)if(f.getName().matches("clip[.](mp4|webm|mkv|mov|m4v|3gp|ts)"))video=f;
-  if(video==null)throw new Engine.Fail("link");
+  if(files!=null)for(File f:files)if(f.getName().matches("clip[.]("+(j.sound()?"m4a|mp3|aac":"mp4|webm|mkv|mov|m4v|3gp|ts")+")"))video=f;
+  if(video==null)throw new Engine.Fail(j.sound()?"mute":"link");
   String ext=video.getName().substring(5),found=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
-  j.type=(found!=null?found:ext.equals("mkv")?"video/x-matroska":"video/mp4").split(";")[0];
-  j.percent=100;j.say("يحفظ في الجوال…");
+  j.type=j.sound()?ext.equals("mp3")?"audio/mpeg":ext.equals("aac")?"audio/aac":"audio/mp4":(found!=null?found:ext.equals("mkv")?"video/x-matroska":"video/mp4").split(";")[0];
+  j.percent=Math.max(j.percent,90);j.say("يحفظ في الجوال…");
   String name=j.title.isEmpty()?"سحاب "+android.text.format.DateFormat.format("yyyy-MM-dd HH.mm.ss",System.currentTimeMillis()):j.title;
   ContentResolver cr=getContentResolver();ContentValues v=new ContentValues();
-  v.put("_display_name",file(name)+"."+ext);v.put("mime_type",j.type);v.put("relative_path","Movies/Sahab");v.put("is_pending",1);
-  Uri item=cr.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,v);
+  v.put("_display_name",file(name)+"."+ext);v.put("mime_type",j.type);v.put("relative_path",j.sound()?"Music/Sahab":"Movies/Sahab");v.put("is_pending",1);
+  Uri item=cr.insert(j.sound()?MediaStore.Audio.Media.EXTERNAL_CONTENT_URI:MediaStore.Video.Media.EXTERNAL_CONTENT_URI,v);
   if(item==null)throw new IOException();
   try{
    long total=0;
    try(InputStream in=new FileInputStream(video);OutputStream out=cr.openOutputStream(item)){
-    byte[] bytes=new byte[65536];int n;while((n=in.read(bytes))!=-1){if(j.cancelled)throw new Engine.Cancelled();out.write(bytes,0,n);total+=n;}
+    byte[] bytes=new byte[65536];int n;while((n=in.read(bytes))!=-1){if(j.cancelled)throw new Engine.Cancelled();out.write(bytes,0,n);total+=n;
+     int p=90+(int)(total*10/Math.max(1,video.length()));if(p!=j.percent){j.percent=p;j.say("يحفظ في الجوال  "+Engine.mb(total)+" من "+Engine.mb(video.length()));}
+    }
    }
    if(total==0||video.length()!=total)throw new IOException();
    v.clear();v.put("is_pending",0);cr.update(item,v,null,null);
@@ -207,7 +229,7 @@ public class Work extends Service {
   }
   Engine.wipe(dir);
   for(Job x:jobs)if(x.state==DONE)jobs.remove(x);
-  j.uri=item;j.title=name;j.state=DONE;
+  j.percent=100;j.uri=item;j.title=name;j.state=DONE;
  }
  static String file(String name){
   String s=name.replaceAll("[^\\p{L}\\p{N} ._-]","_").trim();
@@ -215,12 +237,17 @@ public class Work extends Service {
  }
  static Intent send(Uri uri,String type){
   Intent i=new Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-  i.setClipData(ClipData.newRawUri("video",uri));return Intent.createChooser(i,"مشاركة الفيديو");
+  i.setClipData(ClipData.newRawUri("video",uri));return Intent.createChooser(i,"مشاركة");
  }
  void tell(Job j){
   if(visible)return;
+  if(j.app()&&j.state!=FAIL){
+   getSystemService(NotificationManager.class).notify("done",7,note(DONE,j.title+" جاهز","المس للتثبيت").setAutoCancel(true).setSmallIcon(android.R.drawable.stat_sys_download_done)
+    .setContentIntent(PendingIntent.getActivity(this,7,new Intent(this,Main.class).setAction("install").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE)).build());
+   return;
+  }
   boolean ok=j.state==DONE;int id=j.id.hashCode();
-  Notification.Builder n=note(DONE,ok?"اكتمل التحميل":"لم يكتمل التحميل",ok?j.name():j.why).setAutoCancel(true).setContentIntent(open(ok?1:0))
+  Notification.Builder n=note(DONE,ok?"اكتمل التحميل":"لم يكتمل التحميل",ok?j.name():j.why).setAutoCancel(true).setContentIntent(open(ok?1:j.app()?2:0))
    .setSmallIcon(ok?android.R.drawable.stat_sys_download_done:android.R.drawable.stat_notify_error);
   if(ok){
    int f=PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT;

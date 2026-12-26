@@ -47,3 +47,18 @@ with tempfile.TemporaryDirectory() as folder:
  frames=subprocess.check_output(['ffmpeg','-loglevel','error','-i',folder+'/clip.mp4','-f','framemd5','-'])
  print('continue',p.returncode,steps[:3],steps[-1],frames==reference,flush=True)
  assert p.returncode==0 and out[-1].startswith('RESULT') and frames==reference
+# Only the sound: AAC is copied untouched, another codec is turned into it, and a mute video says so.
+def sound(url):
+ with tempfile.TemporaryDirectory() as folder:
+  p=subprocess.Popen([sys.executable,'-S',os.path.abspath('engine.py'),os.getcwd(),'save','audio',url,'4'],cwd=folder,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+  out=p.communicate(timeout=60)[0].splitlines();f=folder+'/clip.m4a'
+  codec=subprocess.check_output(['ffprobe','-v','error','-show_entries','stream=codec_name:format=duration','-of','csv=p=0',f],text=True).split() if os.path.exists(f) else None
+  print('sound',p.returncode,out[-1][:60],codec,os.listdir(folder),flush=True)
+  return p.returncode,out[-1],codec
+make=['ffmpeg','-loglevel','error','-y','-f','lavfi','-i','testsrc=d=3:s=160x90','-f','lavfi','-i','sine=d=3']
+subprocess.run(make+['-c:v','mpeg4','-c:a','aac','parallel/aac.mp4'],check=True)
+subprocess.run(make+['-c:v','mpeg4','-c:a','mp3','parallel/mp3.mp4'],check=True)
+subprocess.run(make+['-map','0:v','-c:v','mpeg4','parallel/mute.mp4'],check=True)
+for name in ('aac','mp3'):
+ r=sound(base+f'/{name}.mp4');assert r[0]==0 and r[2][0]=='aac',r
+r=sound(base+'/mute.mp4');assert r[:2]==(1,'FAIL mute'),r

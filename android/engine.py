@@ -26,7 +26,7 @@ def progress(d):
     elif part>=0 and i.get('vcodec')=='none' and len(files)>1:part=.92+part*.08
     print(f'PROGRESS {int(part*100) if part>=0 else -1} {int(n)} {int(total)}',flush=True)
 def after(d):
-    if d['status']=='started' and d.get('postprocessor')=='Merger':print('MERGE',flush=True)
+    if d['status']=='started' and d.get('postprocessor') in ('Merger','ExtractAudio'):print('MERGE',flush=True)
 # The words of Engine.why() in the app; the first one that fits.
 KINDS=(('space',r'no space left|errno 28'),
     ('geo',r'your country|your location|geo.?restrict|not available in your'),
@@ -41,9 +41,11 @@ def kind(e):
         if isinstance(x,GeoRestrictedError):return 'geo'
         if isinstance(x,UnsupportedError):return 'link'
     text=text.lower().replace(url.lower(),'')
+    if sound and re.search(r'requested format|audio codec|no audio',text):return 'mute'
     return next((k for k,p in KINDS if re.search(p,text)),'other')
 # "res" is the short side, so 720 is also right for a video filmed upright: the best up to it, else the nearest above.
-res='res' if quality=='best' else f'res:{int(quality)}'
+sound=quality=='audio'
+res='res' if quality=='best' else 'res:360' if sound else f'res:{int(quality)}'
 opts=dict(concurrent_fragment_downloads=workers,skip_unavailable_fragments=False,noprogress=True,noplaylist=True,playlistend=1,quiet=True,no_warnings=True,socket_timeout=25,retries=3,fragment_retries=5,continuedl=True,
     js_runtimes={'quickjs':{'path':bin+'/libqjs.so'}},ffmpeg_location=bin+'/libffmpeg.so',
     format='bv*+ba/b/bv',format_sort=[res,'ext:mp4:m4a'],merge_output_format='mp4/mkv',
@@ -51,6 +53,10 @@ opts=dict(concurrent_fragment_downloads=workers,skip_unavailable_fragments=False
     outtmpl='clip.%(ext)s',progress_hooks=[progress],postprocessor_hooks=[after])
 def fail(k):
     print('FAIL '+k,flush=True);sys.exit(1)
+# Only the sound: AAC as it is when the site has it (nothing lost, no work for the phone), else turned into it.
+if sound:
+    opts.update(format='ba[acodec^=mp4a]/ba/b',postprocessors=[dict(key='FFmpegExtractAudio',preferredcodec='m4a',preferredquality='160')])
+    opts.pop('merge_output_format')
 try:
     with YoutubeDL(opts) as y:
         d=y.extract_info(url,download=mode=='save')

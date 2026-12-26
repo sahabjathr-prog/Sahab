@@ -90,6 +90,38 @@ public class ShotTest{
   System.out.println("== queue "+f.get(j)+" saved="+app.getSharedPreferences("local",0).getString("queue","")+" notes="+nm.getActiveNotifications().length);
   Assert.assertEquals("fail",f.get(j));Assert.assertFalse((Boolean)get(null,"Work.running"));Assert.assertTrue(nm.getActiveNotifications().length>0);
  }
+ @Test public void update()throws Exception{
+  jobs().clear();Application app=RuntimeEnvironment.getApplication();SharedPreferences p=app.getSharedPreferences("local",0);p.edit().putBoolean("asked",true).putString("update","{\"versionCode\":99,\"versionName\":\"9.9\",\"notes\":\"تحسينات في السرعة.\",\"url\":\"https://e.com/a.apk\",\"sha256\":\"00\"}").commit();
+  Activity a=open(1,1f);View root=a.getWindow().getDecorView();
+  shot(a,"up_dot",false);call(a,"select",int.class,2);idle();
+  Assert.assertNotNull(find(root,"سحاب 9.9 متاح"));shot(a,"up_found",false);
+  find(root,"حدّث الآن").performClick();idle();Assert.assertEquals(1,jobs().size());Assert.assertNotNull(find(root,"إلغاء"));
+  Object j=jobs().get(0);java.lang.reflect.Field f=j.getClass().getDeclaredField("state");f.setAccessible(true);f.set(j,get(null,"Work.RUN"));
+  f=j.getClass().getDeclaredField("percent");f.setAccessible(true);f.set(j,38);f=j.getClass().getDeclaredField("line");f.setAccessible(true);f.set(j,"22 من 58 م.ب");
+  call(a,"sync",null,null);idle();shot(a,"up_run",false);
+  Assert.assertNotNull(find(root,"38%"));
+  call(a,"select",int.class,0);idle();find(root,"صوت فقط").performClick();idle();Assert.assertNotNull(find(root,"سيُحفظ الصوت"));shot(a,"up_sound",false);call(a,"select",int.class,2);
+  jobs().clear();java.io.File x=new java.io.File(app.getFilesDir(),"update/Sahab.apk");x.getParentFile().mkdirs();x.createNewFile();p.edit().putLong("ready",99).commit();
+  call(a,"sync",null,null);idle();Assert.assertNotNull(find(root,"ثبّت الآن"));shot(a,"up_ready",false);
+ }
+ @Test public void resume()throws Exception{ // the second half comes after an interruption, and the file is the same
+  byte[] all=new byte[900000];new Random(1).nextBytes(all);int[] served={0};
+  java.net.ServerSocket s=new java.net.ServerSocket(0);
+  new Thread(()->{try{while(true)try(java.net.Socket x=s.accept()){
+   BufferedReader in=new BufferedReader(new InputStreamReader(x.getInputStream()));int from=0;String l;
+   while((l=in.readLine())!=null&&!l.isEmpty())if(l.startsWith("Range"))from=Integer.parseInt(l.replaceAll("\\D",""));
+   int n=served[0]++;OutputStream o=x.getOutputStream();boolean end=from>=all.length;
+   o.write(("HTTP/1.1 "+(end?"416 End":from>0?"206 Part":"200 OK")+"\r\nConnection: close\r\nContent-Length: "+(end?0:all.length-from)+"\r\n\r\n").getBytes());
+   if(!end)o.write(all,from,n==0?400000:all.length-from);o.flush();x.shutdownOutput();
+  }}catch(IOException e){}}).start();
+  java.net.URL u=new java.net.URL("http://127.0.0.1:"+s.getLocalPort()+"/");
+  File f=File.createTempFile("upd","apk");f.delete();Object j=job("RUN","x",0,"","");
+  java.lang.reflect.Method m=Class.forName("app.sahab.video.Engine").getDeclaredMethod("receive",java.net.HttpURLConnection.class,File.class,j.getClass());m.setAccessible(true);
+  try{m.invoke(null,u.openConnection(),f,j);Assert.fail();}catch(java.lang.reflect.InvocationTargetException e){System.out.println("== cut at "+f.length()+" "+e.getCause());}
+  Assert.assertTrue(f.length()>0&&f.length()<all.length);
+  for(int i=0;i<2;i++){java.net.HttpURLConnection h=(java.net.HttpURLConnection)u.openConnection();h.setRequestProperty("Range","bytes="+f.length()+"-");m.invoke(null,h,f,j);Assert.assertArrayEquals(all,java.nio.file.Files.readAllBytes(f.toPath()));}
+  s.close();
+ }
  @Test public void signature()throws Exception{
   java.lang.reflect.Method m=Class.forName("app.sahab.video.Engine").getDeclaredMethod("signed",byte[].class,byte[].class,java.security.PublicKey.class);m.setAccessible(true);
   for(String k:new String[]{"RSA","EC"}){
@@ -99,7 +131,7 @@ public class ShotTest{
   }
  }
  public static class Fake extends ContentProvider{
-  public boolean onCreate(){return true;}public String getType(android.net.Uri u){return "video/mp4";}
+  public boolean onCreate(){return true;}public String getType(android.net.Uri u){return u.toString().endsWith("2")?"audio/mp4":"video/mp4";}
   public android.database.Cursor query(android.net.Uri u,String[] a,String b,String[] c,String d){return null;}
   public android.net.Uri insert(android.net.Uri u,ContentValues v){return null;}static int deleted;public int delete(android.net.Uri u,String a,String[] b){deleted++;return 1;}public int update(android.net.Uri u,ContentValues v,String a,String[] b){return 0;}
  }

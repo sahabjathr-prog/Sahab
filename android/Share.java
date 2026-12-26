@@ -17,7 +17,7 @@ public class Share extends Activity {
    startActivity(new Intent(this,Main.class).setAction(p.getInt("now",1)==0?"fill":"add").putExtra("link",link).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP));
   else{
    boolean busy=Work.running;
-   Toast.makeText(this,!Work.add(this,link,Main.quality(p))?"هذا الرابط في قائمة التحميل.":busy?"أُضيف إلى قائمة التحميل.":"بدأ التحميل في سحاب.",Toast.LENGTH_SHORT).show();
+   Toast.makeText(this,!Work.add(this,link,Main.quality(p))?"هذا الرابط في قائمة التحميل.":busy?"أُضيف إلى قائمة التحميل.":Main.quality(p).equals("audio")?"بدأ تحميل الصوت في سحاب.":"بدأ التحميل في سحاب.",Toast.LENGTH_SHORT).show();
   }
   finish();
  }

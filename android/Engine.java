@@ -36,6 +36,10 @@ class Engine {
    case "geo":return "الفيديو غير متاح في بلدك.";
    case "live":return "هذا بث مباشر. حمّله بعد انتهائه.";
    case "drm":return "الفيديو محمي ولا يمكن تحميله.";
+   case "wifi":return "اتصل بشبكة Wi-Fi، أو أوقف خيار «عبر Wi-Fi فقط».";
+   case "bad":return "رُفض التحديث لأن الملف أو توقيعه غير صحيح.";
+   case "app":return "تعذّر تنزيل التحديث.";
+   case "mute":return "لا يوجد صوت في هذا الفيديو.";
    case "link":return "لم أجد فيديو في هذا الرابط.";
    default:return "تعذّر جلب الفيديو من هذا الموقع.";
   }
@@ -72,8 +76,19 @@ class Engine {
   File dir=new File(c.getFilesDir(),"runtime2"),marker=new File(dir,"ready-"+asset(c,"engine.id"));
   if(marker.exists())return dir;
   wipe(dir);
-  if(job!=null)job.say("يجهّز محرك التحميل للمرة الأولى…");
-  unzip(c.getAssets().open("runtime.zip"),dir,job);
+  long all;try(android.content.res.AssetFileDescriptor d=c.getAssets().openFd("runtime.zip")){all=d.getLength();}catch(IOException e){all=0;}
+  long size=all;
+  // the only step with its own way from 0 to 100: once after an installation
+  unzip(new FilterInputStream(c.getAssets().open("runtime.zip")){
+   long done;int shown=-1;
+   int seen(int n){
+    if(n>0)done+=n;int now=size>0?(int)Math.min(100,done*100/size):0;
+    if(job!=null&&now!=shown){shown=now;job.percent=now;job.say("يجهّز المحرك، مرة واحدة فقط");}
+    return n;
+   }
+   public int read(byte[] b,int o,int l)throws IOException{return seen(super.read(b,o,l));}
+  },dir,job);
+  if(job!=null)job.percent=0;
   try(BufferedReader r=new BufferedReader(new FileReader(new File(dir,"links")))){
    String line;while((line=r.readLine())!=null){
     String[] a=line.split("\t");File f=new File(dir,a[0]);f.delete();android.system.Os.symlink(a[1],f.getPath());
@@ -96,7 +111,7 @@ class Engine {
   HttpURLConnection h=(HttpURLConnection)new URL(url).openConnection();
   try{
    h.setConnectTimeout(12000);h.setReadTimeout(30000);h.setUseCaches(false);
-   if(h.getResponseCode()!=200)throw new FileNotFoundException();
+   int code=h.getResponseCode();if(code==404)throw new FileNotFoundException();if(code!=200)throw new IOException();
    ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[65536];int n;
    try(InputStream in=h.getInputStream()){while((n=in.read(buf))!=-1){if(out.size()+n>limit)throw new IOException();out.write(buf,0,n);}}
    return out.toByteArray();
@@ -133,6 +148,71 @@ class Engine {
   }catch(Exception e){return false;}finally{wipe(tmp);}
  }
 
+ // ---- a new version of the app
+ /** Opens an address over HTTPS only, following redirections, from byte "from" on. */
+ static HttpURLConnection open(String url,long from,android.net.Network net)throws IOException{
+  for(int i=0;i<6;i++){
+   URL u=new URL(url);
+   if(!"https".equals(u.getProtocol())||u.getUserInfo()!=null)throw new Fail("bad");
+   HttpURLConnection h=(HttpURLConnection)(net==null?u.openConnection():net.openConnection(u));
+   h.setInstanceFollowRedirects(false);h.setConnectTimeout(12000);h.setReadTimeout(20000);h.setUseCaches(false);
+   h.setRequestProperty("Accept-Encoding","identity");
+   if(from>0)h.setRequestProperty("Range","bytes="+from+"-");
+   int code=h.getResponseCode();
+   if(code<300||code>=400)return h;
+   url=new URL(u,h.getHeaderField("Location")).toString();h.disconnect();
+  }
+  throw new IOException();
+ }
+ /** Adds what comes to the file; what is there already is kept only if the server goes on from it. */
+ static void receive(HttpURLConnection h,File f,Work.Job job)throws IOException{
+  try{
+   int code=h.getResponseCode();long done=code==206?f.length():0,all=done+Math.max(0,h.getContentLengthLong());
+   if(code==416)return; // it was all here
+   if(code!=200&&code!=206)throw new Fail("app");
+   if(all>(250L<<20))throw new Fail("bad");
+   try(InputStream in=h.getInputStream();OutputStream out=new FileOutputStream(f,code==206)){
+    byte[] buf=new byte[65536];int n,shown=-1;
+    while((n=in.read(buf))!=-1){
+     if(job.cancelled)throw new Cancelled();
+     done+=n;if(done>(250L<<20))throw new Fail("bad");
+     out.write(buf,0,n);
+     int now=all>0?(int)(done*100/all):0;
+     if(now!=shown){shown=now;job.percent=now;job.say(mb(done)+" من "+mb(all));}
+    }
+   }
+   if(done<all)throw new EOFException();
+  }finally{h.disconnect();}
+ }
+ static File ready(Context c){return new File(c.getFilesDir(),"update/Sahab.apk");}
+ /** Downloads the update of job into place, after checking its fingerprint, its number and the studio's signature. */
+ static void update(Context c,Work.Job job,File dir)throws Exception{
+  SharedPreferences p=c.getSharedPreferences("local",0);JSONObject u=new JSONObject(p.getString("update","{}"));
+  android.net.Network net=null;
+  if(p.getInt("wifi",1)==1){
+   android.net.ConnectivityManager cm=c.getSystemService(android.net.ConnectivityManager.class);
+   net=cm.getActiveNetwork();android.net.NetworkCapabilities caps=cm.getNetworkCapabilities(net);
+   if(caps!=null&&!caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI))throw new Fail("wifi");
+  }
+  dir.mkdirs();long next=u.getLong("versionCode");File f=new File(dir,next+".apk");
+  File[] old=dir.listFiles();if(old!=null)for(File x:old)if(!x.equals(f))x.delete();
+  job.say("يتصل…");
+  receive(open(u.getString("url"),f.length(),net),f,job);
+  job.say("يتحقق من التحديث…");
+  try{
+   java.security.MessageDigest d=java.security.MessageDigest.getInstance("SHA-256");
+   try(InputStream in=new FileInputStream(f)){byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)d.update(b,0,n);}
+   StringBuilder hex=new StringBuilder();for(byte b:d.digest())hex.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
+   android.content.pm.PackageManager pm=c.getPackageManager();int flags=android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES;
+   android.content.pm.PackageInfo self=pm.getPackageInfo(c.getPackageName(),flags),info=pm.getPackageArchiveInfo(f.getPath(),flags);
+   if(!hex.toString().equalsIgnoreCase(u.getString("sha256"))||info==null||!c.getPackageName().equals(info.packageName)||info.getLongVersionCode()!=next||next<=self.getLongVersionCode()||info.signingInfo==null||
+    !java.util.Arrays.equals(info.signingInfo.getApkContentsSigners(),self.signingInfo.getApkContentsSigners()))throw new Fail("bad");
+  }catch(Fail e){f.delete();throw e;}
+  File to=ready(c);to.getParentFile().mkdirs();to.delete();
+  if(!f.renameTo(to))throw new IOException();
+  p.edit().putLong("ready",next).commit();
+ }
+
  // ---- running
  static String mb(long n){return n>=1L<<30?String.format(java.util.Locale.ROOT,"%.1f ج.ب",n/1073741824f):Math.max(1,Math.round(n/1048576f))+" م.ب";}
  /** Downloads job.url into dir. What was fetched before an interruption is kept and continued. */
@@ -164,11 +244,11 @@ class Engine {
      if(a.length!=3)continue;
      try{
       int now=Integer.parseInt(a[0]);long done=Long.parseLong(a[1]),all=Long.parseLong(a[2]);
-      if(now>=0)job.percent=Math.max(job.percent,now);
+      if(now>=0)job.percent=Math.max(job.percent,now*9/10); // the last tenth is saving into the phone
       job.say(all>0?mb(done)+" من "+mb(all):mb(done));
      }catch(NumberFormatException ignored){}
     }
-    else if(l.startsWith("MERGE")&&!job.cancelled)job.say("يجمع الصورة والصوت…");
+    else if(l.startsWith("MERGE")&&!job.cancelled)job.say(job.sound()?"يجهّز ملف الصوت…":"يجمع الصورة والصوت…");
    }
    int code=p.waitFor();
    if(job.cancelled)throw new Cancelled();

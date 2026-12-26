@@ -1,6 +1,6 @@
 # سحاب (Sahab): notes for Claude
 
-Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 4.5 (versionCode 18), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
+Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 4.6 (versionCode 19), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
 
 ## Rules
 - Always reply to the owner in Arabic, short and in plain words.
@@ -36,7 +36,7 @@ Arabic Android app that downloads videos and files on the phone itself (yt-dlp, 
 ## Plan (approved 2026-12-26, one after another)
 1. Trust: buttons instead of menus, new home + archive, engine that renews itself, «أبلغنا» (mail to support@jathr.studio). WRITTEN in 4.5.
 2. One touch: share = download at once, a list of links, continue after an interruption. WRITTEN in 4.5.
-3. (5.0) sound only, playlists, subtitles, pictures and other files.
+3. (5.0) sound only (WRITTEN in 4.6: fifth quality cell, a note), playlists, subtitles, pictures and other files.
 4. (5.x) library: search, folders, a player that remembers the place, shrinking for WhatsApp, storage reminder.
 5. Reach: own page (Google Play forbids YouTube downloaders), a line on content rights, no ads. Check Google's developer verification for apps outside the store.
 NOT: a browser inside, accounts, breaking a site's protection. Measure: 9 of 10 shared links saved at the first try before stage 3.
@@ -44,4 +44,5 @@ NOT: a browser inside, accounts, breaking a site's protection. Measure: 9 of 10 
 ## NOW (2026-12-26)
 - 4.5 (18) PUBLISHED on the owner's word (release v4.5 from build 52008518897), the first public release, to try the update button. Checked: file, SHA-256 and signature are right.
 - A real download on the owner's phone is still not confirmed. The `engine` workflow was never run.
-- WAITS for the owner: did the update arrive inside the app; did a download work. Then stage 3 (5.0).
+- 4.6 (19) written, NOT published: the app's own update is a job of the same list (`Job.app()`, `Engine.update`): bar, cancel, in the background, continues after a cut, «ثبّت الآن», a dot on the settings sign; progress for unpacking the engine and for saving; sound only (m4a into Music/Sahab, `Job.sound()`).
+- WAITS for the owner: did a download work on the phone; the word to publish 4.6. The new update bar is first seen when updating FROM 4.6.
