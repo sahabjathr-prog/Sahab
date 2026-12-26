@@ -24,4 +24,5 @@ Arabic Android app that downloads videos and files on the phone itself (yt-dlp, 
 
 ## NOW (2026-12-26)
 - 4.2 (16) written: the build fetches the engine itself (yt-dlp 2026.12.12). NOT tried on a phone, NOT published.
-- WAITS for the owner: the two signing secrets, then trying the signed APK over 4.1.
+- Both signing secrets are set and right: build run 52002296890 made the signed 4.2 (artifact `Sahab`, kept until 2027-01-25).
+- WAITS for the owner: trying it over 4.1 on the phone. If fine and on the owner's word: run `release` with 52002296890.
