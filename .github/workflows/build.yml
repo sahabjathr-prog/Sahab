@@ -1,0 +1,72 @@
+# Builds Sahab. With the two secrets below the APK is signed and kept as the run's artifact "Sahab" for the owner to try.
+# It never reaches users: publishing is the separate "release" workflow.
+#   SAHAB_KEY_B64   the original PKCS12 key, as base64 text
+#   SAHAB_KEY_PASS  its password
+name: build
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: sudo apt-get update -qq && sudo apt-get install -yqq ffmpeg
+      - run: bash tests/run.sh
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SIGNED: ${{ secrets.SAHAB_KEY_B64 != '' && secrets.SAHAB_KEY_PASS != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 21}
+      - name: Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0' >/dev/null || true
+          test -r "$ANDROID_HOME/platforms/android-35/android.jar"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+      - name: Build without a key
+        if: env.SIGNED != 'true'
+        run: |
+          bash build.sh
+          echo "::warning::Built but not signed: the secrets SAHAB_KEY_B64 and SAHAB_KEY_PASS are not set."
+      - name: Build and sign
+        if: env.SIGNED == 'true'
+        env:
+          KEY: ${{ secrets.SAHAB_KEY_B64 }}
+          PASS: ${{ secrets.SAHAB_KEY_PASS }}
+        run: |
+          export SAHAB_KEY="$RUNNER_TEMP/key.p12"
+          trap 'rm -f "$SAHAB_KEY"' EXIT
+          umask 077
+          printf %s "$KEY" | base64 -di > "$SAHAB_KEY"
+          bash build.sh
+      - name: Release data (refuses any key but the original)
+        if: env.SIGNED == 'true'
+        run: |
+          v=$(aapt dump badging out/Sahab.apk | sed -n "s/.*versionName='\([0-9.]*\)'.*/\1/p" | head -1)
+          python3 tools/release.py out/Sahab.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/v$v/Sahab.apk" "$(cat release/notes.txt)" > out/sahab.json
+          python3 tools/check.py out/Sahab.apk out/sahab.json
+          cat out/sahab.json
+      - uses: actions/upload-artifact@v4
+        if: env.SIGNED == 'true'
+        with:
+          name: Sahab
+          path: |
+            out/Sahab.apk
+            out/sahab.json
+          compression-level: 0
+          retention-days: 30
+          if-no-files-found: error

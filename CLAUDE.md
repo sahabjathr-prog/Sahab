@@ -1,6 +1,6 @@
 # سحاب (Sahab): notes for Claude
 
-Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 4.1 (versionCode 15), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
+Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 4.2 (versionCode 16), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
 
 ## Rules
 - Always reply to the owner in Arabic, short and in plain words.
@@ -18,8 +18,10 @@ Arabic Android app that downloads videos and files on the phone itself (yt-dlp, 
 ## Release
 - The app reads `releases/latest/download/sahab.json` from this repository. A release carries `Sahab.apk` + `sahab.json` with these exact names.
 - Updates install only when signed with the original key (certificate SHA-256 in README-AR.md). The key is with the owner, not here.
+- `build` workflow (each push to main, or by hand): tests + APK. With the secrets `SAHAB_KEY_B64` and `SAHAB_KEY_PASS` it signs and keeps the APK 30 days as the run's artifact `Sahab`, for the owner only to try.
+- `release` workflow (by hand, input = the build run's number) publishes that same APK to ALL users. Only on the owner's explicit word, after trying it on the phone.
+- For a new version: raise versionCode + versionName in AndroidManifest.xml, add a line to the change log in Main.java, write one line in `release/notes.txt`.
 
 ## NOW (2026-12-26)
-- Source of 4.1 imported; the build now fetches the engine itself (yt-dlp 2026.12.12) and works on Linux without `Sahab.apk`. `tests/run.sh` passes.
-- NOT tried on a phone yet. Nothing released from this repository.
-- NEXT (proposed): GitHub Actions build, with the signing key as a repository secret; then the owner tries it over the installed 4.1. Raise versionCode before any release.
+- 4.2 (16) written: the build fetches the engine itself (yt-dlp 2026.12.12). NOT tried on a phone, NOT published.
+- WAITS for the owner: the two signing secrets, then trying the signed APK over 4.1.

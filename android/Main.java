@@ -269,7 +269,7 @@ public class Main extends Activity {
   brand.setScaleType(ImageView.ScaleType.FIT_CENTER);brand.setPadding(dp(12),dp(6),dp(12),dp(6));
   card.addView(brand,-1,dp(90));
   add(card,button("سجل التغييرات",false,()->new AlertDialog.Builder(this).setTitle(styled("سجل التغييرات",bold))
-   .setMessage(styled("4.1   ربط التحديثات بمستودع سحاب على GitHub\n\n4.0   التحقق من التحديثات ومعلومات جذر ستوديو\n\n3.9   التحميل المتوازي وتنظيم الإعدادات\n\n3.8   أيقونة التطبيق الجديدة\n\n3.7   حركة التنقل ووميض الشعار",medium)).setPositiveButton("إغلاق",null).show()),0);
+   .setMessage(styled("4.2   محرك تحميل أحدث يدعم تغيّرات المواقع\n\n4.1   ربط التحديثات بمستودع سحاب على GitHub\n\n4.0   التحقق من التحديثات ومعلومات جذر ستوديو\n\n3.9   التحميل المتوازي وتنظيم الإعدادات\n\n3.8   أيقونة التطبيق الجديدة\n\n3.7   حركة التنقل ووميض الشعار",medium)).setPositiveButton("إغلاق",null).show()),0);
   LinearLayout box=group("تحديثات سحاب");
   setting(box,"auto","فحص يومي عند فتح التطبيق",null,1);
   setting(box,"wifi","تنزيل التحديث عبر Wi-Fi فقط",null,1);

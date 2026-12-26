@@ -1,0 +1,29 @@
+# Publishes to ALL users the exact APK that a "build" run made, after the owner has tried it.
+# Run it by hand with that run's number (the digits at the end of the run's address).
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The number of the build run to publish
+        required: true
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ inputs.run }}
+    steps:
+      - run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          read -r name branch sha result < <(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq '"\(.name) \(.head_branch) \(.head_sha) \(.conclusion)"')
+          [ "$name $branch $result" = "build main success" ]
+          gh run download "$RUN" -n Sahab -D .
+          [ "$(sha256sum Sahab.apk | cut -d' ' -f1)" = "$(jq -r .sha256 sahab.json)" ]
+          v=$(jq -r .versionName sahab.json)
+          gh release create "v$v" Sahab.apk sahab.json --target "$sha" --title "سحاب $v" --notes "$(jq -r .notes sahab.json)" --latest

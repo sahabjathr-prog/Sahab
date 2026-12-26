@@ -41,3 +41,6 @@
     python3 tools/release.py out/Sahab.apk https://github.com/sahabjathr-prog/Sahab/releases/download/v4.2/Sahab.apk "تحسينات الإصدار" > out/sahab.json
 
 ارفع الملفين من out بوسم v4.2. بعد النشر افحص البصمة والتوقيع وجرّب التحديث من هاتف يحمل الإصدار السابق.
+
+## البناء على GitHub
+كل تعديل على الفرع main يبني التطبيق ويفحصه. عند إضافة السرّين SAHAB_KEY_B64 (ملف المفتاح بصيغة base64) وSAHAB_KEY_PASS (كلمة مروره) في Settings ثم Secrets and variables ثم Actions تُوقَّع النسخة وتُحفظ 30 يومًا في صفحة التشغيل باسم Sahab للتجربة. النشر للمستخدمين يدوي من تشغيل release برقم تشغيل البناء الذي جُرّب.
