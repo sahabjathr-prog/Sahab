@@ -3,8 +3,8 @@ set -eu
 cd "$(dirname "$0")/.."
 mkdir -p out
 t=$(mktemp -d "$PWD/out/test.XXXXXX")
-unzip -p release/Sahab.apk assets/runtime.zip > "$t/runtime.zip"
-unzip -q "$t/runtime.zip" 'yt_dlp/*' 'yt_dlp_ejs/*' 'certifi/*' -d "$t"
+python3 tools/fetch_engine.py "$t/engine"
+unzip -q "$t/engine/assets/runtime.zip" 'yt_dlp/*' 'yt_dlp_ejs/*' 'certifi/*' -d "$t"
 cp android/engine.py tests/check.py "$t"
 cp -r tests/parallel "$t"
 ln -s "$(command -v ffmpeg)" "$t/libffmpeg.so"

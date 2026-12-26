@@ -1,0 +1,68 @@
+"""python3 tools/fetch_engine.py DIR
+Fetches the download engine from its original sources into DIR, ready to be added to the APK:
+  DIR/lib/arm64-v8a/lib{python,qjs,ffmpeg,ffprobe}.so
+  DIR/assets/runtime.zip   Python, FFmpeg libraries, yt-dlp, certificates and android/engine.py
+  DIR/assets/engine.id     fingerprint of runtime.zip: a new one makes phones unpack the engine again
+Every file is pinned by version and SHA-256. Downloads are kept in out/cache.
+To update yt-dlp change its three wheels below (link and SHA-256 are on pypi.org).
+yt-dlp-ejs must be the version that yt-dlp asks for.
+"""
+import hashlib,io,os,stat,sys,urllib.request,zipfile
+from pathlib import Path
+MAVEN='https://repo1.maven.org/maven2/io/github/junkfood02/youtubedl-android/'
+PYPI='https://files.pythonhosted.org/packages/'
+SOURCES=dict(
+ library=(MAVEN+'library/0.18.1/library-0.18.1.aar','579b5fb480892b1abc2b218c2089699d52759cc8d7ba256bf876453f0365faef'),
+ ffmpeg=(MAVEN+'ffmpeg/0.18.1/ffmpeg-0.18.1.aar','0a87ffa6cf912b0fe76c1a99b9107f543ee2f247935fae2c71f0822eb7bc5f49'),
+ yt_dlp=(PYPI+'c8/b0/648ddb4e9c0a03af66f85e363f8034def1ca281c48e73118238e00676299/yt_dlp-2026.12.12-py3-none-any.whl','76b13e5485f34841bf10807be1103bb9d8e0551c0aef9aedbfd0e8eb69d9d974'),
+ yt_dlp_ejs=(PYPI+'96/5b/283da7401a1450e3da44781dc95c6877ffb66769094e4cccf2a3f5443a66/yt_dlp_ejs-0.9.0-py3-none-any.whl','26645e3c6ef8cf9fe1ecd99fbbc56c4e2571ee00d0e405bf042b8ceeed55659b'),
+ certifi=(PYPI+'6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl','7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f'))
+ROOT=Path(__file__).resolve().parents[1]
+CACHE=ROOT/'out'/'cache'
+JNI='jni/arm64-v8a/'
+
+def fetch(name):
+ url,sha=SOURCES[name];path=CACHE/url.rsplit('/',1)[1]
+ if path.exists():
+  data=path.read_bytes()
+  if hashlib.sha256(data).hexdigest()==sha:return zipfile.ZipFile(io.BytesIO(data))
+ print('Fetching',path.name,file=sys.stderr)
+ with urllib.request.urlopen(url,timeout=120) as r:data=r.read()
+ if hashlib.sha256(data).hexdigest()!=sha:sys.exit(f'SHA-256 mismatch: {url}')
+ CACHE.mkdir(parents=True,exist_ok=True)
+ part=path.with_name(path.name+'.part');part.write_bytes(data);os.replace(part,path)
+ return zipfile.ZipFile(io.BytesIO(data))
+
+def main(target):
+ library,ffmpeg=fetch('library'),fetch('ffmpeg')
+ libs=target/'lib'/'arm64-v8a';libs.mkdir(parents=True,exist_ok=True)
+ for z,names in ((library,('python','qjs')),(ffmpeg,('ffmpeg','ffprobe'))):
+  for n in names:(libs/f'lib{n}.so').write_bytes(z.read(f'{JNI}lib{n}.so'))
+ files,links={},{}
+ for z,name in ((library,'python'),(ffmpeg,'ffmpeg')):
+  inner=zipfile.ZipFile(io.BytesIO(z.read(f'{JNI}lib{name}.zip.so')))
+  for i in inner.infolist():
+   if i.is_dir() or i.filename.endswith('.a'):continue
+   path=f'{name}/{i.filename}';data=inner.read(i)
+   if stat.S_ISLNK(i.external_attr>>16):links[path]=data.decode()
+   else:files[path]=data
+ for name in ('yt_dlp','yt_dlp_ejs','certifi'):
+  z=fetch(name)
+  for i in z.infolist():
+   if not i.is_dir() and (i.filename.startswith(name+'/') or '/licenses/' in i.filename):files[i.filename]=z.read(i)
+ files['engine.py']=(ROOT/'android'/'engine.py').read_bytes()
+ # Android cannot store links inside an APK: Main.java creates them from this list.
+ files['links']=''.join(f'{p}\t{t}\n' for p,t in sorted(links.items())).encode()
+ assets=target/'assets';assets.mkdir(parents=True,exist_ok=True)
+ h=hashlib.sha256()
+ with zipfile.ZipFile(assets/'runtime.zip','w',zipfile.ZIP_DEFLATED,compresslevel=9) as out:
+  for path in sorted(files):
+   h.update(f'{path}\0{len(files[path])}\0'.encode());h.update(files[path])
+   info=zipfile.ZipInfo(path);info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=0o644<<16
+   out.writestr(info,files[path],compresslevel=9)
+ (assets/'engine.id').write_text(h.hexdigest()[:16])
+ print('Engine',h.hexdigest()[:16],len(files),'files',len(links),'links',file=sys.stderr)
+
+if __name__=='__main__':
+ if len(sys.argv)!=2:sys.exit(__doc__)
+ main(Path(sys.argv[1]).resolve())

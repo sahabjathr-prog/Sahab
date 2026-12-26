@@ -10,7 +10,8 @@ Arabic Android app that downloads videos and files on the phone itself (yt-dlp, 
 
 ## Map
 - `android/Main.java`: the whole interface, archive, settings, update check. Plain Java, no Gradle.
-- `android/engine.py`: runs yt-dlp. After changing the engine, rename the `ready39` marker in Main.java so phones unpack it again.
+- `android/engine.py`: runs yt-dlp. Phones unpack the engine again by themselves when its fingerprint (`assets/engine.id`) changes.
+- `tools/fetch_engine.py`: fetches the engine from Maven Central and PyPI, pinned by version + SHA-256 (update yt-dlp here).
 - `build.sh`: the build (SDK platform 35, build-tools 35.0.0, bundled ECJ). `tools/`: checks and release data. `tests/`: parallel download test.
 - `legacy-web/`: old web prototype, not used by the app.
 
@@ -19,6 +20,6 @@ Arabic Android app that downloads videos and files on the phone itself (yt-dlp, 
 - Updates install only when signed with the original key (certificate SHA-256 in README-AR.md). The key is with the owner, not here.
 
 ## NOW (2026-12-26)
-- Source of 4.1 imported here. Nothing built or released from this repository yet.
-- `release/Sahab.apk` is NOT in the repository, and `build.sh` + `tools/check.py` need it (they take the engine from it), so the build does not run yet.
-- NEXT (proposed, not started): make the build fetch the engine itself: youtubedl-android 0.18.1 `library` + `ffmpeg` from Maven Central (io.github.junkfood02) and yt-dlp; then a GitHub Actions build, with the key as a repository secret.
+- Source of 4.1 imported; the build now fetches the engine itself (yt-dlp 2026.12.12) and works on Linux without `Sahab.apk`. `tests/run.sh` passes.
+- NOT tried on a phone yet. Nothing released from this repository.
+- NEXT (proposed): GitHub Actions build, with the signing key as a repository secret; then the owner tries it over the installed 4.1. Raise versionCode before any release.

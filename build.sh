@@ -10,18 +10,18 @@ API=$(realpath "$API")
 mkdir -p out
 base=$PWD
 T=$(mktemp -d "$PWD/out/build.XXXXXX")
+trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/classes"
-python3 tools/check.py
-unzip -q release/Sahab.apk assets/runtime.zip 'lib/*' -d "$T"
+python3 tools/fetch_engine.py "$T"
 cd android
-zip -q "$T/assets/runtime.zip" engine.py
 "$B/aapt" package -f -M AndroidManifest.xml -S res -A assets -I "$API" -F "$T/base.apk"
 java -jar ../tools/ecj-3.38.0.jar -nowarn -8 -proc:none -classpath "$API" -d "$T/classes" Main.java
 cd "$T"
 "$B/d8" --lib "$API" --min-api 29 classes/app/sahab/video/*.class
-zip -q base.apk classes.dex
+zip -q base.apk classes.dex assets/engine.id
 zip -q -0 base.apk assets/runtime.zip lib/arm64-v8a/*.so
 "$B/zipalign" -f 4 base.apk aligned.apk
+python3 "$base/tools/check.py" aligned.apk
 if [ -z "${SAHAB_KEY:-}" ]; then
  cp aligned.apk "$base/out/Sahab-unsigned.apk"
  echo "Unsigned APK in out/. Supply SAHAB_KEY to sign."

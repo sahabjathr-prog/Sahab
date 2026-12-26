@@ -552,9 +552,16 @@ public class Main extends Activity {
    if(manual||!previous.equals(url)){previous=url;input.setText(url);input.setSelection(0);}
   }else if(manual)status.setText("لم أجد رابطًا في النص.");
  }
+ void wipe(File f){
+  File[] files=java.nio.file.Files.isSymbolicLink(f.toPath())?null:f.listFiles();
+  if(files!=null)for(File x:files)wipe(x);
+  f.delete();
+ }
  synchronized File runtime() throws Exception {
-  File dir=new File(getFilesDir(),"runtime2"),marker=new File(dir,"ready39");
+  String id;try(BufferedReader r=new BufferedReader(new InputStreamReader(getAssets().open("engine.id")))){id=r.readLine();}
+  File dir=new File(getFilesDir(),"runtime2"),marker=new File(dir,"ready-"+id);
   if(marker.exists())return dir;
+  wipe(dir);
   runOnUiThread(()->status.setText("جارٍ تجهيز محرك التحميل…"));
   dir.mkdirs();
   try(java.util.zip.ZipInputStream z=new java.util.zip.ZipInputStream(new BufferedInputStream(getAssets().open("runtime.zip")))){
