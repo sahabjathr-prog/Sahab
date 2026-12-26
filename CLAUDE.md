@@ -42,5 +42,6 @@ Arabic Android app that downloads videos and files on the phone itself (yt-dlp, 
 NOT: a browser inside, accounts, breaking a site's protection. Measure: 9 of 10 shared links saved at the first try before stage 3.
 
 ## NOW (2026-12-26)
-- 4.5 (18) written, tests pass, drawn on the computer; NOT tried on a phone. NOTHING is published. A real download on the owner's phone is still not confirmed for any version since 4.2.
-- WAITS for the owner: trying 4.5; the word to publish (`release` with the build's run number). Then stage 3.
+- 4.5 (18) PUBLISHED on the owner's word (release v4.5 from build 52008518897), the first public release, to try the update button. Checked: file, SHA-256 and signature are right.
+- A real download on the owner's phone is still not confirmed. The `engine` workflow was never run.
+- WAITS for the owner: did the update arrive inside the app; did a download work. Then stage 3 (5.0).
