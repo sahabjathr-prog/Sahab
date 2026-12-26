@@ -12,7 +12,7 @@ import org.json.*;
 
 /** The one player of the app. The pages only show it and give it orders; for a sound the service keeps it going with the screen off. */
 public class Play extends Service{
- static class Track{Uri uri;String name="",type="",url="";int item;long length;boolean sound(){return type.startsWith("audio");}}
+ static class Track{Uri uri;String name="",type="",url="";int item;long length;/** A video that is only heard now. */boolean heard;boolean sound(){return type.startsWith("audio");}}
  static Track now;static MediaPlayer mp;static boolean ready,wants;static String why="";
  static int width,height;static float speed=1;
  /** Who shows it. Called on the main thread. */
@@ -63,7 +63,7 @@ public class Play extends Service{
    mp.start();rate();
   }catch(IllegalStateException e){bad();return;}
   session();state();main.removeCallbacks(beat);main.postDelayed(beat,5000);
-  if(now.sound())try{starting=true;app.startForegroundService(new Intent(app,Play.class));}catch(RuntimeException e){starting=false;}
+  try{starting=true;app.startForegroundService(new Intent(app,Play.class));}catch(RuntimeException e){starting=false;}
   tell();
  }
  static void pause(){
@@ -81,7 +81,7 @@ public class Play extends Service{
  }
  private static final Runnable stuck=()->{seeking=false;aim=-1;};
  static void step(int ms){go(at()+ms);tell();}
- static void show(Surface s){surface=s;if(mp!=null&&now!=null&&!now.sound())try{mp.setSurface(s);}catch(IllegalStateException ignored){}}
+ static void show(Surface s){surface=s;if(mp!=null&&now!=null&&!now.sound())try{mp.setSurface(s);}catch(RuntimeException ignored){}}
  /** Forgets it: the page of a video was left, or the small bar was closed. */
  static void close(){
   if(mp!=null){keep(false);mp.release();}

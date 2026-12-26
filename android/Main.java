@@ -209,7 +209,7 @@ public class Main extends Look {
    BitmapFactory.Options opt=new BitmapFactory.Options();opt.inSampleSize=4;brand.setImageBitmap(BitmapFactory.decodeStream(in,null,opt));
   }catch(IOException ignored){}
   brand.setScaleType(ImageView.ScaleType.FIT_CENTER);brand.setPadding(dp(12),dp(6),dp(12),dp(6));card.addView(brand,-1,dp(90));
-  TextView news=label("5.1   مشغّل فيديو وصوت يتذكر مكانك، والنص يمشي مع الكلام. سحب للتقديم والصوت والإضاءة. وحفظ النص والترجمة وحدهما.\n\n5.0   قوائم التشغيل: الكل أو ما تختاره. صور وملفات. وترجمة داخل الفيديو، وبرق في السحابة ما دام التحميل يعمل.\n\n4.6   تحميل الصوت وحده. شريط تقدّم للتحديث ويكمل في الخلفية، وتقدّم لتجهيز المحرك والحفظ\n\n4.5   يبدأ التحميل فور المشاركة، وعدة روابط معًا، ويكمل ما انقطع. أرشيف بالصور مع حذف وتراجع. محرك يتحدّث وحده.\n\n4.3   يكمل التحميل بعد الخروج من سحاب، وزر للإلغاء\n\n4.2   محرك تحميل أحدث\n\n4.1   التحديث من داخل التطبيق",15,ink);
+  TextView news=label("5.1   مشغّل فيديو وصوت يتذكر مكانك، والنص يمشي مع الكلام. سحب للتقديم والصوت والإضاءة. نافذة صغيرة فوق التطبيقات، والصوت يكمل والشاشة مقفلة، وصورة مصغّرة عند تمرير الشريط، وطرق لعرض الفيديو، وعرضه على شاشة خارجية. وحفظ النص والترجمة وحدهما.\n\n5.0   قوائم التشغيل: الكل أو ما تختاره. صور وملفات. وترجمة داخل الفيديو، وبرق في السحابة ما دام التحميل يعمل.\n\n4.6   تحميل الصوت وحده. شريط تقدّم للتحديث ويكمل في الخلفية، وتقدّم لتجهيز المحرك والحفظ\n\n4.5   يبدأ التحميل فور المشاركة، وعدة روابط معًا، ويكمل ما انقطع. أرشيف بالصور مع حذف وتراجع. محرك يتحدّث وحده.\n\n4.3   يكمل التحميل بعد الخروج من سحاب، وزر للإلغاء\n\n4.2   محرك تحميل أحدث\n\n4.1   التحديث من داخل التطبيق",15,ink);
   news.setVisibility(8);news.setLineSpacing(dp(3),1);
   TextView more=button("ما الجديد   ▾",false,null);
   more.setOnClickListener(v->{boolean on=news.getVisibility()!=0;news.setVisibility(on?0:8);more.setText(on?"ما الجديد   ▴":"ما الجديد   ▾");});
@@ -481,7 +481,7 @@ public class Main extends Look {
  LinearLayout mini;TextView miniName;ImageView miniPlay;ProgressBar miniBar;
  final Runnable ear=this::mini,second=new Runnable(){public void run(){mini();if(Play.playing()&&Work.visible)clock.postDelayed(this,1000);}};
  void mini(){
-  if(mini==null)return;boolean on=Play.now!=null&&Play.now.sound()&&Play.why.isEmpty();
+  if(mini==null)return;boolean on=Play.now!=null&&(Play.now.sound()||Play.now.heard)&&Play.why.isEmpty();
   if(on!=(mini.getVisibility()==0)){mini.setVisibility(on?0:8);foot=on?152:84;root.setPadding(dp(14),dp(14),dp(14),dp(on?160:90));}
   if(!on)return;
   miniName.setText(Play.now.name);boolean p=Play.playing();
@@ -550,6 +550,7 @@ public class Main extends Look {
   LinearLayout look=group("المظهر والحركة");
   pick(look,"mode","المظهر",new Drawable[]{symbol(AUTO),symbol(SUN),symbol(MOON)},new String[]{"تلقائي","صباحي","مسائي"},0,()->clock.postDelayed(this::render,fx?320:0));
   toggle(look,"motion","حركة السحب");toggle(look,"fx","المؤثرات البصرية");
+  LinearLayout play=group("المشغّل");toggle(play,"behind","الفيديو يكمل صوتًا عند قفل الشاشة");toggle(play,"float","نافذة صغيرة عند الخروج من سحاب");
   LinearLayout up=group("تحديثات سحاب");
   toggle(up,"auto","فحص يومي عند فتح التطبيق");toggle(up,"wifi","تنزيل التحديث عبر Wi-Fi فقط");
   updateBox=box(false);updateShape="";up.addView(updateBox);

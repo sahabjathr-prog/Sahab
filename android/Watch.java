@@ -18,26 +18,108 @@ public class Watch extends Look{
  final List<Panel> panels=new ArrayList<>();
  final Runnable ear=this::sync;
  int line=-2;long touched;
- public void onCreate(Bundle b){super.onCreate(b);look();take(getIntent());render();Play.ears.add(ear);Work.second=ear;}
- protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);kept=null;take(i);render();}
+ public void onCreate(Bundle b){super.onCreate(b);look();take(getIntent());render();Play.ears.add(ear);Work.second=ear;screens=getSystemService(android.hardware.display.DisplayManager.class);screens.registerDisplayListener(plug,clock);}
+ protected void onNewIntent(Intent i){super.onNewIntent(i);if(mine()&&Play.now.uri.equals(i.getData())&&!finishing){Play.now.heard=false;return;}setIntent(i);finishing=false;kept=null;take(i);render();}
  void take(Intent i){
   Play.Track t=new Play.Track();t.uri=i.getData();t.name=String.valueOf(i.getStringExtra("name"));t.type=String.valueOf(i.getStringExtra("type"));t.url=String.valueOf(i.getStringExtra("url"));t.item=i.getIntExtra("item",0);t.length=i.getLongExtra("length",0);
-  track=t;words=Words.get(this,t.url,t.item);cc=prefs.getInt("cc",1)==1;Play.open(this,t);line=-2;
+  track=t;words=Words.get(this,t.url,t.item);cc=prefs.getInt("cc",1)==1;Play.open(this,t);if(Play.now!=null)Play.now.heard=false;line=-2;
  }
  boolean mine(){return Play.now!=null&&Play.now.uri.equals(track.uri);}
- protected void onStart(){super.onStart();Work.visible=true;tick.run();}
+ // ---- leaving the page: in a small window over the other apps, or only heard, also with the screen locked
+ boolean finishing,own,started;Surface face;
+ boolean small(){return Build.VERSION.SDK_INT>=26&&isInPictureInPictureMode();}
+ boolean floats(){return !track.sound()&&tv==null&&getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE);}
+ protected void onStart(){super.onStart();started=true;own=false;Work.visible=true;if(mine()&&!track.sound()){Play.now.heard=false;if(face!=null)aim();}if(calling)clock.postDelayed(this::plugged,300);tick.run();}
+ public void startActivityForResult(Intent i,int code,Bundle b){own=true;super.startActivityForResult(i,code,b);}
+ // ---- a television or any other screen: the video fills it, the phone keeps the buttons and the text
+ Television tv;boolean calling;android.hardware.display.DisplayManager screens;
+ final android.hardware.display.DisplayManager.DisplayListener plug=new android.hardware.display.DisplayManager.DisplayListener(){
+  public void onDisplayAdded(int id){clock.postDelayed(Watch.this::plugged,600);}public void onDisplayRemoved(int id){}public void onDisplayChanged(int id){}
+ };
+ Display other(){Display[] d=screens==null?new Display[0]:screens.getDisplays(android.hardware.display.DisplayManager.DISPLAY_CATEGORY_PRESENTATION);return d.length==0?null:d[0];}
+ void plugged(){
+  Display d=other();if(d==null||tv!=null||track.sound()||!started)return;
+  if(calling)show(d);else snack("شاشة خارجية متصلة.","اعرض عليها",()->{Display x=other();if(x!=null)show(x);},null);
+ }
+ void cast(){
+  if(tv!=null){tv.dismiss();return;}
+  Display d=other();if(d!=null){show(d);return;}
+  calling=true;
+  for(Intent i:new Intent[]{new Intent("android.settings.CAST_SETTINGS"),new Intent("com.samsung.wfd.LAUNCH_WFD_PICKER_DLG"),new Intent("android.settings.WIFI_DISPLAY_SETTINGS")})
+   try{startActivity(i);Toast.makeText(this,"اختر شاشتك ثم ارجع إلى سحاب",Toast.LENGTH_LONG).show();return;}catch(RuntimeException ignored){}
+  snack("افتح «البث» من إعدادات الجوال السريعة، ثم ارجع إلى سحاب.",null,null,null);
+ }
+ void show(Display d){
+  calling=false;Television t=new Television(d);
+  try{t.show();}catch(RuntimeException e){snack("تعذّر العرض على هذه الشاشة.",null,null,null);return;}
+  tv=t;if(full)full(false);controls();asked="";sync();
+ }
+ /** To which of the two screens the picture goes. */
+ void aim(){Play.show(tv!=null&&tv.face!=null?tv.face:face);}
+ class Television extends android.app.Presentation{
+  Surface face;TextureView view;TextView said;FrameLayout all;
+  Television(Display d){super(Watch.this,d);}
+  protected void onCreate(Bundle b){
+   super.onCreate(b);all=new FrameLayout(getContext());all.setBackgroundColor(0xff000000);view=new TextureView(getContext());all.addView(view,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
+   view.setSurfaceTextureListener(new TextureView.SurfaceTextureListener(){
+    public void onSurfaceTextureAvailable(SurfaceTexture s,int w,int h){face=new Surface(s);if(tv==Television.this)aim();fit();}
+    public void onSurfaceTextureSizeChanged(SurfaceTexture s,int w,int h){}
+    public boolean onSurfaceTextureDestroyed(SurfaceTexture s){face=null;if(tv==Television.this)aim();return true;}
+    public void onSurfaceTextureUpdated(SurfaceTexture s){}
+   });
+   said=new TextView(getContext());said.setTypeface(bold);said.setTextColor(Color.WHITE);said.setGravity(Gravity.CENTER);said.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);said.setBackground(shape(0xa8000000,16));said.setPadding(28,8,28,10);said.setVisibility(8);
+   all.addView(said,new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL));setContentView(all);all.addOnLayoutChangeListener((v,x,y,c,d,e,f,g,h)->{if(c-x!=g-e||d-y!=h-f)v.post(this::fit);});
+  }
+  void fit(){
+   int w=all.getWidth(),h=all.getHeight();if(w<=0||h<=0)return;float vw=Play.width>0?Play.width:16,vh=Play.height>0?Play.height:9;int how=prefs.getInt("shape",0);if(how>2){vw=how==3?16:4;vh=how==3?9:3;}
+   float k=how==1?Math.max(w/vw,h/vh):Math.min(w/vw,h/vh);FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)view.getLayoutParams();p.width=how==2?w:Math.round(vw*k);p.height=how==2?h:Math.round(vh*k);view.setLayoutParams(p);
+   said.setTextSize(0,h*.05f);((FrameLayout.LayoutParams)said.getLayoutParams()).bottomMargin=h/18;
+  }
+  protected void onStop(){super.onStop();if(tv==this){tv=null;Watch.this.aim();if(!isFinishing()&&!isDestroyed()){controls();asked="";sync();}}}
+ }
+ protected void onUserLeaveHint(){super.onUserLeaveHint();if(Build.VERSION.SDK_INT<31&&!own&&prefs.getInt("float",1)==1&&floats()&&mine()&&Play.playing())window();}
+ void window(){try{enterPictureInPictureMode(params());}catch(RuntimeException e){snack("لا يسمح جوالك بالنافذة الصغيرة لسحاب.",null,null,null);}}
+ String asked="";
+ android.app.PictureInPictureParams params(){
+  int w=Math.max(1,Play.width),h=Math.max(1,Play.height);if(Play.width<=0){w=16;h=9;}
+  if(w>h*2.35f){w=235;h=100;}else if(h>w*2.35f){w=100;h=235;}
+  Rect r=new Rect();if(screen!=null&&!small())screen.getGlobalVisibleRect(r);
+  boolean on=Play.playing();List<android.app.RemoteAction> l=new ArrayList<>();
+  l.add(remote(android.R.drawable.ic_media_rew,"رجوع 10 ثوانٍ","back"));l.add(remote(on?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play,on?"إيقاف":"تشغيل","toggle"));l.add(remote(android.R.drawable.ic_media_ff,"تقديم 10 ثوانٍ","ahead"));
+  android.app.PictureInPictureParams.Builder b=new android.app.PictureInPictureParams.Builder().setAspectRatio(new android.util.Rational(w,h)).setActions(l);
+  if(!r.isEmpty())b.setSourceRectHint(r);
+  if(Build.VERSION.SDK_INT>=31)b.setAutoEnterEnabled(on&&prefs.getInt("float",1)==1).setSeamlessResizeEnabled(true);
+  return b.build();
+ }
+ android.app.RemoteAction remote(int icon,String name,String what){
+  return new android.app.RemoteAction(Icon.createWithResource(this,icon),name,name,android.app.PendingIntent.getService(this,what.hashCode(),new Intent(this,Play.class).setAction(what),android.app.PendingIntent.FLAG_IMMUTABLE));
+ }
+ public void onPictureInPictureModeChanged(boolean in,android.content.res.Configuration c){
+  super.onPictureInPictureModeChanged(in,c);
+  if(!in&&!started){finishing=true;finish();return;} // the small window was closed
+  if(in)full(full);else render();
+ }
+ /** Leaves the page; the video goes on as a sound, with the small bar in the app. */
+ void heard(){
+  if(!mine())return;Play.now.heard=true;Play.show(null);if(!Play.playing())Play.play();own=true;finish();
+  if(isTaskRoot())startActivity(new Intent(this,Main.class));
+ }
  protected void onStop(){
-  super.onStop();Work.visible=false;clock.removeCallbacks(tick);
-  // a picture nobody sees stops; a sound goes on
-  if(mine()&&!track.sound()&&!isChangingConfigurations())Play.pause();
+  super.onStop();started=false;Work.visible=false;clock.removeCallbacks(tick);
+  if(tv!=null)return; // still seen on the other screen
+  if(!mine()||track.sound()||Play.now.heard||isChangingConfigurations())return;
+  // nobody sees the picture: only the sound goes on, or all of it stops (another page of the app was opened)
+  if(own||prefs.getInt("behind",1)!=1||isFinishing())Play.pause();
+  Play.show(null);
  }
  protected void onDestroy(){
-  Play.ears.remove(ear);if(Work.second==ear)Work.second=null;
-  if(isFinishing()&&mine()&&!track.sound()){Play.show(null);Play.close();}
+  screens.unregisterDisplayListener(plug);if(tv!=null)tv.dismiss();
+  if(peek!=null){peek.end();peek=null;}Play.ears.remove(ear);if(Work.second==ear)Work.second=null;
+  if(isFinishing()&&mine()&&!track.sound()&&!Play.now.heard){Play.show(null);Play.close();}
   super.onDestroy();
  }
  public void onBackPressed(){if(locked)return;if(full)full(false);else super.onBackPressed();}
- public void onConfigurationChanged(android.content.res.Configuration c){super.onConfigurationChanged(c);if(!track.sound()&&c.orientation==2&&c.screenHeightDp<600)full=true;render();} // turned on its side: the whole screen
+ public void onConfigurationChanged(android.content.res.Configuration c){super.onConfigurationChanged(c);if(small()){stage.post(this::place);return;}if(!track.sound()&&c.orientation==2&&c.screenHeightDp<600)full=true;render();} // turned on its side: the whole screen
  final Runnable tick=new Runnable(){public void run(){sync();clock.removeCallbacks(this);clock.postDelayed(this,Play.playing()?250:1000);}};
 
  // ---- building
@@ -45,7 +127,7 @@ public class Watch extends Look{
   look();panels.clear();list=null;wait=null;card=null;
   stage=new FrameLayout(this);stage.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
   stage.addView(new Sky());area=new FrameLayout(this);foot=16;
-  area.setOnApplyWindowInsetsListener((v,w)->{if(full)v.setPadding(0,0,0,0);else v.setPadding(w.getSystemWindowInsetLeft(),w.getSystemWindowInsetTop(),w.getSystemWindowInsetRight(),w.getSystemWindowInsetBottom());return w;});stage.addView(area);
+  area.setOnApplyWindowInsetsListener((v,w)->{if(full||small())v.setPadding(0,0,0,0);else v.setPadding(w.getSystemWindowInsetLeft(),w.getSystemWindowInsetTop(),w.getSystemWindowInsetRight(),w.getSystemWindowInsetBottom());return w;});stage.addView(area);
   LinearLayout all=box(false);page=all;all.setPadding(dp(14),dp(8),dp(14),dp(12));all.addView(top(track.name),-1,-2);area.addView(all,-1,-1);
   if(track.sound())sound(all);else picture(all);
   Panel p=new Panel();add(all,p.view(track.sound()),0);
@@ -78,7 +160,7 @@ public class Watch extends Look{
   video.setSurfaceTextureListener(new TextureView.SurfaceTextureListener(){
    public void onSurfaceTextureAvailable(SurfaceTexture s,int w,int h){
     if(kept!=null&&kept!=s){video.setSurfaceTexture(kept);return;}
-    kept=s;Play.show(new Surface(s));
+    kept=s;face=new Surface(s);aim();
    }
    public void onSurfaceTextureSizeChanged(SurfaceTexture s,int w,int h){}
    public boolean onSurfaceTextureDestroyed(SurfaceTexture s){return s!=kept||isFinishing();}
@@ -100,7 +182,7 @@ public class Watch extends Look{
   if(screen==null||room==null)return;
   int w,h;FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)screen.getLayoutParams();
   float vw=Play.width>0&&mine()?Play.width:16,vh=Play.height>0&&mine()?Play.height:9;
-  if(full){p.width=p.height=-1;p.setMargins(0,0,0,0);w=stage.getWidth();h=stage.getHeight();}
+  boolean all=full||small();if(all){p.width=p.height=-1;p.setMargins(0,0,0,0);w=stage.getWidth();h=stage.getHeight();}
   else{
    w=page.getWidth()-page.getPaddingLeft()-page.getPaddingRight();if(w<=0)return;
    h=Math.min(Math.round(w*vh/vw),Math.round(area.getHeight()*.42f));h=Math.max(h,dp(120));
@@ -108,14 +190,70 @@ public class Watch extends Look{
    p.gravity=Gravity.TOP|Gravity.LEFT;p.width=w;p.height=h;p.leftMargin=page.getPaddingLeft();p.topMargin=room.getTop();
   }
   screen.setLayoutParams(p);
-  if(w>0&&h>0){float k=Math.min(w/vw,h/vh);FrameLayout.LayoutParams v=(FrameLayout.LayoutParams)video.getLayoutParams();v.width=Math.round(vw*k);v.height=Math.round(vh*k);video.setLayoutParams(v);}
+  if(w>0&&h>0){
+   int how=full&&!small()?shape:0;if(how>2){vw=how==3?16:4;vh=how==3?9:3;}
+   float k=how==1?Math.max(w/vw,h/vh):Math.min(w/vw,h/vh);wide=how==2?w:Math.round(vw*k);high=how==2?h:Math.round(vh*k);
+   FrameLayout.LayoutParams v=(FrameLayout.LayoutParams)video.getLayoutParams();if(v.width!=wide||v.height!=high){v.width=wide;v.height=high;video.setLayoutParams(v);}
+   roomW=w;roomH=h;zoom(small()?1:zoom);
+  }
   FrameLayout.LayoutParams s=(FrameLayout.LayoutParams)said.getLayoutParams();s.setMargins(dp(16),0,dp(16),dp(full?shown&&!locked?156:26:10));said.setLayoutParams(s);
  }
- void full(boolean on){
-  boolean turn=on!=full;full=on;if(!on)locked=false;
+ // ---- a small picture of the place under the finger, while the bar is pulled
+ Peek peek;
+ class Peek{
+  final android.net.Uri uri=track.uri;final int all=Play.length();final Bitmap[] got=new Bitmap[241];volatile int want=-1;volatile boolean on,over,none;
+  final HandlerThread thread=new HandlerThread("peek",android.os.Process.THREAD_PRIORITY_BACKGROUND);final Handler work;android.media.MediaMetadataRetriever file;
+  final LinearLayout box;final ImageView pic;final TextView at;final int w,h;
+  Peek(){
+   float k=Play.width>0&&Play.height>0?Play.width/(float)Play.height:16/9f;w=k>=1?dp(168):Math.round(dp(150)*k);h=k>=1?Math.round(dp(168)/k):dp(150);
+   box=box(false);box.setGravity(Gravity.CENTER_HORIZONTAL);box.setPadding(dp(4),dp(4),dp(4),dp(2));box.setBackground(round(0xe6101b2e,16));box.setElevation(dp(10));
+   pic=new ImageView(Watch.this);pic.setScaleType(ImageView.ScaleType.CENTER_CROP);pic.setBackground(round(0xff22334d,12));pic.setClipToOutline(true);box.addView(pic,w,h);
+   at=label("",15,Color.WHITE);at.setTypeface(bold);at.setGravity(Gravity.CENTER);at.setPadding(dp(12),dp(2),dp(12),dp(2));box.addView(at,-2,-2);
+   thread.start();work=new Handler(thread.getLooper());
+  }
+  void at(SeekBar bar,int ms){
+   if(over||all<=0)return;on=true;
+   if(box.getParent()!=stage){if(box.getParent()!=null)((ViewGroup)box.getParent()).removeView(box);stage.addView(box,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.LEFT));}
+   box.setVisibility(0);at.setText(time(ms/1000));int k=(int)(ms*240L/all),near=-1;
+   for(int d=0;d<=240&&near<0;d++)if(k-d>=0&&got[k-d]!=null)near=k-d;else if(k+d<=240&&got[k+d]!=null)near=k+d;
+   asks=k;if(near>=0){pic.setImageBitmap(got[near]);shows=near;}else{pic.setImageDrawable(null);shows=null;}
+   if(got[k]==null&&!none){want=k;work.removeCallbacks(run);work.post(run);}
+   int[] b=new int[2],s=new int[2];bar.getLocationInWindow(b);stage.getLocationInWindow(s);box.measure(0,0);int bw=box.getMeasuredWidth(),bh=box.getMeasuredHeight();
+   float x=b[0]-s[0]+bar.getPaddingLeft()+(bar.getWidth()-bar.getPaddingLeft()-bar.getPaddingRight())*(1-ms/(float)all)-bw/2f;
+   box.setTranslationX(Math.max(dp(8),Math.min(stage.getWidth()-bw-dp(8),x)));box.setTranslationY(Math.max(dp(4),b[1]-s[1]-bh-dp(2)));
+  }
+  void hide(){on=false;box.setVisibility(8);}
+  /** First the place asked for last; then, while the finger is still down, a few over the whole film, so that far ones come at once. */
+  final Runnable run=new Runnable(){public void run(){
+   if(over)return;int k=want;want=-1;
+   if(k<0){if(!on)return;for(int i=0;i<=240&&k<0;i+=12)if(got[i]==null)k=i;if(k<0)return;}
+   if(got[k]==null){
+    Bitmap b=null;
+    try{
+     if(file==null){file=new android.media.MediaMetadataRetriever();file.setDataSource(Watch.this,uri);}
+     b=file.getScaledFrameAtTime(k*(long)all*1000/240,android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC,w,h);
+    }catch(RuntimeException|OutOfMemoryError e){}
+    if(b==null){none=true;clock.post(()->pic.setVisibility(8));return;} // this file gives none: the time alone is shown
+    got[k]=b;Bitmap ready=b;int place=k;
+    clock.post(()->{if(on&&(shows==null||Math.abs(place-asks)<Math.abs(shows-asks))){pic.setImageBitmap(ready);shows=place;}});
+   }
+   work.post(this);
+  }};
+  Integer shows;int asks;
+  void end(){over=true;hide();work.post(()->{if(file!=null)try{file.release();}catch(Exception ignored){}thread.quitSafely();});}
+ }
+ // ---- how the picture fills the screen, and two fingers that make it bigger
+ static final String[] SHAPES={"أصلي","يملأ","تمدد","16:9","4:3"},SAY={"الأبعاد الأصلية كاملة","يملأ الشاشة ويُقص الزائد","يتمدد في الطول والعرض","عرض 16 إلى 9","عرض 4 إلى 3"};
+ int shape,wide,high,roomW,roomH;float zoom=1,panX,panY;boolean sizes;
+ void zoom(float z){
+  zoom=z;float x=Math.max(0,(wide*z-roomW)/2),y=Math.max(0,(high*z-roomH)/2);panX=Math.max(-x,Math.min(x,panX));panY=Math.max(-y,Math.min(y,panY));
+  video.setScaleX(z);video.setScaleY(z);video.setTranslationX(panX);video.setTranslationY(panY);
+ }
+ void full(boolean now){
+  boolean turn=now!=full,on=now||small();full=now;if(!now)locked=false;if(turn){zoom=1;panX=panY=0;sizes=false;}shape=Math.max(0,Math.min(4,prefs.getInt("shape",0)));
   page.setVisibility(on?4:0);stage.setBackgroundColor(on?0xff000000:0);stage.getChildAt(0).setVisibility(on?4:0);
   screen.setBackground(round(0xff000000,on?0:R));said.setTextSize(on?23:17);
-  if(turn||on)setRequestedOrientation(!on?ActivityInfo.SCREEN_ORIENTATION_PORTRAIT:Play.height>Play.width?ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT:ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+  if((turn||on)&&!small())setRequestedOrientation(!full?ActivityInfo.SCREEN_ORIENTATION_PORTRAIT:Play.height>Play.width?ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT:ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
   View d=getWindow().getDecorView();
   d.setSystemUiVisibility(on?View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE:0);
   if(Build.VERSION.SDK_INT>=28){WindowManager.LayoutParams a=getWindow().getAttributes();a.layoutInDisplayCutoutMode=on?WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES:WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;getWindow().setAttributes(a);}
@@ -123,18 +261,28 @@ public class Watch extends Look{
  }
  /** What lies over the video: one button in the page, the whole panel on the full screen. */
  void controls(){
-  over.removeAllViews();while(panels.size()>1)panels.remove(1);
-  if(!full){ImageView f=corner(FULL,"ملء الشاشة",()->full(true));f.setImageDrawable(symbol(FULL,20,Color.WHITE));f.setBackground(round(0x66000000,14));FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.LEFT);p.setMargins(dp(6),dp(6),0,0);over.addView(f,p);return;}
+  over.removeAllViews();while(panels.size()>1)panels.remove(1);if(small())return;
+  if(!full){
+   int n=tv!=null?0:1;for(int i:tv!=null?new int[]{CAST}:new int[]{CAST,EAR,FLOAT}){if(i==FLOAT&&!floats())continue;
+    ImageView b=corner(i,i==CAST?tv!=null?"إيقاف العرض على الشاشة الخارجية":"العرض على شاشة خارجية":i==EAR?"متابعة الصوت فقط":"نافذة صغيرة",i==CAST?this::cast:i==EAR?this::heard:this::window);b.setImageDrawable(symbol(i,20,tv!=null?0xffff8a3c:Color.WHITE));b.setBackground(round(0x66000000,14));
+    FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.LEFT);p.setMargins(dp(6+54*n++),dp(6),0,0);over.addView(b,p);}
+   ImageView f=corner(FULL,"ملء الشاشة",()->full(true));f.setImageDrawable(symbol(FULL,20,Color.WHITE));f.setBackground(round(0x66000000,14));if(tv!=null){f.setVisibility(8);TextView t=label("يُعرض على "+tv.getDisplay().getName(),16,Color.WHITE);t.setTypeface(bold);t.setGravity(Gravity.CENTER);t.setMaxLines(2);t.setPadding(dp(20),dp(60),dp(20),dp(10));t.setBackgroundColor(0xff0b1626);over.addView(t,0,new FrameLayout.LayoutParams(-1,-1));}FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.LEFT);p.setMargins(dp(6),dp(6),0,0);over.addView(f,p);return;}
   if(locked){
    unlock=button(LOCK,"المس مطوّلًا لفتح القفل",false,()->tip(LOCK,"اضغط مطوّلًا",-1));unlock.setTextColor(ink);unlock.setOnLongClickListener(v->{locked=false;show(true);return true;});
    FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);p.setMargins(0,0,0,dp(28));over.addView(unlock,p);unlock.setVisibility(shown?0:8);return;
   }
   LinearLayout l=box(false);l.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xb0000000,0,0,0xc8000000}));l.setPadding(dp(30),dp(14),dp(30),dp(12));
-  LinearLayout head=top(track.name);ImageView lock=corner(LOCK,"قفل اللمس",()->{locked=true;show(true);});lock.setImageDrawable(symbol(LOCK,22,Color.WHITE));head.addView(lock,dp(48),dp(48));l.addView(head,-1,-2);
+  LinearLayout head=top(track.name);
+  boolean slim=stage.getWidth()<dp(600);LinearLayout tools=slim?box(true):head;
+  if(floats())tools.addView(white(FLOAT,"نافذة صغيرة",this::window),dp(48),dp(48));tools.addView(white(CAST,"العرض على شاشة خارجية",this::cast),dp(48),dp(48));tools.addView(white(EAR,"متابعة الصوت فقط",this::heard),dp(48),dp(48));
+  tools.addView(white(SIZE,"طريقة العرض",()->{sizes=!sizes;show(true);}),dp(48),dp(48));
+  ImageView lock=corner(LOCK,"قفل اللمس",()->{locked=true;show(true);});lock.setImageDrawable(symbol(LOCK,22,Color.WHITE));head.addView(lock,dp(48),dp(48));l.addView(head,-1,-2);if(slim){tools.setGravity(Gravity.CENTER);l.addView(tools,-1,-2);}
+  if(sizes){LinearLayout s=seg(SHAPES,SAY,shape,i->{shape=i;prefs.edit().putInt("shape",i).apply();zoom=1;panX=panY=0;place();show(shown);tip(SIZE,SAY[i],-1);});LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(Math.min(dp(430),stage.getWidth()>0?stage.getWidth()-dp(60):dp(430)),-2);q.gravity=Gravity.CENTER_HORIZONTAL;q.topMargin=dp(6);l.addView(s,q);}
   l.addView(new Space(this),new LinearLayout.LayoutParams(-1,0,1));Panel p=new Panel();p.dark=true;l.addView(p.view(false),-1,-2);
   over.addView(l,-1,-1);over.setVisibility(shown?0:4);
  }
- void show(boolean on){shown=on;controls();place();clock.removeCallbacks(hide);if(on&&full)clock.postDelayed(hide,locked?2500:3800);sync();}
+ ImageView white(int icon,String name,Runnable run){ImageView v=corner(icon,name,run);v.setImageDrawable(symbol(icon,22,Color.WHITE));return v;}
+ void show(boolean on){shown=on;if(!on)sizes=false;controls();place();clock.removeCallbacks(hide);if(on&&full)clock.postDelayed(hide,locked?2500:sizes?7000:3800);sync();}
  final Runnable hide=()->{if(full&&!dragging&&(Play.playing()||locked))show(false);};
 
  /** The bar of the time and the five buttons under it. */
@@ -148,9 +296,9 @@ public class Watch extends Look{
    bar.setProgressDrawable(d);bar.setSplitTrack(false);
    GradientDrawable dot=round(Color.WHITE,11);dot.setSize(dp(22),dp(22));dot.setStroke(dp(4),accent);bar.setThumb(dot);bar.setPadding(dp(14),dp(12),dp(14),dp(12));
    bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-    public void onStartTrackingTouch(SeekBar b){dragging=true;}
-    public void onStopTrackingTouch(SeekBar b){dragging=false;Play.go((int)(b.getProgress()*(long)Play.length()/1000));if(full)show(true);Watch.this.sync();}
-    public void onProgressChanged(SeekBar b,int v,boolean user){if(user){int at=(int)(v*(long)Play.length()/1000);from.setText(time(at/1000));if(dragging)Play.go(at);}}
+    public void onStartTrackingTouch(SeekBar b){dragging=true;clock.removeCallbacks(hide);if(!track.sound()&&Play.ready){if(peek!=null&&!peek.uri.equals(track.uri)){peek.end();peek=null;}if(peek==null)peek=new Peek();peek.at(b,Play.at());}}
+    public void onStopTrackingTouch(SeekBar b){dragging=false;if(peek!=null)peek.hide();Play.go((int)(b.getProgress()*(long)Play.length()/1000));if(full)show(true);Watch.this.sync();}
+    public void onProgressChanged(SeekBar b,int v,boolean user){if(user){int at=(int)(v*(long)Play.length()/1000);from.setText(time(at/1000));if(dragging&&peek!=null)peek.at(b,at);else if(!dragging)Play.go(at);}}
    });
    l.addView(bar,-1,dp(46));
    LinearLayout t=box(true);t.setPadding(dp(10),0,dp(10),0);from=label("0:00",13,dark?Color.WHITE:secondary());to=label("",13,dark?Color.WHITE:secondary());to.setGravity(Gravity.LEFT);for(TextView x:new TextView[]{from,to}){x.setPadding(0,0,0,0);t.addView(x,new LinearLayout.LayoutParams(0,-2,1));}l.addView(t,-1,-2);
@@ -216,16 +364,17 @@ public class Watch extends Look{
    if(j==null&&wait!=null&&"on".equals(wait.getTag())){words=Words.get(this,track.url,track.item);if(words!=null){cc=true;words();}else{wait.setTag(null);wait.setText("أحضر النص والترجمة");}}
    else if(j!=null&&wait!=null){wait.setTag(j.state==Work.FAIL?null:"on");wait.setText(j.state==Work.FAIL?j.why+"  أعد المحاولة":"يحضر النص…");}
   }
-  if(!mine()){if(Play.now==null&&!isFinishing()&&track.sound())finish();return;}
+  if(!mine()){if(small()){finishing=true;finish();return;}if(Play.now==null&&!isFinishing()&&track.sound())finish();return;}
   if(!Play.why.isEmpty()&&stage.getTag()==null){
    stage.setTag("x");String w=Play.why;snack(w,"تطبيق آخر",()->{try{startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(track.uri,track.type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));}catch(Exception e){}},null);
   }
+  if(floats()&&started){String k=Play.playing()+" "+Play.width+"x"+Play.height+full;if(!k.equals(asked)){asked=k;try{setPictureInPictureParams(params());}catch(RuntimeException ignored){}}}
   int at=Play.at(),all=Play.length();for(Panel p:panels)p.sync(at,all);
   if(Play.playing())getWindow().addFlags(track.sound()?0:WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-  if(screen!=null&&Play.width!=lastW){lastW=Play.width;place();}
+  if(screen!=null&&Play.width!=lastW){lastW=Play.width;place();if(tv!=null)tv.fit();}
   if(words==null)return;
   int k=words.at(at);
-  if(said!=null){boolean on=cc&&k>=0&&at<=words.to[k]+120;if(on)said.setText(words.said[k]);said.setVisibility(on?0:8);}
+  if(said!=null){boolean on=cc&&!small()&&k>=0&&at<=words.to[k]+120;if(on)said.setText(words.said[k]);said.setVisibility(on&&tv==null?0:8);if(tv!=null){if(on)tv.said.setText(words.said[k]);tv.said.setVisibility(on?0:8);}}
   if(k!=line){
    line=k;
    if(list!=null){((BaseAdapter)list.getAdapter()).notifyDataSetChanged();int i=rows.indexOf(k);if(i>=0&&SystemClock.uptimeMillis()-touched>4000){if(fx&&Math.abs(i-list.getFirstVisiblePosition())<25)list.smoothScrollToPositionFromTop(i,list.getHeight()/3,300);else list.setSelectionFromTop(i,list.getHeight()/3);}}
@@ -245,7 +394,8 @@ public class Watch extends Look{
   float x,y,vol,light;int what,from,aim;long down,tap;boolean fast;final int slop=ViewConfiguration.get(Watch.this).getScaledTouchSlop();
   final AudioManager am=getSystemService(AudioManager.class);final int max=am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
   final Runnable one=()->{if(full)show(!shown);else Play.toggle();},held=()->{if(what==0&&Play.playing()){fast=true;speedWas=Play.speed;Play.speed(2,false);tip(PLAY,"2×",-1);clock.removeCallbacks(quiet);}};
-  float speedWas;
+  float speedWas,gap,z0,fx0,fy0;
+  float gap(MotionEvent e){return Math.max(1,(float)Math.hypot(e.getX(0)-e.getX(1),e.getY(0)-e.getY(1)));}
   public boolean onTouch(View v,MotionEvent e){
    int w=v.getWidth(),h=v.getHeight();
    if(locked){if(e.getAction()==MotionEvent.ACTION_UP)show(!shown);return true;}
@@ -253,7 +403,14 @@ public class Watch extends Look{
     case MotionEvent.ACTION_DOWN:
      x=e.getX();y=e.getY();what=0;fast=false;from=aim=Play.at();down=e.getEventTime();v.getParent().requestDisallowInterceptTouchEvent(true);
      clock.postDelayed(held,480);return true;
+    case MotionEvent.ACTION_POINTER_DOWN:
+     if(e.getPointerCount()!=2||fast)return true;clock.removeCallbacks(held);if(what==1){dragging=false;Play.go(from);}
+     what=4;gap=gap(e);z0=zoom;fx0=(e.getX(0)+e.getX(1))/2;fy0=(e.getY(0)+e.getY(1))/2;return true;
     case MotionEvent.ACTION_MOVE:
+     if(what==4){
+      if(e.getPointerCount()<2)return true;float mx=(e.getX(0)+e.getX(1))/2,my=(e.getY(0)+e.getY(1))/2;panX+=mx-fx0;panY+=my-fy0;fx0=mx;fy0=my;
+      zoom(Math.max(.7f,Math.min(5,z0*gap(e)/gap)));tip(SIZE,Math.round(zoom*100)+"%",-1);return true;
+     }
      float dx=e.getX()-x,dy=e.getY()-y;if(fast)return true;
      if(what==0){
       if(Math.max(Math.abs(dx),Math.abs(dy))<slop*1.3f)return true;clock.removeCallbacks(held);
@@ -279,6 +436,10 @@ public class Watch extends Look{
      clock.removeCallbacks(held);
      if(fast){Play.speed(speedWas,false);tip.setVisibility(8);fast=false;return true;}
      if(what==1){dragging=false;Play.go(aim);if(full&&shown)show(true);sync();return true;}
+     if(what==4){ // out of the page = the whole screen, and back
+      if(!full&&zoom>1.12f)full(true);else if(full&&zoom<.86f)full(false);else if(!full||zoom<1.06f){panX=panY=0;zoom(1);}
+      return true;
+     }
      if(what!=0||e.getActionMasked()==MotionEvent.ACTION_CANCEL)return true;
      long now=e.getEventTime();float side=x/w;
      if(now-tap<300&&(side<.36f||side>.64f)){clock.removeCallbacks(one);tap=now-1;Play.step(side<.36f?10000:-10000);tip(side<.36f?PLAY:AGAIN,(side<.36f?"+10":"−10"),-1);}

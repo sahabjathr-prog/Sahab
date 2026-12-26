@@ -75,7 +75,7 @@ abstract class Look extends Activity {
  TextView label(String s,int size,int color){
   TextView t=new TextView(this);t.setTypeface(medium);t.setText(s);t.setTextColor(color);t.setTextSize(size);t.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);t.setPadding(dp(6),dp(5),dp(6),dp(5));return t;
  }
- static final int HOME=0,DOWN=1,BOX=2,TUNE=3,SUN=4,MOON=5,AUTO=6,BOLT=7,PLAY=8,SHARE=9,BIN=10,PEN=11,LINK=12,DOTS=13,CROSS=14,AGAIN=15,FLAG=16,OK=17,NOTE=18,PAGE=19,VOL=20,PAUSE=21,BACK=22,CC=23,TEXT=24,FULL=25,LOCK=26,FIND=27,COPY=28;
+ static final int HOME=0,DOWN=1,BOX=2,TUNE=3,SUN=4,MOON=5,AUTO=6,BOLT=7,PLAY=8,SHARE=9,BIN=10,PEN=11,LINK=12,DOTS=13,CROSS=14,AGAIN=15,FLAG=16,OK=17,NOTE=18,PAGE=19,VOL=20,PAUSE=21,BACK=22,CC=23,TEXT=24,FULL=25,LOCK=26,FIND=27,COPY=28,FLOAT=29,EAR=30,SIZE=31,CAST=32;
  Drawable symbol(int id){return symbol(id,id<4?24:21,Color.WHITE);}
  Drawable symbol(int id,int dps,int color){
   int size=dp(dps);
@@ -131,6 +131,14 @@ abstract class Look extends Activity {
     c.drawArc(4,4,20,20,-50,290,false,p);path.moveTo(17.8f,2.2f);path.lineTo(17.4f,6.2f);path.lineTo(21.4f,6.4f);break;
    case FLAG:
     c.drawLine(5,3,5,21,p);path.moveTo(5,4);path.lineTo(18.5f,4);path.lineTo(15.5f,8.7f);path.lineTo(18.5f,13.5f);path.lineTo(5,13.5f);break;
+   case FLOAT:
+    c.drawRoundRect(2.5f,4.5f,21.5f,19.5f,3,3,p);p.setStyle(Paint.Style.FILL);c.drawRoundRect(4.8f,11.2f,12.5f,17.2f,1.5f,1.5f,p);p.setStyle(Paint.Style.STROKE);break;
+   case CAST:
+    path.moveTo(3,8.5f);path.lineTo(3,7);path.quadTo(3,5,5,5);path.lineTo(19,5);path.quadTo(21,5,21,7);path.lineTo(21,17);path.quadTo(21,19,19,19);path.lineTo(14,19);c.drawArc(-6,10,12,28,-90,90,false,p);c.drawArc(-2,14,8,24,-90,90,false,p);c.drawCircle(3.4f,18.6f,.5f,p);break;
+   case EAR:
+    path.moveTo(4,15);path.lineTo(4,12);c.drawArc(4,4,20,20,180,180,false,p);path.moveTo(20,12);path.lineTo(20,15);c.drawRoundRect(3.5f,14,8,20.5f,2,2,p);c.drawRoundRect(16,14,20.5f,20.5f,2,2,p);break;
+   case SIZE:
+    c.drawRoundRect(2.5f,5,21.5f,19,3,3,p);path.moveTo(9,9.5f);path.lineTo(6.3f,12);path.lineTo(9,14.5f);path.moveTo(15,9.5f);path.lineTo(17.7f,12);path.lineTo(15,14.5f);break;
    case VOL:
     path.moveTo(4,9.5f);path.lineTo(7.5f,9.5f);path.lineTo(12,5.5f);path.lineTo(12,18.5f);path.lineTo(7.5f,14.5f);path.lineTo(4,14.5f);path.close();c.drawArc(11.5f,8,17.5f,16,-55,110,false,p);c.drawArc(11,4.5f,21,19.5f,-50,100,false,p);break;
    case PAUSE:

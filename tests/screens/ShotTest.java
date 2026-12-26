@@ -169,7 +169,7 @@ public class ShotTest{
  static void idleFor(int ms){Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms));}
  static Object play(String n,Class<?>[] c,Object... v)throws Exception{java.lang.reflect.Method m=Class.forName("app.sahab.video.Play").getDeclaredMethod(n,c);m.setAccessible(true);return m.invoke(null,v);}
  @Test public void player()throws Exception{
-  Application app=RuntimeEnvironment.getApplication();Robolectric.setupContentProvider(Fake.class,"fake");jobs().clear();play("close",new Class[0]);app.getSharedPreferences("local",0).edit().remove("places").putInt("mode",1).putString("archive","[{\"uri\":\"content://fake/1\",\"name\":\"شرح درس الكسور للصف الرابع\",\"url\":\"https://youtu.be/abcdefghijk\",\"size\":45678901,\"length\":725},{\"uri\":\"content://fake/2\",\"name\":\"سورة الملك\",\"url\":\"\",\"size\":9678901,\"length\":820}]").commit();
+  Application app=RuntimeEnvironment.getApplication();Shadows.shadowOf(app.getPackageManager()).setSystemFeature("android.software.picture_in_picture",true);Robolectric.setupContentProvider(Fake.class,"fake");jobs().clear();play("close",new Class[0]);app.getSharedPreferences("local",0).edit().remove("places").putInt("mode",1).putString("archive","[{\"uri\":\"content://fake/1\",\"name\":\"شرح درس الكسور للصف الرابع\",\"url\":\"https://youtu.be/abcdefghijk\",\"size\":45678901,\"length\":725},{\"uri\":\"content://fake/2\",\"name\":\"سورة الملك\",\"url\":\"\",\"size\":9678901,\"length\":820}]").commit();
   Class<? extends Activity> W=(Class<? extends Activity>)Class.forName("app.sahab.video.Watch");
   org.robolectric.android.controller.ActivityController<? extends Activity> c=Robolectric.buildActivity(W,watch(app,1,"video/mp4","شرح درس الكسور للصف الرابع",725000)).setup();Activity a=c.get();idleFor(600);
   View root=a.getWindow().getDecorView();shot(a,"play_nowords",false);Assert.assertNotNull(find(root,"أحضر النص"));Assert.assertEquals(true,play("playing",new Class[0]));
@@ -183,11 +183,26 @@ public class ShotTest{
   idleFor(900);at=(Integer)play("at",new Class[0]);touch(v,0,w*.1f,h*.5f);touch(v,1,w*.1f,h*.5f);idleFor(60);touch(v,0,w*.1f,h*.5f);touch(v,1,w*.1f,h*.5f);idleFor(300);then=(Integer)play("at",new Class[0]);Assert.assertTrue(at+" "+then,then>=at+9900&&then<at+12000);
   find(root,"سرعة التشغيل").performClick();idle();Assert.assertNotNull(find(root,"سرعة التشغيل 1.25"));
   find(root,"ملء الشاشة").performClick();idle();RuntimeEnvironment.setQualifiers("+land");c.configurationChange();idleFor(500);shot(a,"play_full",false);Assert.assertNotNull(find(root,"قفل اللمس"));
+  find(root,"طريقة العرض").performClick();idleFor(100);find(root,"يتمدد في").performClick();idleFor(200);v=(View)get(a,"screen");View pic=(View)get(a,"video");Assert.assertEquals(v.getWidth(),pic.getLayoutParams().width);Assert.assertEquals(v.getHeight(),pic.getLayoutParams().height);shot(a,"play_shape",false);
+  find(root,"الأبعاد الأصلية").performClick();idleFor(200);Assert.assertTrue(pic.getLayoutParams().height<v.getHeight()||pic.getLayoutParams().width<v.getWidth());
+  pinch(v,200,400);idleFor(50);Assert.assertEquals(2f,pic.getScaleX(),.05f);pinch(v,400,150);idleFor(50);Assert.assertNull(find(root,"قفل اللمس"));find(root,"ملء الشاشة").performClick();idleFor(100);
   find(root,"قفل اللمس").performClick();idle();Assert.assertNotNull(find(root,"المس مطوّلًا"));find(root,"المس مطوّلًا").performLongClick();idle();Assert.assertNotNull(find(root,"قفل اللمس"));
-  c.pause().stop();Assert.assertEquals(false,play("playing",new Class[0]));RuntimeEnvironment.setQualifiers("+port");c.destroy();
+  c.pause().stop();Assert.assertEquals("heard with the screen locked",true,play("playing",new Class[0]));c.restart().start().resume();
+  app.getSharedPreferences("local",0).edit().putInt("behind",0).commit();c.pause().stop();Assert.assertEquals(false,play("playing",new Class[0]));app.getSharedPreferences("local",0).edit().remove("behind").commit();c.restart().start().resume();
+  RuntimeEnvironment.setQualifiers("+port");a.onBackPressed();idleFor(100);shot(a,"play_page",false);{int id=org.robolectric.shadows.ShadowDisplayManager.addDisplay("w1280dp-h720dp-land-xhdpi");Display d=app.getSystemService(android.hardware.display.DisplayManager.class).getDisplay(id);java.lang.reflect.Method m=W.getDeclaredMethod("show",Display.class);m.setAccessible(true);m.invoke(a,d);idleFor(300);}
+  Assert.assertNotNull(find(root,"يُعرض على"));Assert.assertNull(find(root,"متابعة الصوت فقط"));shot(a,"play_tv",false);c.pause().stop();idleFor(50);c.restart().start().resume();find(root,"إيقاف العرض").performClick();idle();Assert.assertNull(find(root,"يُعرض على"));
+  {org.robolectric.shadows.ShadowMediaMetadataRetriever.addException(org.robolectric.shadows.util.DataSource.toDataSource("none"),new RuntimeException());View bar=find(root,"مكان التشغيل");int was=(Integer)play("at",new Class[0]);touch(bar,0,bar.getWidth()*.45f,30);for(int i=0;i<8;i++){touch(bar,2,bar.getWidth()*(.4f-i*.03f),30);Thread.sleep(40);idle();}
+   View b=(View)get(get(a,"peek"),"box");Assert.assertEquals(0,b.getVisibility());Assert.assertEquals("the film waits for the finger",was,((Integer)play("at",new Class[0])).intValue(),400);shot(a,"play_peek",false);Assert.assertNotNull(find(b,((android.widget.TextView)get(get(a,"panels")instanceof List?((List)get(a,"panels")).get(0):null,"from")).getText().toString()));touch(bar,1,bar.getWidth()*.19f,30);idleFor(100);Assert.assertEquals(8,b.getVisibility());Assert.assertTrue((Integer)play("at",new Class[0])>was+60000);}
+  find(root,"متابعة الصوت فقط").performClick();idle();Assert.assertTrue(a.isFinishing());c.pause().stop().destroy();Assert.assertEquals(true,play("playing",new Class[0]));
+  {Activity m=open(1,1f);Assert.assertNotNull(find(m.getWindow().getDecorView(),"إغلاق المشغّل"));m.finish();}play("pause",new Class[0]);play("close",new Class[0]);
   Activity big;{android.provider.Settings.System.putFloat(app.getContentResolver(),"font_scale",2f);RuntimeEnvironment.setFontScale(2f);big=Robolectric.buildActivity(W,watch(app,1,"video/mp4","شرح درس الكسور للصف الرابع",725000)).setup().get();idleFor(600);shot(big,"play_big",false);RuntimeEnvironment.setFontScale(1f);big.finish();}
   // the place is remembered, and shown in the archive
   Activity b=open(1,1f);call(b,"select",int.class,1);wait(b,"وقفت عند");shot(b,"play_place",false);Assert.assertNotNull(find(b.getWindow().getDecorView(),"وقفت عند"));
+ }
+ static void pinch(View v,float from,float to){
+  float y=v.getHeight()/2f,x=v.getWidth()/2f;long t=SystemClock.uptimeMillis();MotionEvent.PointerProperties[] p={new MotionEvent.PointerProperties(),new MotionEvent.PointerProperties()};p[1].id=1;
+  float[][] steps={{0,1,from},{5|1<<8,2,from},{2,2,(from+to)/2},{2,2,to},{6|1<<8,2,to},{1,1,to}};
+  for(float[] s:steps){MotionEvent.PointerCoords[] c={new MotionEvent.PointerCoords(),new MotionEvent.PointerCoords()};c[0].x=x-s[2]/2;c[1].x=x+s[2]/2;c[0].y=c[1].y=y;v.dispatchTouchEvent(MotionEvent.obtain(t,t,(int)s[0],(int)s[1],p,c,0,0,1,1,0,0,0,0));}
  }
  static void drag(View v,float x,float y,float x2,float y2){touch(v,0,x,y);for(int i=1;i<=10;i++)touch(v,2,x+(x2-x)*i/10,y+(y2-y)*i/10);touch(v,1,x2,y2);}
  @Test public void sound()throws Exception{
