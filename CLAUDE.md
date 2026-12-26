@@ -44,5 +44,5 @@ NOT: a browser inside, accounts, breaking a site's protection. Measure: 9 of 10 
 ## NOW (2026-12-26)
 - 4.5 (18) PUBLISHED on the owner's word (release v4.5 from build 52008518897), the first public release, to try the update button. Checked: file, SHA-256 and signature are right.
 - A real download on the owner's phone is still not confirmed. The `engine` workflow was never run.
-- 4.6 (19) written, NOT published: the app's own update is a job of the same list (`Job.app()`, `Engine.update`): bar, cancel, in the background, continues after a cut, «ثبّت الآن», a dot on the settings sign; progress for unpacking the engine and for saving; sound only (m4a into Music/Sahab, `Job.sound()`).
-- WAITS for the owner: did a download work on the phone; the word to publish 4.6. The new update bar is first seen when updating FROM 4.6.
+- 4.6 (19) PUBLISHED on the owner's word (release v4.6, build 52010163291): the app's own update is a job of the same list (`Job.app()`, `Engine.update`): bar, cancel, in the background, continues after a cut, «ثبّت الآن», a dot on the settings sign; progress for unpacking the engine and for saving; sound only (m4a into Music/Sahab, `Job.sound()`).
+- WAITS for the owner: did a download work on the phone; then the rest of stage 3. The new update bar is first seen when updating FROM 4.6.
