@@ -31,4 +31,5 @@ Arabic Android app that downloads videos and files on the phone itself (yt-dlp, 
 ## NOW (2026-12-26)
 - 4.3 (17) written: goes on after leaving the app with a notification, cancel button, clear causes, glass windows, no jump in settings, whole tab names, theme button back to automatic. Signing secrets are set, so each push makes the signed APK. NOT tried on a phone.
 - 4.2 was installed over 4.1 by the owner; a real download is not confirmed yet. NOTHING is published: `release` only on the owner's word.
-- WAITS for the owner: the drawing of the home page and the archive (4.4: one main button, three pages without «التحميلات», archive with picture/size/date/delete + undo, plain words in settings, smaller logo, one radius). Then: sound only / other files?
+- The signed 4.3 = build run 52005689626 (artifact 17934392225), waits for the trial on the phone.
+- WAITS for the owner: the drawing docs/mockups/pages_44_day.png + _night.png of the home page and the archive (4.4: one main button, three pages without «التحميلات», archive with picture/size/date/delete + undo, plain words in settings, smaller logo, one radius). Then: sound only / other files?
