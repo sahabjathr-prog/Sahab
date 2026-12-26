@@ -1,6 +1,6 @@
 # سحاب (Sahab): notes for Claude
 
-Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 5.0 (versionCode 20), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
+Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 5.1 (versionCode 21), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
 
 ## Rules
 - Always reply to the owner in Arabic, short and in plain words.
@@ -9,8 +9,10 @@ Arabic Android app that downloads videos and files on the phone itself (yt-dlp, 
 - Read this file at the start of a session; keep NOW up to date and push it after every batch or decision.
 
 ## Map
-- `android/Main.java`: the whole interface, settings, update check. Plain Java, no Gradle. Every question or list is `Sheet` (the glass window), never a system dialog.
+- `android/Look.java`: what every page shares: colours, sky, logo (`Mark`), signs, buttons, `Sheet`, `seg`, `snack`. `Main`, `Watch` and `Read` extend it.
+- `android/Main.java`: home, archive, settings, update check. One head for all pages (`head`): the word and the look button never move. Plain Java, no Gradle. Every question or list is `Sheet` (the glass window), never a system dialog.
 - `android/Work.java`: the list of downloads (`Job`: wait / run / fail / done, kept in prefs `queue`, files in `files/jobs/<id>`), the foreground service, notifications. The screen only shows it (`Main.sync`).
+- `android/Play.java`: the only player (static, one track) + its service for sounds with the screen off, sleep timer, place of each file (prefs `places`). `Watch.java`: its page (gestures in `Finger`; the time runs from the right, so a pull to the left = forward). `Words.java`: what is said (`files/words/`, by link), as text or .srt. `Read.java`: the reader.
 - `android/Engine.java`: unpacks and runs yt-dlp, causes of failure in plain words, renews yt-dlp by itself (`renew`, signed with the app's key).
 - `android/Share.java`: «مشاركة ← سحاب» starts a download without opening the app.
 - `android/engine.py`: runs yt-dlp. Phones unpack the engine again by themselves when its fingerprint (`assets/engine.id`) changes.
@@ -50,4 +52,7 @@ NOT: a browser inside, accounts, breaking a site's protection. Measure: 9 of 10 
 - The logo's lightning comes out of its own folds (`tools/lightning.py` -> assets/bolts.png) and means something: a flash = accepted, now and then = a download is running (alone or two in a row), soft light in all folds = saved.
 - YouTube and SoundCloud themselves are blocked here: lists were tried on made-up pages only.
 - WAITS for the owner: his try of 5.0 (the update bar, a YouTube list, a SoundCloud list, how smooth the logo moves). Then stage 4 (library).
-- Stage 4 DRAWN 2026-12-26 (docs/mockups/pages_51.py + pages_51_day/night.png), NOT approved yet: player for video and sound with subtitles and the text walking with it, a small bar when leaving it, full screen; the words alone (sixth quality cell: text to read or a subtitle file, also for a saved video), reader; library: search also inside the text, groups, storage hint, shrinking for sending. Order offered: 5.1 player + words, 5.2 library.
+- Stage 4 DRAWN 2026-12-26 (docs/mockups/pages_51.py + pages_51_day/night.png), accepted by the owner with additions (steady word and look button, gestures for light, sound and time): player for video and sound with subtitles and the text walking with it, a small bar when leaving it, full screen; the words alone (sixth quality cell: text to read or a subtitle file, also for a saved video), reader; library: search also inside the text, groups, storage hint, shrinking for sending. Order offered: 5.1 player + words, 5.2 library.
+- 5.1 (21) WRITTEN, NOT published: player, gestures, text that follows, the words alone (quality `text`: job `lang` + `form` txt/srt, or no form = only for the player), small bar, place in the archive. Checked with drawn screens and a pretend player only: the REAL playing of video, its smoothness and YouTube's own captions are not seen until his phone.
+- ASKED by the owner: sending from Sahab to Sahab as fast as SHAREit, over all radios together. Plan: direct Wi-Fi between the two phones, several streams, checked by hash, goes on after a cut; Bluetooth only to find each other (it shares the antenna with Wi-Fi and is ~100 times slower). To be drawn first.
+- NEXT after 5.1: 5.2 library (search in the text too, groups, storage hint, shrinking for sending).

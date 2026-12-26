@@ -41,6 +41,7 @@ class Engine {
    case "wifi":return "اتصل بشبكة Wi-Fi، أو أوقف خيار «عبر Wi-Fi فقط».";
    case "bad":return "رُفض التحديث لأن الملف أو توقيعه غير صحيح.";
    case "app":return "تعذّر تنزيل التحديث.";
+   case "words":return "لا يوجد نص مكتوب لهذا الفيديو في موقعه.";
    case "mute":return "لا يوجد صوت في هذا الفيديو.";
    case "link":return "لم أجد في هذا الرابط شيئًا يُحمَّل.";
    default:return "تعذّر جلب الفيديو من هذا الموقع.";
@@ -240,14 +241,14 @@ class Engine {
  }
 
  // ---- running
- static String mb(long n){return n>=1L<<30?String.format(java.util.Locale.ROOT,"%.1f ج.ب",n/1073741824f):Math.max(1,Math.round(n/1048576f))+" م.ب";}
+ static String mb(long n){return n>=1L<<30?String.format(java.util.Locale.ROOT,"%.1f ج.ب",n/1073741824f):n<1048576&&n>0?Math.max(1,n>>10)+" ك.ب":Math.max(1,Math.round(n/1048576f))+" م.ب";}
  /** Downloads job.url into dir. What was fetched before an interruption is kept and continued. */
  static JSONObject run(Context c,Work.Job job,File dir,int parts)throws Exception{
   File home=runtime(c,job),script=home;long v=version(c);
   if(v>bundled(c))script=new File(c.getFilesDir(),"engine-"+v);
   String bin=c.getApplicationInfo().nativeLibraryDir,py=home+"/python/usr";
   dir.mkdirs();
-  ProcessBuilder pb=new ProcessBuilder(bin+"/libpython.so",script+"/engine.py",new JSONObject().put("bin",bin).put("quality",job.q).put("url",job.url).put("parts",parts).put("item",job.item).put("file",job.file)
+  ProcessBuilder pb=new ProcessBuilder(bin+"/libpython.so",script+"/engine.py",new JSONObject().put("bin",bin).put("quality",job.q).put("url",job.url).put("parts",parts).put("item",job.item).put("file",job.file).put("lang",job.lang)
    .put("subs",c.getSharedPreferences("local",0).getInt("subs",0)==1).toString());
   pb.directory(dir);pb.redirectErrorStream(true);
   Map<String,String> env=pb.environment();

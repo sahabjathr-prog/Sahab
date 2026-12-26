@@ -12,7 +12,8 @@ public class ShotTest{
   if(v instanceof android.widget.TextView&&((android.widget.TextView)v).getLayout()!=null){android.text.Layout l=((android.widget.TextView)v).getLayout();if(l.getHeight()>v.getHeight()-v.getPaddingTop()-v.getPaddingBottom()+4)b.append("CUT "+t+"\n");}
   if(v instanceof ViewGroup)for(int i=0;i<((ViewGroup)v).getChildCount();i++)small(((ViewGroup)v).getChildAt(i),b);
  }
- static Object get(Object o,String n)throws Exception{java.lang.reflect.Field f=Class.forName(n.contains(".")?"app.sahab.video."+n.substring(0,n.indexOf(".")):"app.sahab.video.Main").getDeclaredField(n.substring(n.indexOf(".")+1));f.setAccessible(true);return f.get(o);}
+ static java.lang.reflect.Field field(Class<?> c,String n)throws Exception{for(;c!=null;c=c.getSuperclass())try{return c.getDeclaredField(n);}catch(NoSuchFieldException e){}throw new NoSuchFieldException(n);}
+ static Object get(Object o,String n)throws Exception{java.lang.reflect.Field f=field(o!=null?o.getClass():Class.forName("app.sahab.video."+n.substring(0,n.indexOf("."))),n.substring(n.indexOf(".")+1));f.setAccessible(true);return f.get(o);}
  static void set(String n,Object v)throws Exception{java.lang.reflect.Field f=Class.forName("app.sahab.video.Work").getDeclaredField(n);f.setAccessible(true);f.set(null,v);}
  static void call(Object a,String n,Class c,Object v)throws Exception{java.lang.reflect.Method m=c==null?Main.class.getDeclaredMethod(n):Main.class.getDeclaredMethod(n,c);m.setAccessible(true);if(c==null)m.invoke(a);else m.invoke(a,v);}
  static View find(View v,String t){if(v.getVisibility()!=0)return null;if(v instanceof android.widget.TextView&&((android.widget.TextView)v).getText().toString().startsWith(t))return v;if(String.valueOf(v.getContentDescription()).startsWith(t))return v;if(v instanceof ViewGroup)for(int i=0;i<((ViewGroup)v).getChildCount();i++){View x=find(((ViewGroup)v).getChildAt(i),t);if(x!=null)return x;}return null;}
@@ -153,6 +154,67 @@ public class ShotTest{
     try(OutputStream o=new FileOutputStream(String.format(Locale.ROOT,"%s/%d_%04d.png",to,mode,n))){b.compress(android.graphics.Bitmap.CompressFormat.PNG,100,o);}
    }
   }
+ }
+ static Intent watch(Application app,int id,String type,String name,int ms)throws Exception{
+  org.robolectric.shadows.ShadowMediaPlayer.addMediaInfo(org.robolectric.shadows.util.DataSource.toDataSource(app,android.net.Uri.parse("content://fake/"+id)),new org.robolectric.shadows.ShadowMediaPlayer.MediaInfo(ms,0));
+  java.lang.reflect.Method m=Main.class.getDeclaredMethod("show",android.content.Context.class,android.net.Uri.class,String.class,String.class,String.class,int.class,long.class);m.setAccessible(true);
+  return (Intent)m.invoke(null,app,android.net.Uri.parse("content://fake/"+id),name,type,"https://youtu.be/abcdefghijk",0,ms/1000L);
+ }
+ static void words(Application app)throws Exception{
+  String[] t={"نبدأ درس اليوم بالكسور المتساوية","إذا قسّمنا الرغيف إلى نصفين","فكل نصف يساوي ربعين","انظروا إلى الرسم على اللوح","ثم نجمع النصف مع الربع","فيصير الناتج ثلاثة أرباع","وهذا ما سنتدرّب عليه الآن","افتحوا الكتاب على الصفحة العشرين"};
+  org.json.JSONArray l=new org.json.JSONArray();for(int i=0;i<200;i++)l.put(new org.json.JSONArray().put(i*3500).put(i*3500+3000).put(t[i%t.length]));
+  File f=File.createTempFile("wrd","json");try(FileWriter w=new FileWriter(f)){w.write(new org.json.JSONObject().put("title","x").put("lang","ar").put("lines",l).toString());}
+  java.lang.reflect.Method m=Class.forName("app.sahab.video.Words").getDeclaredMethod("put",android.content.Context.class,String.class,int.class,File.class);m.setAccessible(true);m.invoke(null,app,"https://www.youtube.com/watch?v=abcdefghijk",0,f);
+ }
+ static void idleFor(int ms){Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms));}
+ static Object play(String n,Class<?>[] c,Object... v)throws Exception{java.lang.reflect.Method m=Class.forName("app.sahab.video.Play").getDeclaredMethod(n,c);m.setAccessible(true);return m.invoke(null,v);}
+ @Test public void player()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();Robolectric.setupContentProvider(Fake.class,"fake");jobs().clear();play("close",new Class[0]);app.getSharedPreferences("local",0).edit().remove("places").putInt("mode",1).putString("archive","[{\"uri\":\"content://fake/1\",\"name\":\"شرح درس الكسور للصف الرابع\",\"url\":\"https://youtu.be/abcdefghijk\",\"size\":45678901,\"length\":725},{\"uri\":\"content://fake/2\",\"name\":\"سورة الملك\",\"url\":\"\",\"size\":9678901,\"length\":820}]").commit();
+  Class<? extends Activity> W=(Class<? extends Activity>)Class.forName("app.sahab.video.Watch");
+  org.robolectric.android.controller.ActivityController<? extends Activity> c=Robolectric.buildActivity(W,watch(app,1,"video/mp4","شرح درس الكسور للصف الرابع",725000)).setup();Activity a=c.get();idleFor(600);
+  View root=a.getWindow().getDecorView();shot(a,"play_nowords",false);Assert.assertNotNull(find(root,"أحضر النص"));Assert.assertEquals(true,play("playing",new Class[0]));
+  find(root,"أحضر النص").performClick();idle();Assert.assertEquals(1,jobs().size());words(app);jobs().clear();idleFor(1500);Assert.assertNull(find(root,"أحضر النص"));
+  play("go",new Class[]{int.class},266500);idleFor(900);idle();shot(a,"play_video",false);
+  // the finger: across (to the left = forward), up at the right, up at the left, twice at the left side
+  View v=(View)get(a,"screen");int w=v.getWidth(),h=v.getHeight();int at=(Integer)play("at",new Class[0]);
+  drag(v,w*.7f,h*.5f,w*.4f,h*.5f);idleFor(400);int then=(Integer)play("at",new Class[0]);System.out.println("== drag "+at+" "+then);Assert.assertTrue(then>at+5000);
+  android.media.AudioManager am=app.getSystemService(android.media.AudioManager.class);am.setStreamVolume(3,3,0);drag(v,w*.8f,h*.8f,w*.8f,h*.3f);idleFor(100);Assert.assertTrue(am.getStreamVolume(3)>5);shot(a,"play_vol",false);
+  float l=a.getWindow().getAttributes().screenBrightness;drag(v,w*.2f,h*.3f,w*.2f,h*.8f);float l2=a.getWindow().getAttributes().screenBrightness;System.out.println("== light "+l+" "+l2);Assert.assertTrue(l2>0&&l2<1);
+  idleFor(900);at=(Integer)play("at",new Class[0]);touch(v,0,w*.1f,h*.5f);touch(v,1,w*.1f,h*.5f);idleFor(60);touch(v,0,w*.1f,h*.5f);touch(v,1,w*.1f,h*.5f);idleFor(300);then=(Integer)play("at",new Class[0]);Assert.assertTrue(at+" "+then,then>=at+9900&&then<at+12000);
+  find(root,"سرعة التشغيل").performClick();idle();Assert.assertNotNull(find(root,"سرعة التشغيل 1.25"));
+  find(root,"ملء الشاشة").performClick();idle();RuntimeEnvironment.setQualifiers("+land");c.configurationChange();idleFor(500);shot(a,"play_full",false);Assert.assertNotNull(find(root,"قفل اللمس"));
+  find(root,"قفل اللمس").performClick();idle();Assert.assertNotNull(find(root,"المس مطوّلًا"));find(root,"المس مطوّلًا").performLongClick();idle();Assert.assertNotNull(find(root,"قفل اللمس"));
+  c.pause().stop();Assert.assertEquals(false,play("playing",new Class[0]));RuntimeEnvironment.setQualifiers("+port");c.destroy();
+  Activity big;{android.provider.Settings.System.putFloat(app.getContentResolver(),"font_scale",2f);RuntimeEnvironment.setFontScale(2f);big=Robolectric.buildActivity(W,watch(app,1,"video/mp4","شرح درس الكسور للصف الرابع",725000)).setup().get();idleFor(600);shot(big,"play_big",false);RuntimeEnvironment.setFontScale(1f);big.finish();}
+  // the place is remembered, and shown in the archive
+  Activity b=open(1,1f);call(b,"select",int.class,1);wait(b,"وقفت عند");shot(b,"play_place",false);Assert.assertNotNull(find(b.getWindow().getDecorView(),"وقفت عند"));
+ }
+ static void drag(View v,float x,float y,float x2,float y2){touch(v,0,x,y);for(int i=1;i<=10;i++)touch(v,2,x+(x2-x)*i/10,y+(y2-y)*i/10);touch(v,1,x2,y2);}
+ @Test public void sound()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();Robolectric.setupContentProvider(Fake.class,"fake");jobs().clear();play("close",new Class[0]);app.getSharedPreferences("local",0).edit().remove("places").putInt("mode",2).putString("archive","[{\"uri\":\"content://fake/1\",\"name\":\"شرح درس الكسور للصف الرابع\",\"url\":\"https://youtu.be/abcdefghijk\",\"size\":45678901,\"length\":725}]").commit();
+  Class<? extends Activity> W=(Class<? extends Activity>)Class.forName("app.sahab.video.Watch");Intent i=watch(app,2,"audio/mp4","سورة الملك",820000);i.putExtra("url","");
+  org.robolectric.android.controller.ActivityController<? extends Activity> c=Robolectric.buildActivity(W,i).setup();Activity a=c.get();idleFor(600);play("go",new Class[]{int.class},508000);idleFor(600);shot(a,"play_sound",false);
+  find(a.getWindow().getDecorView(),"بعد 30 دقيقة").performClick();idle();
+  Service s=Robolectric.buildService((Class<? extends Service>)Class.forName("app.sahab.video.Play")).create().startCommand(0,1).get();Assert.assertNotNull(Shadows.shadowOf(s).getLastForegroundNotification());
+  c.pause().stop().destroy();Assert.assertEquals(true,play("playing",new Class[0]));
+  Activity b=open(2,1f);call(b,"select",int.class,1);wait(b,"شرح درس");idleFor(300);shot(b,"play_mini",false);View r=b.getWindow().getDecorView();Assert.assertNotNull(find(r,"سورة الملك"));
+  idleFor(31*60000);Assert.assertEquals(false,play("playing",new Class[0]));
+  find(r,"إغلاق المشغّل").performClick();idle();Assert.assertNull(find(r,"إغلاق المشغّل"));
+ }
+ @Test public void reading()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();Robolectric.setupContentProvider(Fake.class,"fake");words(app);app.getSharedPreferences("local",0).edit().putInt("mode",1).putString("archive","[{\"uri\":\"content://fake/1\",\"name\":\"شرح\",\"url\":\"https://youtu.be/abcdefghijk\"}]").commit();
+  Class<? extends Activity> R=(Class<? extends Activity>)Class.forName("app.sahab.video.Read");Intent i=watch(app,1,"video/mp4","شرح درس الكسور للصف الرابع",725000);
+  Activity a=Robolectric.buildActivity(R,i).setup().get();idle();shot(a,"play_read",false);View r=a.getWindow().getDecorView();Assert.assertNotNull(find(r,"شغّل الفيديو مع النص"));
+  find(r,"بحث في النص").performClick();idle();((android.widget.EditText)get(a,"find")).setText("ربعين");idle();shot(a,"play_find",false);
+  jobs().clear();Object j=job("ASK","شرح درس الكسور للصف الرابع",0,"","");org.json.JSONArray l=new org.json.JSONArray();for(String[] x:new String[][]{{"ar","العربية",""},{"en","الإنجليزية",""},{"ar-orig","العربية","1"}})l.put(new org.json.JSONObject().put("words",true).put("lang",x[0]).put("title",x[1]).put("auto",!x[2].isEmpty()));
+  java.lang.reflect.Field f=j.getClass().getDeclaredField("choice");f.setAccessible(true);f.set(j,l);jobs().add(j);app.getSharedPreferences("local",0).edit().putInt("quality",5).putBoolean("asked",true).commit();
+  Activity b=open(1,1f);shot(b,"play_ask",false);View q=b.getWindow().getDecorView();find(q,"الإنجليزية").performClick();find(q,"ملف ترجمة").performClick();idle();
+  f=j.getClass().getDeclaredField("lang");f.setAccessible(true);Assert.assertEquals("en",f.get(j));f=j.getClass().getDeclaredField("form");f.setAccessible(true);Assert.assertEquals("srt",f.get(j));jobs().clear();app.getSharedPreferences("local",0).edit().putInt("quality",0).commit();
+ }
+ @Test public void head()throws Exception{ // the word and the look button do not move between the pages
+  Activity a=open(1,1f);View m=(View)get(a,"mark");int[] was=null,t=null;
+  for(int n:new int[]{1,2,1,0}){call(a,"select",int.class,n);idleFor(500);int[] p=new int[2],q=new int[2];m.getLocationOnScreen(p);find(a.getWindow().getDecorView(),"تفعيل الوضع").getLocationOnScreen(q);
+   if(n>0){if(was!=null)Assert.assertArrayEquals(was,p);was=p;}if(t!=null)Assert.assertArrayEquals(t,q);t=q;System.out.println("== head "+n+" "+Arrays.toString(p)+Arrays.toString(q));}
  }
  @Test public void lists()throws Exception{
   Class<?> e=Class.forName("app.sahab.video.Engine");java.lang.reflect.Method l=e.getDeclaredMethod("list",String.class),n=e.getDeclaredMethod("links",CharSequence.class),q=e.getDeclaredMethod("same",String.class);l.setAccessible(true);n.setAccessible(true);q.setAccessible(true);

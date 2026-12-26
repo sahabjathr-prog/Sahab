@@ -19,7 +19,7 @@ SOURCES=dict(
  yt_dlp_ejs=(PYPI+'96/5b/283da7401a1450e3da44781dc95c6877ffb66769094e4cccf2a3f5443a66/yt_dlp_ejs-0.9.0-py3-none-any.whl','26645e3c6ef8cf9fe1ecd99fbbc56c4e2571ee00d0e405bf042b8ceeed55659b'),
  certifi=(PYPI+'6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl','7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f'))
 # Raise REVISION when android/engine.py changes and yt-dlp does not; back to 0 with a new yt-dlp.
-REVISION=3
+REVISION=4
 PROTOCOL=3
 ROOT=Path(__file__).resolve().parents[1]
 CACHE=ROOT/'out'/'cache'

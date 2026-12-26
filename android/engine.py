@@ -1,4 +1,4 @@
-import copy,html,json,mimetypes,os,re,signal,sys
+import copy,glob,html,json,mimetypes,os,re,signal,sys
 from itertools import islice
 from urllib.parse import unquote,urljoin,urlparse
 from yt_dlp import YoutubeDL
@@ -52,7 +52,7 @@ def kind(e):
     return next((k for k,p in KINDS if re.search(p,text)),'other')
 # "res" is the short side, so 720 is also right for a video filmed upright: the best up to it, else the nearest above.
 sound=quality=='audio'
-res='res' if quality=='best' else 'res:360' if sound else f'res:{int(quality)}'
+res='res' if quality in ('best','text') else 'res:360' if sound else f'res:{int(quality)}'
 opts=dict(concurrent_fragment_downloads=workers,skip_unavailable_fragments=False,noprogress=True,noplaylist=True,playlistend=1,quiet=True,no_warnings=True,socket_timeout=25,retries=3,fragment_retries=5,continuedl=True,
     js_runtimes={'quickjs':{'path':bin+'/libqjs.so'}},ffmpeg_location=bin+'/libffmpeg.so',
     format='bv*+ba/b/bv',format_sort=[res,'ext:mp4:m4a'],merge_output_format='mp4/mkv',
@@ -107,6 +107,48 @@ def pictures(y):
             if u.startswith('http') and u not in out:out.append(u)
     t=re.search(r'<title[^>]*>([^<]*)',page,re.I)
     return html.unescape(t[1]).strip() if t else '',out[:20]
+def lines(path):
+    """What is said, as [from, to, words] in thousandths. Automatic captions repeat each line while it rolls up: said once."""
+    def ms(t):
+        p=[float(x) for x in t.replace(',','.').split(':')];return int(round(sum(x*60**i for i,x in enumerate(reversed(p)))*1000))
+    out=[];last=[]
+    for block in re.split(r'\n\n+',open(path,encoding='utf-8-sig',errors='replace').read().replace('\r\n','\n')):
+        m=re.search(r'((?:\d+:)?\d+:\d+[.,]\d+)\s*-->\s*((?:\d+:)?\d+:\d+[.,]\d+)[^\n]*\n(.*)',block,re.S)
+        if not m:continue
+        a,z=ms(m[1]),ms(m[2]);said=[re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]*>|\{[^}]*\}','',l))).strip() for l in m[3].split('\n')]
+        said=[l for l in said if l];new=[l for l in said if l not in last]
+        if said:last=said
+        if new:out.append([a,max(z,a+400),' '.join(new)])
+        elif out and said:out[-1][1]=max(out[-1][1],z)
+    for x,y in zip(out,out[1:]):x[1]=max(x[0]+200,min(x[1],y[0]))
+    return out
+def keep_words(d,lang):
+    found=sorted(f for f in glob.glob('clip.*') if f.endswith(('.vtt','.srt')))
+    said=lines(found[0]) if found else []
+    if not said:return ''
+    with open('words.json','w',encoding='utf-8') as f:
+        json.dump(dict(title=d.get('title') or '',lang=lang,auto=lang not in (d.get('subtitles') or {}),lines=said),f,ensure_ascii=False)
+    return 'words.json'
+NAMES=dict(ar='العربية',en='الإنجليزية',fr='الفرنسية',de='الألمانية',tr='التركية',es='الإسبانية',ur='الأردية',fa='الفارسية',id='الإندونيسية',ms='الملايوية',ru='الروسية',it='الإيطالية',pt='البرتغالية',nl='الهولندية',ja='اليابانية',ko='الكورية',zh='الصينية',hi='الهندية')
+def words(y,r,extra):
+    """Only what is said, without the video: first which language, then that one."""
+    y.params['ignore_no_formats_error']=True
+    d=y.process_ie_result(copy.deepcopy(r),download=False,extra_info=extra) or {}
+    own=[k for k in d.get('subtitles') or {} if k not in ('live_chat','danmaku','rechat')];auto=list(d.get('automatic_captions') or {})
+    spoken=[k for k in auto if k.endswith('-orig')];lang=job.get('lang')
+    offered=own+[k for k in dict.fromkeys([k for k in auto if k.split('-')[0]=='ar'][:1]+spoken[:1]+[k for k in auto if k=='en']) if k not in own]
+    offered.sort(key=lambda k:(k.split('-')[0]!='ar',k not in own,k.split('-')[0]!='en'))
+    if not offered:fail('words')
+    if lang=='best':lang=subtitles(d) or offered[0]
+    say('INFO',dict(title=d.get('title') or '',duration=d.get('duration') or 0,thumbnail=d.get('thumbnail') or ''))
+    if not lang:
+        name=lambda k:NAMES.get(k.split('-')[0]) or ((d.get('subtitles') or {}).get(k) or auto and d['automatic_captions'].get(k) or [{}])[0].get('name') or k
+        say('LIST',dict(title=d.get('title') or '',entries=[dict(words=True,lang=k,title=name(k),auto=k not in own,length=d.get('duration') or 0,pic=d.get('thumbnail') or '') for k in offered[:12]]));return
+    y.params.update(skip_download=True,writesubtitles=True,writeautomaticsub=True,subtitleslangs=['^'+re.escape(lang)+'$'],subtitlesformat='vtt/srt/best')
+    for l in y._pps.values():l.clear()
+    y.process_ie_result(copy.deepcopy(r),download=True,extra_info=extra)
+    if not keep_words(d,lang):fail('words')
+    say('RESULT',dict(title=d.get('title') or '',words='words.json',lang=lang))
 def subtitles(d):
     """Arabic first, written before automatic; else what is written; else the automatic one in the video's own language."""
     own=[k for k in d.get('subtitles') or {} if k not in ('live_chat','danmaku','rechat')];auto=list(d.get('automatic_captions') or {})
@@ -120,7 +162,7 @@ def save(y,r,extra=None):
         lang=subtitles(y.process_ie_result(copy.deepcopy(r),download=False,extra_info=extra) or {})
     if lang:
         y.params.update(writesubtitles=True,writeautomaticsub=True,subtitleslangs=['^'+re.escape(lang)+'$'],subtitlesformat='vtt/srt/best')
-        y.add_post_processor(FFmpegEmbedSubtitlePP(y))
+        y.add_post_processor(FFmpegEmbedSubtitlePP(y,already_have_subtitle=True)) # keeps the file, for the player
         try:return y.process_ie_result(copy.deepcopy(r),download=True,extra_info=extra),lang
         except Exception as e:
             # the video matters more than its subtitles
@@ -144,17 +186,18 @@ def main(y):
         if not r:fail('link')
         if r.get('_type')=='url':r,extra=open_page(y,r['url']),None
     if r.get('is_live'):fail('live')
+    if quality=='text':return words(y,r,extra)
     if r.get('direct') and r.get('url') and r.get('ext') not in MEDIA_EXTENSIONS.video+MEDIA_EXTENSIONS.audio and save_file(y,r['url']):return
     d,lang=save(y,r,extra)
     if d and 'entries' in d:d=next(iter(d['entries']),None)
     if not d:fail('link')
     if d.get('is_live'):fail('live')
-    say('RESULT',dict(title=d.get('title') or '',subs=lang or ''))
+    say('RESULT',dict(title=d.get('title') or '',subs=lang or '',words=keep_words(d,lang) if lang else ''))
 try:
     with YoutubeDL(opts) as y:
         try:main(y)
         except Exception as e:
-            if kind(e)!='link' or item or job.get('file'):raise
+            if quality=='text' or kind(e)!='link' or item or job.get('file'):raise
             if save_file(y,url):sys.exit(0)
             title,found=([],[]) if sound else pictures(y)
             if not found:raise

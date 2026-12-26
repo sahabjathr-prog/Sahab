@@ -75,20 +75,31 @@ subprocess.run(['ffmpeg','-loglevel','error','-y','-f','lavfi','-i','color=red:s
 open('parallel/book one.pdf','wb').write(b'%PDF-1.4'+bytes(300000))
 def run(url,want=0,**more):
  with tempfile.TemporaryDirectory() as folder:
-  p=subprocess.Popen([sys.executable,'-S',os.path.abspath('engine.py'),job(url,'best',4,**more)],cwd=folder,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+  p=subprocess.Popen([sys.executable,'-S',os.path.abspath('engine.py'),job(url,more.get('quality','best'),4,**{k:v for k,v in more.items() if k not in ('quality','show')})],cwd=folder,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
   out=p.communicate(timeout=60)[0].splitlines();word,_,d=out[-1].partition(' ')
   print(url.rsplit('/')[-1],more,p.returncode,out[-1][:170],{f:os.path.getsize(folder+'/'+f) for f in os.listdir(folder)},flush=True)
   assert p.returncode==want,out
   tracks=subprocess.check_output(['ffprobe','-v','error','-show_entries','stream=codec_type:stream_tags=language','-of','csv=p=0',folder+'/clip.mp4'],text=True).split() if os.path.exists(folder+'/clip.mp4') else []
-  return word,json.loads(d),sorted(os.listdir(folder)),tracks
+  d=json.loads(d) if d[:1]=='{' else d
+  if more.get('show') and want==0:d['shown']=json.load(open(folder+'/'+more['show'],encoding='utf-8'))
+  return word,d,sorted(os.listdir(folder)),tracks
 w1,d,f,_=run(base+'/feed.xml');assert w1=='LIST' and [e['title'] for e in d['entries']]==['Part 1','Part 2'] and d['entries'][0]['url'].endswith('aac.mp4') and not f,d
 w1,d,f,_=run(base+'/two.html');assert w1=='LIST' and [e['item'] for e in d['entries']]==[1,2],d
 w1,d,f,_=run(base+'/two.html',item=2);assert w1=='RESULT' and f==['clip.mp4'],d
 w1,d,f,_=run(base+'/book%20one.pdf');assert (d['title'],d['file'],d['mime'],f)==('book one','clip.pdf','application/pdf',['clip.pdf']),d
 w1,d,f,_=run(base+'/photo.html');assert w1=='LIST' and d['title']=='Photo & me' and d['entries'][0]['url'].endswith('a.png?x=1&y=2') and d['entries'][0]['file'],d
 w1,d,f,_=run(d['entries'][0]['url'],file=True);assert d['mime']=='image/png' and f==['clip.png'],d
-w1,d,f,t=run(base+'/subs.html',subs=True);assert d['subs']=='ar' and any('ara' in x for x in t) and f==['clip.mp4'],(d,f,t)
+w1,d,f,t=run(base+'/subs.html',subs=True);assert d['subs']=='ar' and any('ara' in x for x in t) and 'clip.mp4' in f,(d,f,t)
 w1,d,f,t=run(base+'/bad.html',subs=True);assert w1=='RESULT' and d['subs']=='' and 'clip.mp4' in f,(d,f)
 # A site of songs: the sound as it is, even when a video was asked for.
 subprocess.run(['ffmpeg','-loglevel','error','-y','-f','lavfi','-i','sine=d=2','parallel/song.mp3'],check=True)
 w1,d,f,_=run(base+'/song.mp3');assert w1=='RESULT' and f==['clip.mp3'],(d,f)
+# The words alone: which languages there are, then one of them; lines that roll up are said once.
+w1,d,f,_=run(base+'/subs.html',quality='text');assert w1=='LIST' and [(e['lang'],e['auto']) for e in d['entries']]==[('ar',False),('en',False)],d
+w('roll.vtt','WEBVTT\n\n00:00.000 --> 00:02.000\n \nfirst<00:00:01.000><c> one</c>\n\n00:02.000 --> 00:02.010\nfirst one\n \n\n00:02.010 --> 00:04.000\nfirst one\nsecond &amp; two\n')
+w('roll.html','<html><head><title>Roll</title></head><body><video><source src="aac.mp4" type="video/mp4"><track kind="subtitles" srclang="ar" src="roll.vtt"></video></body></html>')
+for lang in ('ar','best'):
+ w1,d,f,_=run(base+'/roll.html',quality='text',lang=lang,show='words.json');assert w1=='RESULT' and d['lang']=='ar' and 'words.json' in f and d['shown']['lines']==[[0,2010,'first one'],[2010,4000,'second & two']],(d,f)
+w1,d,f,_=run(base+'/bad.html',quality='text',lang='ar',want=1)
+w1,d,f,_=run(base+'/two.html',quality='text',item=1,want=1);assert d=='words',d
+w1,d,f,t=run(base+'/roll.html',subs=True);assert d['words']=='words.json' and 'words.json' in f and 'clip.mp4' in f,(d,f)

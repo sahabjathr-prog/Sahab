@@ -19,10 +19,13 @@ public class Work extends Service {
   int percent;long length,size;Bitmap pic;Uri uri;String type="video/mp4";
   /** One of several in the same page; a file to save as it is; what the user is asked to choose from. */
   int item;boolean file;JSONArray choice;String subs="";
+  /** For the words alone (q "text"): which language, and what to make of them: txt, srt, or nothing but keeping them for the player. */
+  String lang="",form="";
   volatile boolean cancelled;java.lang.Process process;
   void say(String s){line=s;changed();}
   /** The app's own update: it goes through the same list, but is shown in the settings. */
   boolean sound(){return "audio".equals(q);}
+  boolean words(){return "text".equals(q);}
   boolean app(){return "app".equals(q);}
   boolean video(){return type.startsWith("video");}
   String name(){return title.isEmpty()?Uri.parse(url).getHost():title;}
@@ -32,8 +35,10 @@ public class Work extends Service {
  static boolean loaded;
  /** The screen, while it exists. Called on the main thread. */
  static Runnable screen;
+ /** The player, while it waits for the words. */
+ static Runnable second;
  static final Handler main=new Handler(Looper.getMainLooper());
- static void changed(){main.post(()->{if(screen!=null)screen.run();});}
+ static void changed(){main.post(()->{if(screen!=null)screen.run();if(second!=null)second.run();});}
 
  // ---- the list
  static synchronized void load(Context c){
@@ -43,7 +48,7 @@ public class Work extends Service {
    for(int i=0;i<a.length();i++){
     JSONObject o=a.getJSONObject(i);Job j=new Job();
     j.id=o.getString("id");j.url=o.getString("url");j.q=o.getString("q");j.title=o.optString("title");
-    j.kind=o.optString("kind");j.item=o.optInt("item");j.file=o.optBoolean("file");j.choice=o.optJSONArray("choice");j.length=o.optLong("length");
+    j.kind=o.optString("kind");j.item=o.optInt("item");j.file=o.optBoolean("file");j.choice=o.optJSONArray("choice");j.lang=o.optString("lang");j.form=o.optString("form");j.length=o.optLong("length");
     j.state=FAIL.equals(o.optString("state"))?FAIL:j.choice!=null?ASK:WAIT;j.why=Engine.why(j.kind);
     jobs.add(j);
    }
@@ -55,7 +60,7 @@ public class Work extends Service {
  }
  static synchronized void keep(Context c){
   JSONArray a=new JSONArray();
-  try{for(Job j:jobs)if(j.state!=DONE)a.put(new JSONObject().put("id",j.id).put("url",j.url).put("q",j.q).put("title",j.title).put("kind",j.kind).put("state",j.state).put("item",j.item).put("file",j.file).put("length",j.length).put("choice",j.choice));}catch(JSONException ignored){}
+  try{for(Job j:jobs)if(j.state!=DONE)a.put(new JSONObject().put("id",j.id).put("url",j.url).put("q",j.q).put("title",j.title).put("kind",j.kind).put("state",j.state).put("item",j.item).put("file",j.file).put("length",j.length).put("choice",j.choice).put("lang",j.lang).put("form",j.form));}catch(JSONException ignored){}
   c.getSharedPreferences("local",0).edit().putString("queue",a.toString()).commit();
  }
  static Job find(String id){for(Job j:jobs)if(j.id.equals(id))return j;return null;}
@@ -70,13 +75,22 @@ public class Work extends Service {
   Job j=fresh();j.url=url;j.q=q;
   jobs.add(j);keep(c);changed();go(c);return true;
  }
+ /** The language and the form were chosen. */
+ static void words(Context c,Job j,String lang,String form){j.lang=lang;j.form=form;j.choice=null;retry(c,j);}
+ /** Fetches the words of a saved video for the player, without asking and without a new file. */
+ static void fetch(Context c,String url,int item,String title){
+  load(c);Job j=fetching(url,item);
+  if(j!=null){if(j.state==FAIL)retry(c,j);return;}
+  j=fresh();j.url=url;j.item=item;j.q="text";j.lang="best";j.title=title;jobs.add(j);keep(c);changed();go(c);
+ }
+ static Job fetching(String url,int item){for(Job j:jobs)if(j.words()&&j.form.isEmpty()&&j.lang.equals("best")&&j.url.equals(url)&&j.item==item)return j;return null;}
  private static int made;
  private static Job fresh(){Job j=new Job();j.id=Long.toString(System.currentTimeMillis(),36)+"-"+made++;return j;}
  /** Puts what was chosen of a list in its place. */
  static void take(Context c,Job list,List<JSONObject> chosen){
   List<Job> all=new ArrayList<>();
   for(JSONObject o:chosen){
-   Job j=fresh();j.url=o.optString("url");j.item=o.optInt("item");j.file=o.optBoolean("file");j.q=list.q;j.length=o.optLong("length");
+   Job j=fresh();j.url=o.optString("url");j.item=o.optInt("item");j.file=o.optBoolean("file");j.q=list.q;if(j.words()){j.lang="best";j.form="txt";}j.length=o.optLong("length");
    j.title=o.optString("title");if(j.title.isEmpty())j.title=chosen.size()>1?list.title+" "+(all.size()+1):list.title;
    boolean twice=false;for(Job x:jobs)twice|=x.url.equals(j.url)&&x.item==j.item&&x.q.equals(j.q)&&(x.state==WAIT||x.state==RUN);
    if(!twice)all.add(j);
@@ -88,7 +102,7 @@ public class Work extends Service {
  /** What a list still has that is not in the archive. */
  static List<JSONObject> news(Context c,Job list){
   Set<String> have=new HashSet<>();List<JSONObject> out=new ArrayList<>();
-  try{JSONArray a=new JSONArray(c.getSharedPreferences("local",0).getString("archive","[]"));for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);if(o.optBoolean("sound")==list.sound())have.add(Engine.same(o.optString("url"))+" "+o.optInt("item"));}}catch(JSONException ignored){}
+  try{JSONArray a=new JSONArray(c.getSharedPreferences("local",0).getString("archive","[]"));for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);if(o.optBoolean("sound")==list.sound()&&!o.has("form"))have.add(Engine.same(o.optString("url"))+" "+o.optInt("item"));}}catch(JSONException ignored){}
   for(int i=0;i<list.choice.length();i++){JSONObject o=list.choice.optJSONObject(i);if(o!=null&&!have.contains(Engine.same(o.optString("url"))+" "+o.optInt("item")))out.add(o);}
   return out;
  }
@@ -195,7 +209,7 @@ public class Work extends Service {
      if(visible)arrived=true;else tell(j);
      return;
     }
-    save(j);tell(j);return;
+    save(j);if(j.state==RUN){jobs.remove(j);return;}tell(j);return;
    }
    catch(Throwable e){
     if(over){j.state=WAIT;j.line="";return;}
@@ -233,6 +247,20 @@ public class Work extends Service {
    Engine.wipe(dir);j.state=ASK;return;
   }
   j.subs=result.optString("subs");
+  File said=new File(dir,"words.json");
+  if(said.exists()){
+   Words.put(this,j.url,j.item,said);
+   if(j.words()){
+    Engine.wipe(dir);
+    if(j.form.isEmpty())return; // only for the player: nothing more to show
+    Words w=Words.get(this,j.url,j.item);if(w==null)throw new Engine.Fail("words");
+    j.type=j.form.equals("srt")?"application/x-subrip":"text/plain";
+    byte[] bytes=(j.form.equals("srt")?w.srt():w.text()).getBytes("UTF-8");
+    j.uri=Words.save(this,j.title,j.form,bytes,j.url,j.item);j.size=bytes.length;
+    for(Job x:jobs)if(x.state==DONE)jobs.remove(x);
+    j.percent=100;j.state=DONE;return;
+   }
+  }
   File video=null;File[] files=dir.listFiles();
   if(result.has("file"))video=new File(dir,new File(result.getString("file")).getName());
   else if(files!=null)for(File f:files)if(f.getName().matches("clip[.]("+(j.sound()?"":"mp4|webm|mkv|mov|m4v|3gp|ts|")+"m4a|mp3|aac|opus|ogg|oga|flac|wav"+")"))video=f;
@@ -259,14 +287,17 @@ public class Work extends Service {
    v.clear();v.put("is_pending",0);cr.update(item,v,null,null);
    j.size=total;
   }catch(Throwable e){try{cr.delete(item,null,null);}catch(Exception ignored){}throw e;}
-  synchronized(Work.class){
-   JSONArray archive;try{archive=new JSONArray(prefs.getString("archive","[]"));}catch(JSONException e){archive=new JSONArray();}
-   archive.put(new JSONObject().put("uri",item.toString()).put("name",name).put("url",j.url).put("item",j.item).put("file",j.file).put("sound",j.sound()).put("time",System.currentTimeMillis()).put("size",j.size).put("length",j.length));
-   prefs.edit().putString("archive",archive.toString()).commit();
-  }
+  record(this,new JSONObject().put("uri",item.toString()).put("name",name).put("url",j.url).put("item",j.item).put("file",j.file).put("sound",j.sound()).put("time",System.currentTimeMillis()).put("size",j.size).put("length",j.length));
   Engine.wipe(dir);
   for(Job x:jobs)if(x.state==DONE)jobs.remove(x);
   j.percent=100;j.uri=item;j.title=name;j.state=DONE;
+ }
+ static void record(Context c,JSONObject entry){
+  synchronized(Work.class){
+   SharedPreferences prefs=c.getSharedPreferences("local",0);
+   JSONArray archive;try{archive=new JSONArray(prefs.getString("archive","[]"));}catch(JSONException e){archive=new JSONArray();}
+   archive.put(entry);prefs.edit().putString("archive",archive.toString()).commit();
+  }
  }
  static String file(String name){
   String s=name.replaceAll("[^\\p{L}\\p{N} ._-]","_").trim();
@@ -292,7 +323,7 @@ public class Work extends Service {
    .setSmallIcon(ok?android.R.drawable.stat_sys_download_done:android.R.drawable.stat_notify_error);
   if(ok){
    int f=PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT;
-   Intent play=new Intent(Intent.ACTION_VIEW).setDataAndType(j.uri,j.type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+   Intent play=Main.show(this,j.uri,j.title,j.type,j.url,j.item,j.length);
    n.addAction(new Notification.Action.Builder(null,j.video()||j.type.startsWith("audio")?"تشغيل":"فتح",PendingIntent.getActivity(this,id,play,f)).build());
    n.addAction(new Notification.Action.Builder(null,"مشاركة",PendingIntent.getActivity(this,id+1,send(j.uri,j.type),f)).build());
   }

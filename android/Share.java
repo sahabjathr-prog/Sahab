@@ -18,7 +18,7 @@ public class Share extends Activity {
   else{
    boolean busy=Work.running;
    boolean one=false;for(String l:all)one|=Work.add(this,l,Main.quality(p));
-   Toast.makeText(this,!one?"هذا الرابط في قائمة التحميل.":busy?"أُضيف إلى قائمة التحميل.":Main.quality(p).equals("audio")?"بدأ تحميل الصوت في سحاب.":"بدأ التحميل في سحاب.",Toast.LENGTH_SHORT).show();
+   Toast.makeText(this,!one?"هذا الرابط في قائمة التحميل.":busy?"أُضيف إلى قائمة التحميل.":Main.quality(p).equals("text")?"يبحث سحاب عن النص.":Main.quality(p).equals("audio")?"بدأ تحميل الصوت في سحاب.":"بدأ التحميل في سحاب.",Toast.LENGTH_SHORT).show();
   }
   finish();
  }
