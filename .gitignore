@@ -1,0 +1,8 @@
+out/
+*.p12
+*.jks
+*.keystore
+*.key
+.env*
+pass
+__pycache__/

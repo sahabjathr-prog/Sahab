@@ -1,0 +1,4 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+ <background><shape android:shape="rectangle"><gradient android:angle="45" android:startColor="#092ca0" android:endColor="#218bff"/></shape></background>
+ <foreground><inset android:inset="19%" android:drawable="@drawable/cloud_logo"/></foreground>
+</adaptive-icon>

@@ -1,0 +1,55 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071a24"><title>سحاب | تحميل الفيديو</title>
+<link rel="manifest" href="/static/app.webmanifest"><link rel="apple-touch-icon" href="/static/512.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#124343,transparent 58%),#071a24;color:white;font:16px/1.7 Tahoma,Arial,sans-serif;min-height:100vh}
+main{width:min(92%,480px);margin:auto;padding:5vh 0;text-align:center}header{display:flex;align-items:center;gap:10px;font-size:23px;font-weight:bold}
+img{border-radius:13px}h1{margin:9vh 0 0;font-size:clamp(29px,8vw,40px)}p,small{color:#afc7cc}p{margin:5px 0 28px}
+section{background:#112c37;border:1px solid #ffffff18;padding:22px;border-radius:24px;text-align:right;box-shadow:0 18px 50px #0002}
+div{display:flex;background:#081f29;border-radius:14px;margin:10px 0 16px;padding:6px;border:1px solid #31505a}
+div:focus-within{border-color:#55e6c2}input,button,select,a{font:inherit;border:0;border-radius:11px;padding:12px;color:white;background:transparent}
+input{min-width:0;flex:1;outline:none}button,a{cursor:pointer;background:#55e6c2;color:#072b2b;font-weight:bold;width:100%;display:block;text-align:center;text-decoration:none}
+#paste{width:auto;background:#173c44;color:#73efd0;padding:6px 15px}select{background:#081f29;width:100%;margin:10px 0 16px}
+[hidden]{display:none}output{display:block;color:#ffd09e;margin:16px 0}button:disabled{opacity:.6}h3{overflow-wrap:anywhere}small{display:block;margin:18px auto}
+</style>
+<main><header><img src="/static/192.png" width="45" alt="">سحاب</header>
+<h1>حمّل فيديوك المفضّل</h1><p>الصق الرابط واختر الجودة المناسبة لك</p>
+<section><form id="check"><label for="url">رابط الفيديو</label>
+<div><input id="url" dir="ltr" type="url" required placeholder="https://…" autocomplete="off"><button type="button" id="paste">لصق</button></div>
+<button id="go">عرض الجودات</button></form>
+<form id="save" hidden><h3 id="nameTag"></h3><label for="quality">جودة الفيديو</label><select id="quality"></select><button>تنزيل الفيديو ↓</button></form>
+<a hidden id="file">حفظ الفيديو على الجهاز ↓</a></section>
+<output id="msg" role="status"></output>
+<small>يدعم روابط عامة من يوتيوب وتيك توك وإنستغرام وفيسبوك وX ومنصات أخرى.</small>
+<small>حمّل فقط ما تملكه أو لديك إذن بتنزيله.</small></main>
+<script>
+const el=id=>document.getElementById(id),u=el('url'),m=el('msg'),s=el('save'),a=el('file'),q=el('quality')
+function reset(){s.hidden=a.hidden=true;el('go').hidden=false;m.textContent='';if(a.href)URL.revokeObjectURL(a.href)}
+u.oninput=reset
+el('paste').onclick=async()=>{reset();try{let t=await navigator.clipboard.readText();u.value=t.match(/https?:\/\/[^\s]+/)?.[0]||t}catch{u.focus();m.textContent='اضغط مطولًا داخل الحقل للصق الرابط'}}
+async function run(e,info){
+ e.preventDefault()
+ a.hidden=true
+ document.querySelectorAll('button,input,select').forEach(x=>x.disabled=true)
+ m.textContent=info?'جارٍ فحص الرابط…':'جارٍ تجهيز الفيديو ونقله إلى الهاتف…'
+ try{
+ let r=await fetch('/api/'+(info?'info':'save'),{method:'POST',body:new URLSearchParams({url:u.value,height:q.value})})
+ if(!r.ok)throw Error(r.status===429?'انتظر اكتمال التنزيل الحالي.':r.status===400?'استخدم رابط HTTPS من منصة مدعومة.':'تعذّر جلب الفيديو. تأكد أنه عام ومتاح للتنزيل.')
+ if(info){
+ let d=await r.json()
+ el('nameTag').textContent=d.title
+ q.replaceChildren(new Option('أفضل جودة متاحة','best'),...d.heights.map(h=>new Option(h+'p',h)))
+ s.hidden=false;el('go').hidden=true
+ }else{
+ let b=await r.blob()
+ a.href=URL.createObjectURL(b)
+ a.download='Sahab-'+Date.now()+'.'+(r.headers.get('content-disposition')?.match(/\.(\w+)[";]?$/)?.[1]||'mp4')
+ a.hidden=false;s.hidden=true;el('go').hidden=false;a.click()
+ }
+ m.textContent=''
+ }catch(err){m.textContent=err instanceof TypeError?'تحقق من اتصالك بالخادم.':err.message}
+ finally{document.querySelectorAll('button,input,select').forEach(x=>x.disabled=false)}
+}
+el('check').onsubmit=e=>run(e,true);s.onsubmit=e=>run(e,false)
+</script></html>
