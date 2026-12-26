@@ -1,4 +1,5 @@
-import subprocess,sys,threading,http.server,functools,time,tempfile,os
+import subprocess,sys,threading,http.server,functools,time,tempfile,os,json
+def job(url,quality,parts,**more):return json.dumps(dict(bin=os.getcwd(),url=url,quality=quality,parts=parts,**more))
 lock=threading.Lock()
 class Handler(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*args):pass
@@ -17,14 +18,14 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 for n in (1,2,4,8):
  active=peak=0
  with tempfile.TemporaryDirectory() as folder:
-  subprocess.run([sys.executable,'-S',os.path.abspath('engine.py'),os.getcwd(),'save','240',f'http://127.0.0.1:{server.server_port}/list.m3u8',str(n)],cwd=folder,check=True,stdout=subprocess.DEVNULL)
+  subprocess.run([sys.executable,'-S',os.path.abspath('engine.py'),job(f'http://127.0.0.1:{server.server_port}/list.m3u8','240',n)],cwd=folder,check=True,stdout=subprocess.DEVNULL)
   frames=subprocess.check_output(['ffmpeg','-loglevel','error','-i',folder+'/clip.mp4','-f','framemd5','-'])
   print(n,peak,len(frames.splitlines()),flush=True)
   if n==1:base=frames
   assert frames==base and peak==n
 # Causes the app explains to the user, and "cancel".
-def engine(url,mode='save',**kw):
- return subprocess.Popen([sys.executable,'-S',os.path.abspath('engine.py'),os.getcwd(),mode,'best',url,'1'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,**kw)
+def engine(url,**kw):
+ return subprocess.Popen([sys.executable,'-S',os.path.abspath('engine.py'),job(url,'best',1)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,**kw)
 reference=base
 base=f'http://127.0.0.1:{server.server_port}'
 for url,want in ((base+'/none.mp4','gone'),(base+'/','link'),('http://127.0.0.1:1/a.mp4','net')):
@@ -50,7 +51,7 @@ with tempfile.TemporaryDirectory() as folder:
 # Only the sound: AAC is copied untouched, another codec is turned into it, and a mute video says so.
 def sound(url):
  with tempfile.TemporaryDirectory() as folder:
-  p=subprocess.Popen([sys.executable,'-S',os.path.abspath('engine.py'),os.getcwd(),'save','audio',url,'4'],cwd=folder,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+  p=subprocess.Popen([sys.executable,'-S',os.path.abspath('engine.py'),job(url,'audio',4)],cwd=folder,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
   out=p.communicate(timeout=60)[0].splitlines();f=folder+'/clip.m4a'
   codec=subprocess.check_output(['ffprobe','-v','error','-show_entries','stream=codec_name:format=duration','-of','csv=p=0',f],text=True).split() if os.path.exists(f) else None
   print('sound',p.returncode,out[-1][:60],codec,os.listdir(folder),flush=True)
@@ -62,3 +63,32 @@ subprocess.run(make+['-map','0:v','-c:v','mpeg4','parallel/mute.mp4'],check=True
 for name in ('aac','mp3'):
  r=sound(base+f'/{name}.mp4');assert r[0]==0 and r[2][0]=='aac',r
 r=sound(base+'/mute.mp4');assert r[:2]==(1,'FAIL mute'),r
+# Several in one link, one of them, a document, the picture of a page, and subtitles inside the video.
+w=lambda n,t:open('parallel/'+n,'w').write(t)
+w('feed.xml','<rss version="2.0"><channel><title>Series</title>'+''.join(f'<item><title>Part {i}</title><enclosure url="{base}/{n}.mp4" type="video/mp4"/><link>{base}/{n}.mp4</link></item>' for i,n in ((1,'aac'),(2,'mp3')))+'</channel></rss>')
+w('two.html','<html><head><title>Two</title></head><body>'+''.join(f'<video src="{n}.mp4"></video>' for n in ('aac','mp3'))+'</body></html>')
+w('subs.html','<html><head><title>Subs</title></head><body><video><source src="aac.mp4" type="video/mp4"><track kind="subtitles" srclang="en" src="en.vtt"><track kind="subtitles" srclang="ar" src="%s"></video></body></html>'%'ar.vtt')
+w('bad.html','<html><head><title>Bad</title></head><body><video><source src="aac.mp4" type="video/mp4"><track kind="subtitles" srclang="ar" src="gone.vtt"></video></body></html>')
+for l in ('en','ar'):w(l+'.vtt','WEBVTT\n\n00:00.500 --> 00:02.000\n'+l+'\n')
+w('photo.html','<html><head><title>Photo &amp; me</title><meta property="og:image" content="a.png?x=1&amp;y=2"></head><body>words</body></html>')
+subprocess.run(['ffmpeg','-loglevel','error','-y','-f','lavfi','-i','color=red:s=40x40','-frames:v','1','parallel/a.png'],check=True)
+open('parallel/book one.pdf','wb').write(b'%PDF-1.4'+bytes(300000))
+def run(url,want=0,**more):
+ with tempfile.TemporaryDirectory() as folder:
+  p=subprocess.Popen([sys.executable,'-S',os.path.abspath('engine.py'),job(url,'best',4,**more)],cwd=folder,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+  out=p.communicate(timeout=60)[0].splitlines();word,_,d=out[-1].partition(' ')
+  print(url.rsplit('/')[-1],more,p.returncode,out[-1][:170],{f:os.path.getsize(folder+'/'+f) for f in os.listdir(folder)},flush=True)
+  assert p.returncode==want,out
+  tracks=subprocess.check_output(['ffprobe','-v','error','-show_entries','stream=codec_type:stream_tags=language','-of','csv=p=0',folder+'/clip.mp4'],text=True).split() if os.path.exists(folder+'/clip.mp4') else []
+  return word,json.loads(d),sorted(os.listdir(folder)),tracks
+w1,d,f,_=run(base+'/feed.xml');assert w1=='LIST' and [e['title'] for e in d['entries']]==['Part 1','Part 2'] and d['entries'][0]['url'].endswith('aac.mp4') and not f,d
+w1,d,f,_=run(base+'/two.html');assert w1=='LIST' and [e['item'] for e in d['entries']]==[1,2],d
+w1,d,f,_=run(base+'/two.html',item=2);assert w1=='RESULT' and f==['clip.mp4'],d
+w1,d,f,_=run(base+'/book%20one.pdf');assert (d['title'],d['file'],d['mime'],f)==('book one','clip.pdf','application/pdf',['clip.pdf']),d
+w1,d,f,_=run(base+'/photo.html');assert w1=='LIST' and d['title']=='Photo & me' and d['entries'][0]['url'].endswith('a.png?x=1&y=2') and d['entries'][0]['file'],d
+w1,d,f,_=run(d['entries'][0]['url'],file=True);assert d['mime']=='image/png' and f==['clip.png'],d
+w1,d,f,t=run(base+'/subs.html',subs=True);assert d['subs']=='ar' and any('ara' in x for x in t) and f==['clip.mp4'],(d,f,t)
+w1,d,f,t=run(base+'/bad.html',subs=True);assert w1=='RESULT' and d['subs']=='' and 'clip.mp4' in f,(d,f)
+# A site of songs: the sound as it is, even when a video was asked for.
+subprocess.run(['ffmpeg','-loglevel','error','-y','-f','lavfi','-i','sine=d=2','parallel/song.mp3'],check=True)
+w1,d,f,_=run(base+'/song.mp3');assert w1=='RESULT' and f==['clip.mp3'],(d,f)

@@ -122,6 +122,40 @@ public class ShotTest{
   for(int i=0;i<2;i++){java.net.HttpURLConnection h=(java.net.HttpURLConnection)u.openConnection();h.setRequestProperty("Range","bytes="+f.length()+"-");m.invoke(null,h,f,j);Assert.assertArrayEquals(all,java.nio.file.Files.readAllBytes(f.toPath()));}
   s.close();
  }
+ @Test public void lightning()throws Exception{ // only while a download runs
+  jobs().clear();Activity a=open(2,1f);Object m=get(a,"mark");java.lang.reflect.Field f=m.getClass().getDeclaredField("power");f.setAccessible(true);
+  java.lang.reflect.Field pu=m.getClass().getDeclaredField("pulse");pu.setAccessible(true);
+  // how many flashes in 30 seconds
+  java.util.concurrent.Callable<Integer> flashes=()->{Set<Object> x=new HashSet<>();Object was=pu.get(m);for(int i=0;i<300;i++){Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100));Object o=pu.get(m);if(o!=was)x.add(o);}return x.size();};
+  Assert.assertEquals(0,(int)flashes.call());
+  jobs().add(job("RUN","رحلة",46,"22 من 48 م.ب",""));call(a,"sync",null,null);int seen=flashes.call();System.out.println("== flashes "+seen);Assert.assertTrue(seen>=4&&seen<=12);
+  f.set(m,1f);((View)m).invalidate();shot(a,"up_bolt",false);f.set(m,0f);
+  jobs().clear();call(a,"sync",null,null);idle();Assert.assertEquals(0,(int)flashes.call());
+ }
+ @Test public void lists()throws Exception{
+  Class<?> e=Class.forName("app.sahab.video.Engine");java.lang.reflect.Method l=e.getDeclaredMethod("list",String.class),n=e.getDeclaredMethod("links",CharSequence.class),q=e.getDeclaredMethod("same",String.class);l.setAccessible(true);n.setAccessible(true);q.setAccessible(true);
+  Assert.assertEquals("https://www.youtube.com/playlist?list=PLabc_-1",l.invoke(null,"https://youtu.be/abcdefghijk?list=PLabc_-1&si=x"));
+  Assert.assertEquals("https://www.youtube.com/playlist?list=PLabc",l.invoke(null,"https://www.youtube.com/watch?v=abcdefghijk&list=PLabc&index=2"));
+  for(String s:new String[]{"https://www.youtube.com/watch?v=abcdefghijk&list=RDabc","https://www.youtube.com/playlist?list=PLabc","https://youtu.be/abcdefghijk","https://soundcloud.com/a/b","mailto:x"})Assert.assertNull(l.invoke(null,s));
+  Assert.assertEquals("https://soundcloud.com/me/sets/one",l.invoke(null,"https://soundcloud.com/me/song?in=me/sets/one&si=1"));
+  Assert.assertEquals(q.invoke(null,"https://youtu.be/abcdefghijk?si=1"),q.invoke(null,"https://www.youtube.com/watch?v=abcdefghijk&list=PL1"));
+  Assert.assertEquals(Arrays.asList("https://a.com/1","https://b.com/2"),n.invoke(null,"https://a.com/1\nhttps://b.com/2، https://a.com/1"));
+  jobs().clear();Object j=job("RUN","الدرس الأول",46,"22 من 48 م.ب","");java.lang.reflect.Field f=j.getClass().getDeclaredField("url");f.setAccessible(true);f.set(j,"https://youtu.be/abcdefghijk?list=PLabc");jobs().add(j);
+  Activity a=open(1,1f);View root=a.getWindow().getDecorView();shot(a,"up_from",false);find(root,"القائمة كلها").performClick();idle();Assert.assertEquals(2,jobs().size());Assert.assertNull(find(root,"القائمة كلها"));jobs().clear();
+ }
+ @Test public void choose()throws Exception{
+  jobs().clear();Application app=RuntimeEnvironment.getApplication();app.getSharedPreferences("local",0).edit().putBoolean("asked",true).putString("archive","[{\"uri\":\"content://none/1\",\"url\":\"https://e.com/2\"}]").commit();
+  Object j=job("ASK","دروس الرياضيات للصف الرابع",0,"","");org.json.JSONArray a=new org.json.JSONArray();
+  for(int i=1;i<=12;i++)a.put(new org.json.JSONObject().put("url","https://e.com/"+i).put("title","الدرس "+i+": الكسور والأعداد").put("length",300+i*7));
+  java.lang.reflect.Field f=j.getClass().getDeclaredField("choice");f.setAccessible(true);f.set(j,a);jobs().add(j);
+  Activity v=open(1,1f);View root=v.getWindow().getDecorView();shot(v,"up_list",false);Assert.assertNotNull(find(root,"الجديد  ·  11"));
+  find(root,"اختر").performClick();idle();shot(v,"up_choose",true);
+  View box=org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
+  Assert.assertNotNull(find(box,"حمّل 11 مقطعًا"));find(box,"1.  ").performClick();idle();find(box,"حمّل 10 مقاطع").performClick();idle();
+  Assert.assertEquals(10,jobs().size());Assert.assertNotNull(find(root,"و8 مقاطع في الانتظار"));shot(v,"up_long",false);
+  set("loaded",false);jobs().clear();Object ctx=v;java.lang.reflect.Method m=Class.forName("app.sahab.video.Work").getDeclaredMethod("load",android.content.Context.class);m.setAccessible(true);m.invoke(null,ctx);Assert.assertEquals(10,jobs().size());
+  jobs().clear();
+ }
  @Test public void signature()throws Exception{
   java.lang.reflect.Method m=Class.forName("app.sahab.video.Engine").getDeclaredMethod("signed",byte[].class,byte[].class,java.security.PublicKey.class);m.setAccessible(true);
   for(String k:new String[]{"RSA","EC"}){

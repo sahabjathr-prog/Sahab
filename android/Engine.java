@@ -3,6 +3,8 @@ import android.content.*;
 import android.graphics.*;
 import java.io.*;
 import java.net.*;
+import java.util.List;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.zip.*;
 import org.json.*;
@@ -10,7 +12,7 @@ import org.json.*;
 /** yt-dlp on the phone: unpacking it, running it, renewing it by itself, and the causes of a failure in plain words. */
 class Engine {
  /** What engine.py and this class say to each other. A renewed engine of another number is refused. */
- static final int protocol=2;
+ static final int protocol=3;
  static final String feed="https://github.com/sahabjathr-prog/Sahab/releases/download/engine/";
 
  static class Fail extends IOException{Fail(String s){super(s);}}
@@ -40,9 +42,33 @@ class Engine {
    case "bad":return "رُفض التحديث لأن الملف أو توقيعه غير صحيح.";
    case "app":return "تعذّر تنزيل التحديث.";
    case "mute":return "لا يوجد صوت في هذا الفيديو.";
-   case "link":return "لم أجد فيديو في هذا الرابط.";
+   case "link":return "لم أجد في هذا الرابط شيئًا يُحمَّل.";
    default:return "تعذّر جلب الفيديو من هذا الموقع.";
   }
+ }
+ /** Every link in a text, once each. */
+ static List<String> links(CharSequence text){
+  List<String> all=new ArrayList<>();
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("https?://[^\\s<>\"]+").matcher(text==null?"":text);
+  while(m.find()&&all.size()<50){String l=m.group().replaceFirst("[،.,)]+$","");if(!all.contains(l))all.add(l);}
+  return all;
+ }
+ /** The list that a single video or song was shared from, or null. */
+ static String list(String url){
+  try{
+   android.net.Uri u=android.net.Uri.parse(url);String host=String.valueOf(u.getHost());
+   if(host.matches("(.+[.])?(youtube[.]com|youtu[.]be)")){
+    String l=u.getQueryParameter("list");
+    return l!=null&&l.matches("(PL|OL|UU|FL)[\\w-]+")&&!String.valueOf(u.getPath()).startsWith("/playlist")?"https://www.youtube.com/playlist?list="+l:null;
+   }
+   if(host.endsWith("soundcloud.com")){String l=u.getQueryParameter("in");return l!=null&&l.matches("[\\w-]+/sets/[\\w-]+")?"https://soundcloud.com/"+l:null;}
+  }catch(RuntimeException ignored){}
+  return null;
+ }
+ /** The same video under another address counts as the same. */
+ static String same(String url){
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?:youtu[.]be/|youtube[.]com/(?:watch[?](?:.*&)?v=|shorts/|embed/))([\\w-]{11})").matcher(url);
+  return m.find()?"yt "+m.group(1):url.replaceFirst("^https?://(www[.]|m[.])?","").replaceFirst("[?](in|si|utm_).*$","");
  }
  static String link(CharSequence text){
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("https?://[^\\s<>\"]+").matcher(text==null?"":text);
@@ -221,7 +247,8 @@ class Engine {
   if(v>bundled(c))script=new File(c.getFilesDir(),"engine-"+v);
   String bin=c.getApplicationInfo().nativeLibraryDir,py=home+"/python/usr";
   dir.mkdirs();
-  ProcessBuilder pb=new ProcessBuilder(bin+"/libpython.so",script+"/engine.py",bin,"save",job.q,job.url,Integer.toString(parts));
+  ProcessBuilder pb=new ProcessBuilder(bin+"/libpython.so",script+"/engine.py",new JSONObject().put("bin",bin).put("quality",job.q).put("url",job.url).put("parts",parts).put("item",job.item).put("file",job.file)
+   .put("subs",c.getSharedPreferences("local",0).getInt("subs",0)==1).toString());
   pb.directory(dir);pb.redirectErrorStream(true);
   Map<String,String> env=pb.environment();
   env.put("LD_LIBRARY_PATH",py+"/lib:"+home+"/ffmpeg/usr/lib:"+bin);
@@ -237,6 +264,7 @@ class Engine {
    String l;while((l=r.readLine())!=null){
     int at=l.lastIndexOf("PROGRESS ");
     if(l.startsWith("RESULT "))result=new JSONObject(l.substring(7));
+    else if(l.startsWith("LIST "))result=new JSONObject(l.substring(5));
     else if(l.startsWith("FAIL "))fail=l.substring(5).trim();
     else if(l.startsWith("INFO "))info(job,new JSONObject(l.substring(5)));
     else if(at>=0&&!job.cancelled){
@@ -257,8 +285,10 @@ class Engine {
   }finally{synchronized(job){job.process=null;}if(p.isAlive())p.destroy();}
  }
  private static void info(Work.Job job,JSONObject j){
-  job.title=j.optString("title");job.length=(long)j.optDouble("duration",0);job.say(job.line);
-  String pic=j.optString("thumbnail");
+  if(!j.optString("title").isEmpty())job.title=j.optString("title");job.length=(long)j.optDouble("duration",0);job.say(job.line);
+  picture(job,j.optString("thumbnail"));
+ }
+ static void picture(Work.Job job,String pic){
   if(!pic.startsWith("https://"))return;
   new Thread(()->{
    try{

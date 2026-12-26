@@ -82,7 +82,7 @@ public class Main extends Activity {
  static final int[] tabIcons={0,2,3};
  static final String[] qualities={"best","1080","720","480","audio"};
  static String quality(SharedPreferences p){return qualities[Math.max(0,Math.min(4,p.getInt("quality",0)))];}
- static final int HOME=0,DOWN=1,BOX=2,TUNE=3,SUN=4,MOON=5,AUTO=6,BOLT=7,PLAY=8,SHARE=9,BIN=10,PEN=11,LINK=12,DOTS=13,CROSS=14,AGAIN=15,FLAG=16,OK=17,NOTE=18;
+ static final int HOME=0,DOWN=1,BOX=2,TUNE=3,SUN=4,MOON=5,AUTO=6,BOLT=7,PLAY=8,SHARE=9,BIN=10,PEN=11,LINK=12,DOTS=13,CROSS=14,AGAIN=15,FLAG=16,OK=17,NOTE=18,PAGE=19;
  Drawable symbol(int id){return symbol(id,id<4?24:21,Color.WHITE);}
  Drawable symbol(int id,int dps,int color){
   int size=dp(dps);
@@ -139,6 +139,9 @@ public class Main extends Activity {
     c.drawArc(4,4,20,20,-50,290,false,p);path.moveTo(17.8f,2.2f);path.lineTo(17.4f,6.2f);path.lineTo(21.4f,6.4f);break;
    case FLAG:
     c.drawLine(5,3,5,21,p);path.moveTo(5,4);path.lineTo(18.5f,4);path.lineTo(15.5f,8.7f);path.lineTo(18.5f,13.5f);path.lineTo(5,13.5f);break;
+   case PAGE:
+    path.moveTo(14,3);path.lineTo(6,3);path.lineTo(6,21);path.lineTo(18,21);path.lineTo(18,7);path.close();path.moveTo(14,3);path.lineTo(14,7);path.lineTo(18,7);
+    c.drawLine(9,12,15,12,p);c.drawLine(9,16,15,16,p);break;
    case NOTE:
     path.moveTo(9,17.5f);path.lineTo(9,5);path.lineTo(19,3);path.lineTo(19,15.5f);c.drawOval(4,15,9,20,p);c.drawOval(14,13,19,18,p);break;
    case OK:
@@ -268,13 +271,16 @@ public class Main extends Activity {
   }};
   paint[0].run();return s;
  }
- Bitmap sheet;
- Mark mark;
+ Bitmap sheet,bolts;
+ final Random random=new Random();
+ Mark mark,small;
  class Mark extends ImageView {
+  // The lightning (tools/lightning.py) comes out of the folds of this very cloud, in one of three places.
+  // It says something: a flash = a download was accepted, now and then = one is running, all the folds softly = it is saved.
   android.animation.ValueAnimator pulse;
-  float power;
-  final Paint light=new Paint(Paint.ANTI_ALIAS_FLAG);
-  final Path amber=new Path(),blue=new Path();
+  float power;int place;boolean all;
+  final Paint light=new Paint(Paint.FILTER_BITMAP_FLAG);
+  final Rect from=new Rect();final RectF to=new RectF();
   Mark(){
    super(Main.this);setContentDescription("سحاب");setScaleType(ScaleType.FIT_CENTER);
    if(sheet==null)try(InputStream data=getAssets().open("calm.png")){
@@ -285,32 +291,44 @@ public class Main extends Activity {
     setImageBitmap(Bitmap.createBitmap(sheet,0,night?0:h,sheet.getWidth(),h));
    }else setImageResource(getApplicationInfo().icon);
    setOnClickListener(v->spark());
-   bolt(amber,54,13,53,20,55,26,53,30,54,35,50,41,51,45,46,51,47,55,42,57,39,64);
-   bolt(amber,54,35,59,32,60,29,65,27);
-   bolt(amber,47,55,39,52,36,54,31,51,26,53);
-   bolt(blue,79,43,74,44,72,48,67,47,64,52,58,50,54,54,55,61,52,66,54,72,50,78,51,83);
-   bolt(blue,64,52,67,57,71,58,73,63,79,65,81,62,86,60);
-   light.setStyle(Paint.Style.STROKE);light.setStrokeJoin(Paint.Join.ROUND);light.setStrokeCap(Paint.Cap.ROUND);
+   if(bolts==null)try(InputStream data=getAssets().open("bolts.png")){bolts=BitmapFactory.decodeStream(data);}catch(IOException ignored){}
   }
-  void bolt(Path path,float... xy){path.moveTo(xy[0],xy[1]);for(int i=2;i<xy.length;i+=2)path.lineTo(xy[i],xy[i+1]);}
-  void spark(){
-   if(!fx||sheet==null||(pulse!=null&&pulse.isRunning()))return;
-   pulse=android.animation.ValueAnimator.ofFloat(0,1,.72f,.48f,.29f,.12f,0);
-   pulse.setDuration(740);pulse.setInterpolator(new android.view.animation.LinearInterpolator());
-   pulse.addUpdateListener(a->{power=(float)a.getAnimatedValue();setColorFilter(Color.argb((int)(65*power),245,251,255),PorterDuff.Mode.SRC_ATOP);invalidate();});
-   pulse.start();
+  void spark(){flash(false);}
+  void flash(boolean twice){
+   if(twice)play(520+random.nextInt(120),0,1,.35f,.12f,.05f,.85f,.4f,.15f,0);else play(420,0,1,.45f,.62f,.22f,.08f,0);
   }
-  void trace(Canvas c,Path path,int color){
-   light.setColor(color);
-   for(int k=4;k>0;k--){light.setAlpha((int)(power*190/(k*k)));light.setStrokeWidth(.68f*k);c.drawPath(path,light);}
-   light.setColor(Color.WHITE);light.setAlpha((int)(255*power));light.setStrokeWidth(.38f);c.drawPath(path,light);
+  void play(int ms,float... steps){
+   if(!fx||bolts==null||!isShown()||(pulse!=null&&pulse.isRunning()))return;
+   all=false;place=(place+1+random.nextInt(2))%3;run(ms,steps);
   }
+  /** Saved: light passes softly through the whole cloud, once. */
+  void calm(){
+   if(!fx||bolts==null||!isShown())return;
+   if(pulse!=null)pulse.cancel();
+   all=true;run(1300,0,.35f,.6f,.7f,.6f,.35f,.12f,0);
+  }
+  private void run(int ms,float... steps){
+   pulse=android.animation.ValueAnimator.ofFloat(steps);pulse.setDuration(ms);pulse.setInterpolator(new android.view.animation.LinearInterpolator());
+   pulse.addUpdateListener(a->{power=(float)a.getAnimatedValue();invalidate();});pulse.start();
+  }
+  final Runnable storm=new Runnable(){public void run(){
+   if(!Work.visible||!busy())return;
+   flash(random.nextInt(5)<2);postDelayed(this,2600+random.nextInt(3800));
+  }};
+  boolean storming;
+  /** Lightning now and then, alone or two in a row, as long as something is coming down. */
+  void storm(boolean on){
+   if(on==storming)return;storming=on;removeCallbacks(storm);if(on)postDelayed(storm,1200);
+  }
+  public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);if(f&&storming){removeCallbacks(storm);postDelayed(storm,1200);}}
   protected void onDraw(Canvas c){
-   super.onDraw(c);if(power<=0)return;
-   c.save();c.concat(getImageMatrix());c.scale(getDrawable().getIntrinsicWidth()/100f,getDrawable().getIntrinsicHeight()/100f);
-   trace(c,amber,0xffff872d);trace(c,blue,0xff19caff);c.restore();
+   super.onDraw(c);if(power<=0||bolts==null)return;
+   c.save();c.concat(getImageMatrix());to.set(0,0,getDrawable().getIntrinsicWidth(),getDrawable().getIntrinsicHeight());
+   int w=bolts.getWidth()/3,h=bolts.getHeight()/2,y=night?0:h;light.setAlpha((int)(255*power));
+   for(int i=0;i<3;i++)if(all||i==place){from.set(i*w,y,(i+1)*w,y+h);c.drawBitmap(bolts,from,to,light);}
+   c.restore();
   }
-  protected void onDetachedFromWindow(){if(pulse!=null)pulse.cancel();super.onDetachedFromWindow();}
+  protected void onDetachedFromWindow(){removeCallbacks(storm);if(pulse!=null)pulse.cancel();super.onDetachedFromWindow();}
  }
  /** The pages, floating over the content: only the open one says its name, beside its sign, in a lit pill.
   One movement drives the pill, the names and the widths. A ring round the home sign shows a running download. */
@@ -492,11 +510,12 @@ public class Main extends Activity {
   if(group.getChildCount()<2)return;
   View rule=new View(this);rule.setBackgroundColor(night?0x33ffffff:0x220f3551);group.addView(rule,-1,dp(1));
  }
- void toggle(LinearLayout group,String key,String name){
+ void toggle(LinearLayout group,String key,String name){toggle(group,key,name,1);}
+ void toggle(LinearLayout group,String key,String name,int def){
   rule(group);
   LinearLayout row=box(true);row.setMinimumHeight(dp(54));row.setBackground(touch());
   row.addView(label(name,16,ink),new LinearLayout.LayoutParams(0,-2,1));
-  Switch t=new Switch(this);t.setChecked(prefs.getInt(key,1)==1);t.setContentDescription(name);t.setMinimumHeight(dp(48));tint(t);
+  Switch t=new Switch(this);t.setChecked(prefs.getInt(key,def)==1);t.setContentDescription(name);t.setMinimumHeight(dp(48));tint(t);
   t.setOnCheckedChangeListener((v,on)->{prefs.edit().putInt(key,on?1:0).apply();tint(t);motion();sky.invalidate();});
   row.setOnClickListener(v->t.toggle());row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);row.addView(t);group.addView(row);
  }
@@ -519,7 +538,7 @@ public class Main extends Activity {
    BitmapFactory.Options opt=new BitmapFactory.Options();opt.inSampleSize=4;brand.setImageBitmap(BitmapFactory.decodeStream(in,null,opt));
   }catch(IOException ignored){}
   brand.setScaleType(ImageView.ScaleType.FIT_CENTER);brand.setPadding(dp(12),dp(6),dp(12),dp(6));card.addView(brand,-1,dp(90));
-  TextView news=label("4.6   تحميل الصوت وحده. شريط تقدّم للتحديث ويكمل في الخلفية، وتقدّم لتجهيز المحرك والحفظ\n\n4.5   يبدأ التحميل فور المشاركة، وعدة روابط معًا، ويكمل ما انقطع. أرشيف بالصور مع حذف وتراجع. محرك يتحدّث وحده.\n\n4.3   يكمل التحميل بعد الخروج من سحاب، وزر للإلغاء\n\n4.2   محرك تحميل أحدث\n\n4.1   التحديث من داخل التطبيق",15,ink);
+  TextView news=label("5.0   قوائم التشغيل: الكل أو ما تختاره. صور وملفات. وترجمة داخل الفيديو، وبرق في السحابة ما دام التحميل يعمل.\n\n4.6   تحميل الصوت وحده. شريط تقدّم للتحديث ويكمل في الخلفية، وتقدّم لتجهيز المحرك والحفظ\n\n4.5   يبدأ التحميل فور المشاركة، وعدة روابط معًا، ويكمل ما انقطع. أرشيف بالصور مع حذف وتراجع. محرك يتحدّث وحده.\n\n4.3   يكمل التحميل بعد الخروج من سحاب، وزر للإلغاء\n\n4.2   محرك تحميل أحدث\n\n4.1   التحديث من داخل التطبيق",15,ink);
   news.setVisibility(8);news.setLineSpacing(dp(3),1);
   TextView more=button("ما الجديد   ▾",false,null);
   more.setOnClickListener(v->{boolean on=news.getVisibility()!=0;news.setVisibility(on?0:8);more.setText(on?"ما الجديد   ▴":"ما الجديد   ▾");});
@@ -564,7 +583,7 @@ public class Main extends Activity {
    time.setTextSize(1,12);time.setPadding(dp(5),0,dp(5),0);GradientDrawable d=bg(0xa8000000);d.setCornerRadius(dp(6));time.setBackground(d);time.setVisibility(8);
    LayoutParams p=new LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.LEFT);p.setMargins(dp(4),0,0,dp(4));addView(time,p);
   }
-  void length(long sec){time.setVisibility(sec>0?0:8);time.setText(sec>=3600?String.format(Locale.ROOT,"%d:%02d:%02d",sec/3600,sec/60%60,sec%60):String.format(Locale.ROOT,"%d:%02d",sec/60,sec%60));}
+  void length(long sec){time.setVisibility(sec>0?0:8);time.setText(Main.time(sec));}
   void load(Uri uri){
    String key=uri.toString();Bitmap b=pictures.get(key);if(b!=null){pic.setImageBitmap(b);return;}
    loader.execute(()->{
@@ -582,7 +601,7 @@ public class Main extends Activity {
    line=label("",14,j.state==Work.FAIL?red():j.state==Work.DONE?green():secondary());
    for(TextView t:new TextView[]{name,line}){t.setPadding(dp(4),dp(2),dp(11),dp(2));words.addView(t,-1,-2);}
    top.addView(words,new LinearLayout.LayoutParams(0,-2,1));
-   if(j.state==Work.WAIT||j.state==Work.FAIL)top.addView(corner(CROSS,"إزالة من القائمة",()->Work.cancel(Main.this,j)),dp(48),dp(48));
+   if(j.state==Work.WAIT||j.state==Work.FAIL||j.state==Work.ASK)top.addView(corner(CROSS,"إزالة من القائمة",()->Work.cancel(Main.this,j)),dp(48),dp(48));
    card.addView(top);
    LinearLayout foot=box(true);
    if(j.state==Work.RUN){
@@ -592,21 +611,63 @@ public class Main extends Activity {
    }else if(j.state==Work.FAIL){
     add(foot,button(AGAIN,"أعد المحاولة",true,()->Work.retry(Main.this,j)),1);
     add(foot,button(FLAG,"أبلغنا",false,()->report(j)),1);
+   }else if(j.state==Work.ASK){
+    List<JSONObject> left=Work.news(Main.this,j);int all=j.choice.length();
+    if(all==1)add(foot,button(DOWN,"احفظ الصورة",true,()->Work.take(Main.this,j,every(j))),1);
+    else{
+     boolean some=!left.isEmpty()&&left.size()<all;
+     add(foot,button(DOWN,some?"الجديد  ·  "+left.size():"حمّل الكل",true,()->{ask();Work.take(Main.this,j,some?left:every(j));}),1);
+     add(foot,button(OK,"اختر",false,()->choose(j)),1);
+    }
    }else if(j.state==Work.DONE){
-    add(foot,button(PLAY,"تشغيل",true,()->open(j.uri,j.type,false)),1);
+    add(foot,button(PLAY,j.video()||j.type.startsWith("audio")?"تشغيل":"فتح",true,()->open(j.uri,j.type,false)),1);
     add(foot,button(SHARE,"مشاركة",false,()->open(j.uri,j.type,true)),1);
    }
    if(foot.getChildCount()>0)card.addView(foot);
+   // shared out of a list: this one comes at once, the rest by a touch
+   String from=j.state==Work.FAIL||j.state==Work.ASK||j.item>0?null:Engine.list(j.url);
+   if(from!=null){boolean there=false;for(Work.Job x:Work.jobs)there|=x.url.equals(from);if(!there)add(card,button(BOX,"القائمة كلها",false,()->start(from,j.q)),0);}
    show();return card;
   }
   void show(){
    name.setText(job.name());
-   line.setText(job.state==Work.FAIL?job.why:job.state==Work.WAIT?(job.line.isEmpty()?"في الانتظار":job.line):job.state==Work.DONE?(job.sound()?"✓ حُفظ الصوت في الأرشيف  ·  ":"✓ حُفظ في الأرشيف  ·  ")+Engine.mb(job.size):job.line);
+   line.setText(job.state==Work.FAIL?job.why:job.state==Work.ASK?(pictures(job)?job.choice.length()==1?"لا فيديو هنا، وفيه صورة":"لا فيديو هنا، وفيه "+job.choice.length()+" صور":"قائمة  ·  "+(job.choice.length()==200?"أول ":"")+clips(job.choice.length())):job.state==Work.WAIT?(job.line.isEmpty()?"في الانتظار":job.line):job.state==Work.DONE?(job.type.startsWith("audio")?"✓ حُفظ الصوت في الأرشيف  ·  ":!job.subs.isEmpty()?"✓ حُفظ مع الترجمة  ·  ":"✓ حُفظ في الأرشيف  ·  ")+Engine.mb(job.size):job.line);
    if(bar!=null){bar.setProgress(job.percent,fx);percent.setText(job.percent>0?job.percent+"%":"");}
    if(job.pic!=null)pic.pic.setImageBitmap(job.pic);else if(job.uri!=null)pic.load(job.uri);
    pic.length(job.length);
   }
  }
+ static boolean pictures(Work.Job j){JSONObject o=j.choice.optJSONObject(0);return o!=null&&o.optBoolean("file");}
+ static List<JSONObject> every(Work.Job j){List<JSONObject> l=new ArrayList<>();for(int i=0;i<j.choice.length();i++)l.add(j.choice.optJSONObject(i));return l;}
+ /** Which of a list to download: a touch marks or unmarks, what is already in the archive starts unmarked. */
+ void choose(Work.Job j){
+  List<JSONObject> all=every(j);List<JSONObject> fresh=Work.news(this,j);
+  boolean[] on=new boolean[all.size()];for(int i=0;i<on.length;i++)on[i]=fresh.isEmpty()||fresh.contains(all.get(i));
+  boolean pics=pictures(j);
+  Sheet s=new Sheet(j.name());TextView[] go={null};List<Runnable> marks=new ArrayList<>();
+  Runnable count=()->{int n=0;for(boolean b:on)if(b)n++;go[0].setText(n==0?"لم تختر شيئًا":"حمّل "+(pics?n==1?"صورة واحدة":n==2?"صورتين":n<=10?n+" صور":n+" صورة":n==1?"مقطعًا واحدًا":n==2?"مقطعين":clips(n)));go[0].setEnabled(n>0);go[0].setAlpha(n>0?1:.5f);};
+  TextView head=label("الكل",16,orange);head.setTypeface(bold);head.setMinHeight(dp(50));head.setPadding(dp(8),0,dp(10),0);head.setBackground(touch());head.setCompoundDrawablePadding(dp(12));
+  head.setOnClickListener(v->{boolean full=true;for(boolean b:on)full&=b;Arrays.fill(on,!full);for(Runnable m:marks)m.run();count.run();});s.view(head);
+  marks.add(()->{boolean full=true;for(boolean b:on)full&=b;head.setCompoundDrawables(null,null,tick(full),null);head.setSelected(full);});
+  for(int i=0;i<all.size();i++){
+   int n=i;JSONObject o=all.get(i);long sec=o.optLong("length");String title=o.optString("title");
+   TextView t=label((i+1)+".  "+(title.isEmpty()?pics?"صورة":"مقطع":title)+(fresh.contains(o)?"":"  ·  محفوظ"),16,ink);t.setMaxLines(2);t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+   if(sec>0)t.setText(t.getText()+"  ·  "+time(sec));
+   t.setMinHeight(dp(50));t.setPadding(dp(8),dp(4),dp(10),dp(4));t.setBackground(touch());t.setCompoundDrawablePadding(dp(12));
+   t.setOnClickListener(v->{on[n]=!on[n];marks.get(0).run();marks.get(n+1).run();count.run();});
+   marks.add(()->{t.setCompoundDrawables(null,null,tick(on[n]),null);t.setSelected(on[n]);});s.view(t);
+  }
+  LinearLayout line=box(true);go[0]=button("",true,()->{List<JSONObject> chosen=new ArrayList<>();for(int i=0;i<on.length;i++)if(on[i])chosen.add(all.get(i));s.dismiss();ask();Work.take(this,j,chosen);});
+  add(line,go[0],2);add(line,button("إلغاء",false,s::dismiss),1);((LinearLayout)((View)s.body.getParent()).getParent()).addView(line,-1,-2);
+  for(Runnable m:marks)m.run();count.run();s.show();
+ }
+ Drawable tick(boolean on){
+  int z=dp(24);Bitmap b=Bitmap.createBitmap(z,z,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);Paint p=new Paint(1);
+  if(on){p.setColor(accent);c.drawRoundRect(dp(1),dp(1),z-dp(1),z-dp(1),dp(8),dp(8),p);Drawable k=symbol(OK,16,Color.WHITE);c.translate(dp(4),dp(4));k.draw(c);}
+  else{p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(secondary());c.drawRoundRect(dp(2),dp(2),z-dp(2),z-dp(2),dp(7),dp(7),p);}
+  BitmapDrawable d=new BitmapDrawable(getResources(),b);d.setBounds(0,0,z,z);return d;
+ }
+ static String time(long sec){return sec>=3600?String.format(Locale.ROOT,"%d:%02d:%02d",sec/3600,sec/60%60,sec%60):String.format(Locale.ROOT,"%d:%02d",sec/60,sec%60);}
  ProgressBar bar(){
   ProgressBar b=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);b.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
   GradientDrawable rail=bg(night?0x55b6cbe4:0x30234263),fill=new GradientDrawable(GradientDrawable.Orientation.RIGHT_LEFT,new int[]{0xff57a6ff,0xffc6b6bb,0xffff7526});rail.setCornerRadius(dp(8));fill.setCornerRadius(dp(8));
@@ -614,7 +675,7 @@ public class Main extends Activity {
   d.setId(0,android.R.id.background);d.setId(1,android.R.id.progress);b.setProgressDrawable(d);return b;
  }
  final Map<String,Card> cards=new HashMap<>();
- String shape="";Runnable own;
+ String shape="",lit;Runnable own;
  /** Shows what the list says; the cards are made anew only when one comes, goes or changes its state. */
  void sync(){
   StringBuilder b=new StringBuilder();int done=0;
@@ -622,12 +683,25 @@ public class Main extends Activity {
   if(!b.toString().equals(shape)){
    shape=b.toString();list.removeAllViews();cards.clear();
    List<Work.Job> order=new ArrayList<>();
-   for(String s:new String[]{Work.RUN,Work.DONE,Work.FAIL,Work.WAIT})for(Work.Job j:Work.jobs)if(j.state==s&&!j.app())order.add(j);
-   for(Work.Job j:order){Card c=new Card();cards.put(j.id,c);add(list,c.view(j),0);}
-   if(done>0)refresh();
+   for(String s:new String[]{Work.RUN,Work.ASK,Work.DONE,Work.FAIL,Work.WAIT})for(Work.Job j:Work.jobs)if(j.state==s&&!j.app())order.add(j);
+   int waits=0,all=Work.waiting(),show=all>3?2:3;
+   for(Work.Job j:order){
+    if(j.state==Work.WAIT&&++waits>show)continue;
+    Card c=new Card();cards.put(j.id,c);add(list,c.view(j),0);
+   }
+   // a long list does not fill the page
+   if(all>show){
+    LinearLayout more=box(true);panel(more);more.setPadding(dp(6),dp(4),dp(12),dp(4));more.setMinimumHeight(dp(56));
+    TextView t=label("و"+clips(all-show)+" في الانتظار",16,ink);t.setTypeface(bold);more.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+    TextView x=label("إلغاء الكل",15,red());x.setGravity(Gravity.CENTER);x.setMinHeight(dp(48));x.setPadding(dp(12),0,dp(12),0);x.setBackground(touch());
+    x.setOnClickListener(v->new Sheet("إلغاء ما في الانتظار؟").buttons("إلغاء الكل",()->Work.drop(this),"رجوع").show());more.addView(x);add(list,more,0);
+   }
+   if(done>0){refresh();for(Work.Job j:order)if(j.state==Work.DONE&&!j.id.equals(lit)){if(lit!=null)for(Mark m:new Mark[]{mark,small})m.calm();lit=j.id;}}
+   if(lit==null)lit="";
    rest();
   }else for(Card c:cards.values())c.show();
   int p=-1;for(Work.Job j:Work.jobs)if(j.state==Work.RUN&&!j.app())p=j.percent;
+  mark.storm(p>=0);small.storm(p>=0);
   nav.progress(p);updates();
   if(Work.arrived&&Work.visible){Work.arrived=false;installUpdate();}
  }
@@ -659,7 +733,7 @@ public class Main extends Activity {
   snack=null;Runnable r=late;late=null;if(r!=null)r.run();
  }
  // ---- the archive
- static class Film{boolean sound(){return type!=null&&type.startsWith("audio");}Uri uri;String name,url,type;long time,size,length;}
+ static class Film{boolean sound(){return type!=null&&type.startsWith("audio");}boolean video(){return type.startsWith("video");}boolean page(){return !video()&&!sound()&&!type.startsWith("image");}Uri uri;String name,url,type;long time,size,length;int item;boolean file;}
  final Set<String> hidden=new HashSet<>();
  String films="";int turn;
  JSONArray archive(){try{return new JSONArray(prefs.getString("archive","[]"));}catch(Exception e){return new JSONArray();}}
@@ -669,7 +743,7 @@ public class Main extends Activity {
    List<Film> all=new ArrayList<>();JSONArray a=archive();
    for(int i=a.length()-1;i>=0;i--){
     JSONObject o=a.optJSONObject(i);if(o==null)continue;
-    Film f=new Film();f.uri=Uri.parse(o.optString("uri"));f.name=o.optString("name");f.url=o.optString("url");f.time=o.optLong("time");f.size=o.optLong("size");f.length=o.optLong("length");
+    Film f=new Film();f.uri=Uri.parse(o.optString("uri"));f.name=o.optString("name");f.url=o.optString("url");f.item=o.optInt("item");f.file=o.optBoolean("file");f.time=o.optLong("time");f.size=o.optLong("size");f.length=o.optLong("length");
     try{f.type=getContentResolver().getType(f.uri);if(f.type==null)continue;}catch(Exception e){continue;}
     try(android.database.Cursor c=getContentResolver().query(f.uri,new String[]{"_size","duration","date_added"},null,null,null)){
      if(c!=null&&c.moveToFirst()){if(c.getLong(0)>0)f.size=c.getLong(0);if(c.getLong(1)>0)f.length=c.getLong(1)/1000;if(f.time==0)f.time=c.getLong(2)*1000;}
@@ -680,6 +754,7 @@ public class Main extends Activity {
   }).start();
  }
  static String count(int n){return n==1?"فيديو واحد":n==2?"فيديوهان":n<=10?n+" فيديوهات":n+" فيديو";}
+ static String clips(int n){return n==1?"مقطع واحد":n==2?"مقطعان":n<=10?n+" مقاطع":n+" مقطعًا";}
  static final String[] months={"يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"};
  static String when(long time){
   if(time<=0)return "";
@@ -692,30 +767,30 @@ public class Main extends Activity {
  }
  void films(List<Film> all){
   StringBuilder b=new StringBuilder().append(when(System.currentTimeMillis()).length()>0?Calendar.getInstance().get(Calendar.DAY_OF_YEAR):0);int n=0;long size=0;boolean mixed=false;
-  for(Film f:all)if(!hidden.contains(f.uri.toString())){n++;size+=f.size;mixed|=f.sound();b.append(f.uri).append(f.name);}
+  for(Film f:all)if(!hidden.contains(f.uri.toString())){n++;size+=f.size;mixed|=!f.video();b.append(f.uri).append(f.name);}
   if(b.toString().equals(films)&&history.getChildCount()>0)return;
   films=b.toString();history.removeAllViews();
   if(n==0){
-   TextView t=label("ستظهر هنا الفيديوهات والأصوات التي تحمّلها",15,ink);t.setGravity(Gravity.CENTER);t.setBackground(metal(false));t.setMinHeight(dp(92));add(history,t,0);return;
+   TextView t=label("ستظهر هنا ما تحمّله من فيديو وصوت وصور وملفات",15,ink);t.setGravity(Gravity.CENTER);t.setBackground(metal(false));t.setMinHeight(dp(92));add(history,t,0);return;
   }
   TextView sum=label((mixed?n==1?"ملف واحد":n==2?"ملفان":n<=10?n+" ملفات":n+" ملف":count(n))+(size>0?"  ·  "+Engine.mb(size):""),14,night?0xffe4eefa:Color.WHITE);history.addView(sum);
   for(Film f:all)if(!hidden.contains(f.uri.toString()))add(history,film(f),0);
  }
  View film(Film f){
   LinearLayout card=box(true);panel(card);card.setPadding(dp(2),dp(10),dp(10),dp(10));card.setMinimumHeight(dp(88));
-  Thumb t=new Thumb(!f.sound());t.length(f.length);if(f.sound()){t.pic.setImageDrawable(symbol(NOTE,30,Color.WHITE));t.pic.setScaleType(ImageView.ScaleType.CENTER);}else t.load(f.uri);card.addView(t,dp(104),dp(66));
+  Thumb t=new Thumb(f.video());t.length(f.length);if(f.sound()||f.page()){t.pic.setImageDrawable(symbol(f.page()?PAGE:NOTE,30,Color.WHITE));t.pic.setScaleType(ImageView.ScaleType.CENTER);}else t.load(f.uri);card.addView(t,dp(104),dp(66));
   LinearLayout words=box(false);TextView name=label(f.name,16,ink);name.setTypeface(bold);name.setMaxLines(2);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
   String d=when(f.time);TextView info=label(d+(d.isEmpty()||f.size==0?"":"  ·  ")+(f.size>0?Engine.mb(f.size):""),14,secondary());
   for(TextView x:new TextView[]{name,info}){x.setPadding(dp(2),dp(2),dp(11),dp(2));words.addView(x,-1,-2);}
   card.addView(words,new LinearLayout.LayoutParams(0,-2,1));
   card.addView(corner(DOTS,"خيارات "+f.name,()->menu(f)),dp(48),dp(48));
-  card.setContentDescription("تشغيل "+f.name);
+  String act=f.video()||f.sound()?"تشغيل":"فتح";card.setContentDescription(act+" "+f.name);
   card.setOnClickListener(v->open(f.uri,f.type,false));card.setOnLongClickListener(v->{menu(f);return true;});
   return new Swipe(card,()->remove(f));
  }
  void menu(Film f){
-  Sheet s=new Sheet(f.name).line(PLAY,"تشغيل",ink,()->open(f.uri,f.type,false)).line(SHARE,"مشاركة",ink,()->open(f.uri,f.type,true)).line(PEN,"تغيير الاسم",ink,()->rename(f));
-  if(!f.url.isEmpty())s.line(AGAIN,"تحميله من جديد",ink,()->{start(f.url,f.sound()?"audio":quality(prefs).equals("audio")?"best":quality(prefs));select(0);});
+  Sheet s=new Sheet(f.name).line(f.page()?PAGE:PLAY,f.video()||f.sound()?"تشغيل":"فتح",ink,()->open(f.uri,f.type,false)).line(SHARE,"مشاركة",ink,()->open(f.uri,f.type,true)).line(PEN,"تغيير الاسم",ink,()->rename(f));
+  if(!f.url.isEmpty()&&f.item==0&&!f.file)s.line(AGAIN,"تحميله من جديد",ink,()->{start(f.url,f.sound()?"audio":quality(prefs).equals("audio")?"best":quality(prefs));select(0);});
   s.line(BIN,"حذف من الجوال",red(),()->remove(f)).show();
  }
  void change(Film f,String name){
@@ -826,7 +901,7 @@ public class Main extends Activity {
   mark=new Mark();top.addView(mark,new LinearLayout.LayoutParams(0,dp(116),1));top.addView(themeButton(),dp(48),dp(48));bigHead=top;add(root,top,0);
   LinearLayout head=box(true);head.setPadding(dp(4),0,dp(6),0);
   section=label("",24,Color.WHITE);section.setTypeface(bold);section.setShadowLayer(dp(3),0,dp(1),0x55102a48);head.addView(section);
-  Mark small=new Mark();small.setClickable(false);head.addView(small,dp(84),dp(42));head.addView(new Space(this),new LinearLayout.LayoutParams(0,1,1));head.addView(themeButton(),dp(48),dp(48));smallHead=head;add(root,head,0);
+  small=new Mark();small.setClickable(false);head.addView(small,dp(84),dp(42));head.addView(new Space(this),new LinearLayout.LayoutParams(0,1,1));head.addView(themeButton(),dp(48),dp(48));smallHead=head;add(root,head,0);
 
   home=box(false);add(root,home,0);
   LinearLayout line=box(true);panel(line);line.setPadding(dp(5),dp(4),dp(4),dp(4));
@@ -841,7 +916,7 @@ public class Main extends Activity {
   settings=box(false);add(root,settings,0);
   LinearLayout speed=group("التحميل");
   pick(speed,"speed","السرعة",new Drawable[]{signs(BOLT,1,Color.WHITE),signs(BOLT,2,Color.WHITE),signs(BOLT,3,Color.WHITE)},new String[]{"عادية","سريعة","أسرع"},1,()->{});
-  toggle(speed,"now","التحميل فور المشاركة");
+  toggle(speed,"now","التحميل فور المشاركة");toggle(speed,"subs","ترجمة داخل الفيديو إن وُجدت",0);
   LinearLayout look=group("المظهر والحركة");
   pick(look,"mode","المظهر",new Drawable[]{symbol(AUTO),symbol(SUN),symbol(MOON)},new String[]{"تلقائي","صباحي","مسائي"},0,()->clock.postDelayed(this::render,fx?320:0));
   toggle(look,"motion","حركة السحب");toggle(look,"fx","المؤثرات البصرية");
@@ -868,7 +943,7 @@ public class Main extends Activity {
   else if(act.equals("install")){select(2);if(fetched())installUpdate();}
   else if(link!=null&&(act.equals("add")||act.equals("fill"))){
    given=true;select(0);
-   if(act.equals("add"))start(link);else{previous=link;input.setText(link);}
+   if(act.equals("add"))for(String l:Engine.links(link))start(l);else{previous=link;input.setText(link);}
   }
  }
  protected void onNewIntent(Intent i){super.onNewIntent(i);receive(i);}
@@ -880,14 +955,15 @@ public class Main extends Activity {
  void clip(boolean manual){
   CharSequence text=null;
   try{ClipData c=getSystemService(ClipboardManager.class).getPrimaryClip();if(c!=null&&c.getItemCount()>0)text=c.getItemAt(0).getText();}catch(Exception ignored){}
-  String link=Engine.link(text);
-  if(link==null){if(manual)hint(text==null?"انسخ رابط الفيديو أولًا ثم الصقه.":"ما نسخته ليس رابطًا.",true);return;}
+  String link=String.join(" ",Engine.links(text));
+  if(link.isEmpty()){if(manual)hint(text==null?"انسخ رابط الفيديو أولًا ثم الصقه.":"ما نسخته ليس رابطًا.",true);return;}
   if(manual||!previous.equals(link)){previous=link;input.setText(link);input.setSelection(0);}
  }
  void download(){
-  String link=Engine.link(input.getText());
-  if(link==null){hint("ضع رابط الفيديو أولًا.",true);return;}
-  if(start(link)){previous=link;input.setText("");}
+  List<String> all=Engine.links(input.getText());
+  if(all.isEmpty()){hint("ضع رابط الفيديو أولًا.",true);return;}
+  boolean one=false;for(String l:all)one|=start(l);
+  if(one){previous=String.join(" ",all);input.setText("");rest();}
  }
  boolean start(String link){return start(link,quality(prefs));}
  boolean start(String link,String q){

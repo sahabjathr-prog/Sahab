@@ -13,15 +13,18 @@ import org.json.*;
 /** The list of downloads. It lives apart from the screen and is kept on the phone, so it goes on after leaving the app
  and continues after an interruption. The screen only shows it. */
 public class Work extends Service {
- static final String WAIT="wait",RUN="run",FAIL="fail",DONE="done";
+ static final String WAIT="wait",RUN="run",FAIL="fail",DONE="done",ASK="ask";
  static class Job{
   String id,url,q,state=WAIT,title="",why="",kind="",line="";
   int percent;long length,size;Bitmap pic;Uri uri;String type="video/mp4";
+  /** One of several in the same page; a file to save as it is; what the user is asked to choose from. */
+  int item;boolean file;JSONArray choice;String subs="";
   volatile boolean cancelled;java.lang.Process process;
   void say(String s){line=s;changed();}
   /** The app's own update: it goes through the same list, but is shown in the settings. */
   boolean sound(){return "audio".equals(q);}
   boolean app(){return "app".equals(q);}
+  boolean video(){return type.startsWith("video");}
   String name(){return title.isEmpty()?Uri.parse(url).getHost():title;}
  }
  static final List<Job> jobs=new CopyOnWriteArrayList<>();
@@ -40,7 +43,8 @@ public class Work extends Service {
    for(int i=0;i<a.length();i++){
     JSONObject o=a.getJSONObject(i);Job j=new Job();
     j.id=o.getString("id");j.url=o.getString("url");j.q=o.getString("q");j.title=o.optString("title");
-    j.kind=o.optString("kind");j.state=FAIL.equals(o.optString("state"))?FAIL:WAIT;j.why=Engine.why(j.kind);
+    j.kind=o.optString("kind");j.item=o.optInt("item");j.file=o.optBoolean("file");j.choice=o.optJSONArray("choice");j.length=o.optLong("length");
+    j.state=FAIL.equals(o.optString("state"))?FAIL:j.choice!=null?ASK:WAIT;j.why=Engine.why(j.kind);
     jobs.add(j);
    }
   }catch(JSONException ignored){}
@@ -51,7 +55,7 @@ public class Work extends Service {
  }
  static synchronized void keep(Context c){
   JSONArray a=new JSONArray();
-  try{for(Job j:jobs)if(j.state!=DONE)a.put(new JSONObject().put("id",j.id).put("url",j.url).put("q",j.q).put("title",j.title).put("kind",j.kind).put("state",j.state));}catch(JSONException ignored){}
+  try{for(Job j:jobs)if(j.state!=DONE)a.put(new JSONObject().put("id",j.id).put("url",j.url).put("q",j.q).put("title",j.title).put("kind",j.kind).put("state",j.state).put("item",j.item).put("file",j.file).put("length",j.length).put("choice",j.choice));}catch(JSONException ignored){}
   c.getSharedPreferences("local",0).edit().putString("queue",a.toString()).commit();
  }
  static Job find(String id){for(Job j:jobs)if(j.id.equals(id))return j;return null;}
@@ -61,10 +65,32 @@ public class Work extends Service {
  /** False when the link is already in the list. */
  static boolean add(Context c,String url,String q){
   load(c);
-  for(Job j:jobs)if(j.url.equals(url)&&j.state!=DONE){if(j.state==FAIL){j.q=q;retry(c,j);return true;}if(j.q.equals(q))return false;}
+  for(Job j:jobs)if(j.url.equals(url)&&j.item==0&&j.state!=DONE){if(j.state==FAIL){j.q=q;retry(c,j);return true;}if(j.q.equals(q))return false;}
   for(Job j:jobs)if(j.state==DONE)jobs.remove(j);
-  Job j=new Job();j.id=Long.toString(System.currentTimeMillis(),36)+jobs.size();j.url=url;j.q=q;
+  Job j=fresh();j.url=url;j.q=q;
   jobs.add(j);keep(c);changed();go(c);return true;
+ }
+ private static int made;
+ private static Job fresh(){Job j=new Job();j.id=Long.toString(System.currentTimeMillis(),36)+"-"+made++;return j;}
+ /** Puts what was chosen of a list in its place. */
+ static void take(Context c,Job list,List<JSONObject> chosen){
+  List<Job> all=new ArrayList<>();
+  for(JSONObject o:chosen){
+   Job j=fresh();j.url=o.optString("url");j.item=o.optInt("item");j.file=o.optBoolean("file");j.q=list.q;j.length=o.optLong("length");
+   j.title=o.optString("title");if(j.title.isEmpty())j.title=chosen.size()>1?list.title+" "+(all.size()+1):list.title;
+   boolean twice=false;for(Job x:jobs)twice|=x.url.equals(j.url)&&x.item==j.item&&x.q.equals(j.q)&&(x.state==WAIT||x.state==RUN);
+   if(!twice)all.add(j);
+  }
+  for(Job x:jobs)if(x.state==DONE)jobs.remove(x);
+  jobs.addAll(all);jobs.remove(list);keep(c);changed();go(c);
+ }
+ static void drop(Context c){for(Job j:jobs)if(j.state==WAIT&&!j.app()){jobs.remove(j);Engine.wipe(dir(c,j));}keep(c);changed();}
+ /** What a list still has that is not in the archive. */
+ static List<JSONObject> news(Context c,Job list){
+  Set<String> have=new HashSet<>();List<JSONObject> out=new ArrayList<>();
+  try{JSONArray a=new JSONArray(c.getSharedPreferences("local",0).getString("archive","[]"));for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);if(o.optBoolean("sound")==list.sound())have.add(Engine.same(o.optString("url"))+" "+o.optInt("item"));}}catch(JSONException ignored){}
+  for(int i=0;i<list.choice.length();i++){JSONObject o=list.choice.optJSONObject(i);if(o!=null&&!have.contains(Engine.same(o.optString("url"))+" "+o.optInt("item")))out.add(o);}
+  return out;
  }
  static Job update(){for(Job j:jobs)if(j.app())return j;return null;}
  static void getUpdate(Context c,String name){
@@ -199,17 +225,28 @@ public class Work extends Service {
  void save(Job j)throws Exception{
   SharedPreferences prefs=getSharedPreferences("local",0);File dir=dir(this,j);
   JSONObject result=Engine.run(this,j,dir,new int[]{1,4,8}[Math.max(0,Math.min(2,prefs.getInt("speed",1)))]);
-  if(!result.optString("title").isEmpty())j.title=result.optString("title");
+  String title=result.optString("title");if(!title.isEmpty()&&(!j.file||j.title.isEmpty()))j.title=title;
+  JSONArray entries=result.optJSONArray("entries");
+  if(entries!=null){
+   j.choice=entries;j.line="";j.percent=0;
+   if(entries.length()>0)Engine.picture(j,entries.getJSONObject(0).optString("pic"));
+   Engine.wipe(dir);j.state=ASK;return;
+  }
+  j.subs=result.optString("subs");
   File video=null;File[] files=dir.listFiles();
-  if(files!=null)for(File f:files)if(f.getName().matches("clip[.]("+(j.sound()?"m4a|mp3|aac":"mp4|webm|mkv|mov|m4v|3gp|ts")+")"))video=f;
-  if(video==null)throw new Engine.Fail(j.sound()?"mute":"link");
+  if(result.has("file"))video=new File(dir,new File(result.getString("file")).getName());
+  else if(files!=null)for(File f:files)if(f.getName().matches("clip[.]("+(j.sound()?"":"mp4|webm|mkv|mov|m4v|3gp|ts|")+"m4a|mp3|aac|opus|ogg|oga|flac|wav"+")"))video=f;
+  if(video==null||!video.exists())throw new Engine.Fail(j.sound()?"mute":"link");
   String ext=video.getName().substring(5),found=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
-  j.type=j.sound()?ext.equals("mp3")?"audio/mpeg":ext.equals("aac")?"audio/aac":"audio/mp4":(found!=null?found:ext.equals("mkv")?"video/x-matroska":"video/mp4").split(";")[0];
+  // a site of songs gives sound whatever was asked
+  j.type=ext.equals("m4a")?"audio/mp4":ext.equals("mp3")?"audio/mpeg":ext.matches("opus|ogg|oga")?"audio/ogg":ext.matches("aac|flac|wav")?"audio/"+ext:(found!=null?found:ext.equals("mkv")?"video/x-matroska":"video/mp4").split(";")[0];
+  if(result.has("file"))j.type=result.optString("mime","application/octet-stream");
   j.percent=Math.max(j.percent,90);j.say("يحفظ في الجوال…");
   String name=j.title.isEmpty()?"سحاب "+android.text.format.DateFormat.format("yyyy-MM-dd HH.mm.ss",System.currentTimeMillis()):j.title;
+  int kind=j.type.startsWith("video")?0:j.type.startsWith("audio")?1:j.type.startsWith("image")?2:3;
   ContentResolver cr=getContentResolver();ContentValues v=new ContentValues();
-  v.put("_display_name",file(name)+"."+ext);v.put("mime_type",j.type);v.put("relative_path",j.sound()?"Music/Sahab":"Movies/Sahab");v.put("is_pending",1);
-  Uri item=cr.insert(j.sound()?MediaStore.Audio.Media.EXTERNAL_CONTENT_URI:MediaStore.Video.Media.EXTERNAL_CONTENT_URI,v);
+  v.put("_display_name",file(name)+"."+ext);v.put("mime_type",j.type);v.put("relative_path",(kind==0?"Movies":kind==1?"Music":kind==2?"Pictures":"Download")+"/Sahab");v.put("is_pending",1);
+  Uri item=cr.insert(new Uri[]{MediaStore.Video.Media.EXTERNAL_CONTENT_URI,MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,MediaStore.Images.Media.EXTERNAL_CONTENT_URI,MediaStore.Downloads.EXTERNAL_CONTENT_URI}[kind],v);
   if(item==null)throw new IOException();
   try{
    long total=0;
@@ -224,7 +261,7 @@ public class Work extends Service {
   }catch(Throwable e){try{cr.delete(item,null,null);}catch(Exception ignored){}throw e;}
   synchronized(Work.class){
    JSONArray archive;try{archive=new JSONArray(prefs.getString("archive","[]"));}catch(JSONException e){archive=new JSONArray();}
-   archive.put(new JSONObject().put("uri",item.toString()).put("name",name).put("url",j.url).put("time",System.currentTimeMillis()).put("size",j.size).put("length",j.length));
+   archive.put(new JSONObject().put("uri",item.toString()).put("name",name).put("url",j.url).put("item",j.item).put("file",j.file).put("sound",j.sound()).put("time",System.currentTimeMillis()).put("size",j.size).put("length",j.length));
    prefs.edit().putString("archive",archive.toString()).commit();
   }
   Engine.wipe(dir);
@@ -246,13 +283,17 @@ public class Work extends Service {
     .setContentIntent(PendingIntent.getActivity(this,7,new Intent(this,Main.class).setAction("install").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE)).build());
    return;
   }
+  if(j.state==ASK){
+   getSystemService(NotificationManager.class).notify("done",j.id.hashCode(),note(DONE,j.name(),"المس لتختار ما تحمّله").setAutoCancel(true).setSmallIcon(android.R.drawable.stat_sys_download_done).setContentIntent(open(0)).build());
+   return;
+  }
   boolean ok=j.state==DONE;int id=j.id.hashCode();
   Notification.Builder n=note(DONE,ok?"اكتمل التحميل":"لم يكتمل التحميل",ok?j.name():j.why).setAutoCancel(true).setContentIntent(open(ok?1:j.app()?2:0))
    .setSmallIcon(ok?android.R.drawable.stat_sys_download_done:android.R.drawable.stat_notify_error);
   if(ok){
    int f=PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT;
    Intent play=new Intent(Intent.ACTION_VIEW).setDataAndType(j.uri,j.type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-   n.addAction(new Notification.Action.Builder(null,"تشغيل",PendingIntent.getActivity(this,id,play,f)).build());
+   n.addAction(new Notification.Action.Builder(null,j.video()||j.type.startsWith("audio")?"تشغيل":"فتح",PendingIntent.getActivity(this,id,play,f)).build());
    n.addAction(new Notification.Action.Builder(null,"مشاركة",PendingIntent.getActivity(this,id+1,send(j.uri,j.type),f)).build());
   }
   getSystemService(NotificationManager.class).notify("done",id,n.build());

@@ -1,6 +1,6 @@
 # سحاب (Sahab): notes for Claude
 
-Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 4.6 (versionCode 19), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
+Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 5.0 (versionCode 20), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
 
 ## Rules
 - Always reply to the owner in Arabic, short and in plain words.
@@ -44,5 +44,8 @@ NOT: a browser inside, accounts, breaking a site's protection. Measure: 9 of 10 
 ## NOW (2026-12-26)
 - 4.5 (18) PUBLISHED on the owner's word (release v4.5 from build 52008518897), the first public release, to try the update button. Checked: file, SHA-256 and signature are right.
 - A real download on the owner's phone is still not confirmed. The `engine` workflow was never run.
-- 4.6 (19) PUBLISHED on the owner's word (release v4.6, build 52010163291): the app's own update is a job of the same list (`Job.app()`, `Engine.update`): bar, cancel, in the background, continues after a cut, «ثبّت الآن», a dot on the settings sign; progress for unpacking the engine and for saving; sound only (m4a into Music/Sahab, `Job.sound()`).
-- WAITS for the owner: did a download work on the phone; then the rest of stage 3. The new update bar is first seen when updating FROM 4.6.
+- 4.6 (19) PUBLISHED (release v4.6). The owner confirmed on his phone: the update button works and a download works.
+- 5.0 (20) written, NOT published = stage 3 done: lists (`Job` state ASK, `choice`, `Work.take/news`, `Main.choose`; first 200), a list a single video was shared from (`Engine.list`, «القائمة كلها»), several links at once (`Engine.links`), sites of songs, files (Download/Sahab) and pictures (Pictures/Sahab, only offered when a page has no video), subtitles inside the video (switch `subs`, off; Arabic first). engine.py takes ONE JSON argument now (protocol 3).
+- The logo's lightning comes out of its own folds (`tools/lightning.py` -> assets/bolts.png) and means something: a flash = accepted, now and then = a download is running (alone or two in a row), soft light in all folds = saved.
+- YouTube and SoundCloud themselves are blocked here: lists were tried on made-up pages only.
+- WAITS for the owner: the word to publish 5.0. Then stage 4 (library).
