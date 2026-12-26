@@ -22,7 +22,7 @@ public class Watch extends Look{
  protected void onNewIntent(Intent i){super.onNewIntent(i);if(mine()&&Play.now.uri.equals(i.getData())&&!finishing){Play.now.heard=false;return;}setIntent(i);finishing=false;kept=null;take(i);render();}
  void take(Intent i){
   Play.Track t=new Play.Track();t.uri=i.getData();t.name=String.valueOf(i.getStringExtra("name"));t.type=String.valueOf(i.getStringExtra("type"));t.url=String.valueOf(i.getStringExtra("url"));t.item=i.getIntExtra("item",0);t.length=i.getLongExtra("length",0);
-  track=t;words=Words.get(this,t.url,t.item);cc=prefs.getInt("cc",1)==1;Play.open(this,t);if(Play.now!=null)Play.now.heard=false;line=-2;
+  track=t;words=Words.get(this,key(),t.item);cc=prefs.getInt("cc",1)==1;Play.open(this,t);if(Play.now!=null)Play.now.heard=false;line=-2;
  }
  boolean mine(){return Play.now!=null&&Play.now.uri.equals(track.uri);}
  // ---- leaving the page: in a small window over the other apps, or only heard, also with the screen locked
@@ -122,6 +122,20 @@ public class Watch extends Look{
  public void onConfigurationChanged(android.content.res.Configuration c){super.onConfigurationChanged(c);if(small()){stage.post(this::place);return;}if(!track.sound()&&c.orientation==2&&c.screenHeightDp<600)full=true;render();} // turned on its side: the whole screen
  final Runnable tick=new Runnable(){public void run(){sync();clock.removeCallbacks(this);clock.postDelayed(this,Play.playing()?250:1000);}};
 
+ String key(){return track.url.isEmpty()?track.uri.toString():track.url;}
+ /** A subtitle file of the phone. */
+ void pick(){try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),7);}catch(RuntimeException e){snack("لم أجد تطبيقًا لاختيار الملفات.",null,null,null);}}
+ protected void onActivityResult(int code,int ok,Intent i){
+  super.onActivityResult(code,ok,i);if(code!=7||ok!=RESULT_OK||i==null||i.getData()==null)return;
+  int n=0;
+  try(java.io.InputStream in=getContentResolver().openInputStream(i.getData())){
+   java.io.ByteArrayOutputStream o=new java.io.ByteArrayOutputStream();byte[] b=new byte[16384];int r;while((r=in.read(b))>0&&o.size()<6000000)o.write(b,0,r);
+   n=Words.add(this,key(),track.item,track.name,o.toByteArray());
+  }catch(Exception|OutOfMemoryError e){}
+  if(n==0){snack("هذا ليس ملف ترجمة أعرفه (srt أو vtt أو ass).",null,null,null);return;}
+  fresh();snack("أُضيفت الترجمة.",null,null,null);
+ }
+ void fresh(){words=Words.get(this,key(),track.item);cc=true;prefs.edit().putInt("cc",1).apply();line=-2;touched=0;words();sync();}
  // ---- building
  void render(){
   look();panels.clear();list=null;wait=null;card=null;
@@ -324,19 +338,24 @@ public class Watch extends Look{
  void words(){
   card.removeAllViews();list=null;wait=null;
   if(words==null){
-   if(track.url.isEmpty()||track.sound()&&Work.fetching(track.url,track.item)==null){
-    if(track.sound()){TextView t=label("يكمل التشغيل ولو أُغلقت الشاشة أو خرجت من سحاب",15,secondary());t.setGravity(Gravity.CENTER);card.addView(t,-1,-2);}
-    if(track.url.isEmpty())return;
-   }
-   wait=button(TEXT,"أحضر النص والترجمة",false,()->Work.fetch(this,track.url,track.item,track.name));add(card,wait,0);return;
+   if(track.sound()){TextView t=label("يكمل التشغيل ولو أُغلقت الشاشة أو خرجت من سحاب",15,secondary());t.setGravity(Gravity.CENTER);card.addView(t,-1,-2);if(track.url.isEmpty()||Work.fetching(track.url,track.item)==null)return;}
+   if(!track.url.isEmpty()){wait=button(TEXT,"أحضر النص والترجمة",false,this::fetch);add(card,wait,0);}
+   add(card,button(CC,"أضف ملف ترجمة من الجوال",false,this::pick),0);return;
   }
   LinearLayout all=box(false);panel(all);all.setPadding(dp(6),dp(2),dp(6),dp(6));card.addView(all,-1,-1);
   LinearLayout head=box(true);TextView t=label("النص",17,orange);t.setTypeface(bold);head.addView(t,new LinearLayout.LayoutParams(0,-2,1));
   find=field("ابحث عن كلمة");find.setInputType(1);find.setCompoundDrawables(null,null,null,null);find.setVisibility(8);
   head.addView(corner(FIND,"بحث في النص",()->{boolean on=find.getVisibility()!=0;find.setVisibility(on?0:8);if(on){find.requestFocus();getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(find,0);}else{find.setText("");getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(find.getWindowToken(),0);}}),dp(48),dp(46));
-  head.addView(corner(PAGE,"قراءة النص كاملًا",()->startActivity(Read.of(this,track.uri,track.name,track.url,track.item))),dp(48),dp(46));
-  head.addView(corner(DOWN,"حفظ النص",()->Read.keep(this,words,track.name,track.url,track.item)),dp(48),dp(46));
-  all.addView(head,-1,-2);all.addView(find,-1,dp(48));
+  LinearLayout tune=box(false);tune.setVisibility(8);
+  head.addView(corner(CC,"إضافة ترجمة وضبطها",()->tune.setVisibility(tune.getVisibility()==0?8:0)),dp(48),dp(46));
+  LinearLayout row=box(true);add(row,button(CC,"ملف من الجوال",false,this::pick),1);if(!track.url.isEmpty()){wait=button(TEXT,"من الموقع",false,this::fetch);add(row,wait,1);}tune.addView(row,-1,-2);
+  LinearLayout when=box(true);TextView now=label("",15,ink);now.setTypeface(bold);now.setGravity(Gravity.CENTER);
+  Runnable say=()->now.setText(words.shift==0?"في وقتها":(words.shift>0?"تتأخر ":"تسبق ")+(Math.abs(words.shift)%1000==0?Math.abs(words.shift)/1000+"":Math.abs(words.shift)/1000f+"")+" ث");say.run();
+  java.util.function.IntConsumer by=d->{try{int k=words.shift+d;Words.shift(this,key(),track.item,k);words=Words.get(this,key(),track.item);line=-2;touched=0;say.run();sync();}catch(Exception e){}};
+  when.addView(sign("−","الترجمة أبكر نصف ثانية",()->by.accept(-500)),dp(56),dp(48));when.addView(now,new LinearLayout.LayoutParams(0,-2,1));when.addView(sign("+","الترجمة أبعد نصف ثانية",()->by.accept(500)),dp(56),dp(48));tune.addView(when,-1,-2);
+  head.addView(corner(PAGE,"قراءة النص كاملًا",()->startActivity(Read.of(this,track.uri,track.name,key(),track.item))),dp(48),dp(46));
+  head.addView(corner(DOWN,"حفظ النص",()->Read.keep(this,words,track.name,key(),track.item)),dp(48),dp(46));
+  all.addView(head,-1,-2);all.addView(tune,-1,-2);all.addView(find,-1,dp(48));
   rows=new ArrayList<>();for(int i=0;i<words.said.length;i++)rows.add(i);
   list=new ListView(this);list.setDivider(null);list.setSelector(new ColorDrawable(0));list.setVerticalFadingEdgeEnabled(true);list.setFadingEdgeLength(dp(22));list.setCacheColorHint(0);
   list.setAdapter(new BaseAdapter(){
@@ -356,12 +375,14 @@ public class Watch extends Look{
    public void beforeTextChanged(CharSequence s,int a,int b,int c){}public void onTextChanged(CharSequence s,int a,int b,int c){}
   });
  }
+ TextView sign(String s,String name,Runnable run){TextView t=label(s,24,ink);t.setTypeface(bold);t.setGravity(Gravity.CENTER);t.setPadding(0,0,0,0);t.setContentDescription(name);t.setBackground(touch());t.setOnClickListener(v->run.run());return t;}
+ void fetch(){if(!track.url.isEmpty())Work.fetch(this,track.url,track.item,track.name);}
  int lastW;
  void sync(){
   if(track==null||stage==null)return;
-  if(words==null&&!track.url.isEmpty()){
+  if(wait!=null&&!track.url.isEmpty()){
    Work.Job j=Work.fetching(track.url,track.item);
-   if(j==null&&wait!=null&&"on".equals(wait.getTag())){words=Words.get(this,track.url,track.item);if(words!=null){cc=true;words();}else{wait.setTag(null);wait.setText("أحضر النص والترجمة");}}
+   if(j==null&&"on".equals(wait.getTag())){wait.setTag(null);Words w=Words.get(this,key(),track.item);if(w!=null)fresh();else wait.setText("أحضر النص والترجمة");}
    else if(j!=null&&wait!=null){wait.setTag(j.state==Work.FAIL?null:"on");wait.setText(j.state==Work.FAIL?j.why+"  أعد المحاولة":"يحضر النص…");}
   }
   if(!mine()){if(small()){finishing=true;finish();return;}if(Play.now==null&&!isFinishing()&&track.sound())finish();return;}

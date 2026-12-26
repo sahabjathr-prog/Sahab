@@ -175,6 +175,7 @@ public class ShotTest{
   View root=a.getWindow().getDecorView();shot(a,"play_nowords",false);Assert.assertNotNull(find(root,"أحضر النص"));Assert.assertEquals(true,play("playing",new Class[0]));
   find(root,"أحضر النص").performClick();idle();Assert.assertEquals(1,jobs().size());words(app);jobs().clear();idleFor(1500);Assert.assertNull(find(root,"أحضر النص"));
   play("go",new Class[]{int.class},266500);idleFor(900);idle();shot(a,"play_video",false);
+  find(root,"إضافة ترجمة وضبطها").performClick();idle();for(int i=0;i<3;i++)find(root,"الترجمة أبعد").performClick();idle();Assert.assertNotNull(find(root,"تتأخر 1.5"));Assert.assertEquals(1500,get(get(a,"words"),"shift"));shot(a,"play_tune",false);for(int i=0;i<3;i++)find(root,"الترجمة أبكر").performClick();idle();Assert.assertNotNull(find(root,"في وقتها"));find(root,"إضافة ترجمة وضبطها").performClick();idle();
   // the finger: across (to the left = forward), up at the right, up at the left, twice at the left side
   View v=(View)get(a,"screen");int w=v.getWidth(),h=v.getHeight();int at=(Integer)play("at",new Class[0]);
   drag(v,w*.7f,h*.5f,w*.4f,h*.5f);idleFor(400);int then=(Integer)play("at",new Class[0]);System.out.println("== drag "+at+" "+then);Assert.assertTrue(then>at+5000);
@@ -215,6 +216,16 @@ public class ShotTest{
   Activity b=open(2,1f);call(b,"select",int.class,1);wait(b,"شرح درس");idleFor(300);shot(b,"play_mini",false);View r=b.getWindow().getDecorView();Assert.assertNotNull(find(r,"سورة الملك"));
   idleFor(31*60000);Assert.assertEquals(false,play("playing",new Class[0]));
   find(r,"إغلاق المشغّل").performClick();idle();Assert.assertNull(find(r,"إغلاق المشغّل"));
+ }
+ @Test public void subtitles()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();Class<?> W=Class.forName("app.sahab.video.Words");
+  java.lang.reflect.Method add=W.getDeclaredMethod("add",android.content.Context.class,String.class,int.class,String.class,byte[].class),g=W.getDeclaredMethod("get",android.content.Context.class,String.class,int.class);add.setAccessible(true);g.setAccessible(true);
+  String srt="1\r\n00:00:01,500 --> 00:00:03,000\r\n<i>مرحبا</i>\r\nبكم\r\n\r\n2\r\n00:01:04,000 --> 00:01:06,250\r\nوداعا\r\n",ass="[Events]\nDialogue: 0,0:00:01.50,0:00:03.00,Default,,0,0,0,,{\\an8}مرحبا\\Nبكم\nDialogue: 0,0:01:04.00,0:01:06.25,Default,,0,0,0,,وداعا\n",vtt="WEBVTT\n\n00:01.500 --> 00:03.000 align:start\nمرحبا\nبكم\n\n01:04.000 --> 01:06.250\nوداعا";
+  for(byte[] b:new byte[][]{srt.getBytes("UTF-8"),srt.getBytes("windows-1256"),("\ufeff"+srt).getBytes("UTF-16LE"),ass.getBytes("UTF-8"),vtt.getBytes("UTF-8")}){
+   Assert.assertEquals(2,add.invoke(null,app,"content://x/1",0,"t",b));Object w=g.invoke(null,app,"content://x/1",0);
+   Assert.assertArrayEquals(new int[]{1500,64000},(int[])get(w,"from"));Assert.assertArrayEquals(new int[]{3000,66250},(int[])get(w,"to"));Assert.assertArrayEquals(new String[]{"مرحبا بكم","وداعا"},(String[])get(w,"said"));
+  }
+  Assert.assertEquals(0,add.invoke(null,app,"content://x/2",0,"t",new byte[]{1,2,3,-1,50}));
  }
  @Test public void reading()throws Exception{
   Application app=RuntimeEnvironment.getApplication();Robolectric.setupContentProvider(Fake.class,"fake");words(app);app.getSharedPreferences("local",0).edit().putInt("mode",1).putString("archive","[{\"uri\":\"content://fake/1\",\"name\":\"شرح\",\"url\":\"https://youtu.be/abcdefghijk\"}]").commit();

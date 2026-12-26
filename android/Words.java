@@ -8,11 +8,12 @@ import org.json.*;
 
 /** What is said in a video or a sound: kept beside it inside the app, found by its link. */
 final class Words{
+ int shift;
  final String title,lang;final boolean auto;final int[] from,to;final String[] said;
  private Words(JSONObject o)throws JSONException{
-  title=o.optString("title");lang=o.optString("lang");auto=o.optBoolean("auto");JSONArray a=o.getJSONArray("lines");int n=a.length();
+  title=o.optString("title");lang=o.optString("lang");auto=o.optBoolean("auto");shift=o.optInt("shift");JSONArray a=o.getJSONArray("lines");int n=a.length();
   from=new int[n];to=new int[n];said=new String[n];
-  for(int i=0;i<n;i++){JSONArray l=a.getJSONArray(i);from[i]=l.getInt(0);to[i]=l.getInt(1);said[i]=l.getString(2);}
+  for(int i=0;i<n;i++){JSONArray l=a.getJSONArray(i);from[i]=Math.max(0,l.getInt(0)+shift);to[i]=Math.max(0,l.getInt(1)+shift);said[i]=l.getString(2);}
  }
  static File file(Context c,String url,int item){
   try{
@@ -28,6 +29,29 @@ final class Words{
  static Words get(Context c,String url,int item){
   if(url==null||url.isEmpty())return null;File f=file(c,url,item);if(!f.exists())return null;
   try{Words w=new Words(new JSONObject(new String(java.nio.file.Files.readAllBytes(f.toPath()),"UTF-8")));return w.said.length==0?null:w;}catch(Exception e){return null;}
+ }
+ /** Earlier or later than it was written, for a file made for another copy of the film. */
+ static void shift(Context c,String url,int item,int ms)throws Exception{
+  File f=file(c,url,item);JSONObject o=new JSONObject(new String(java.nio.file.Files.readAllBytes(f.toPath()),"UTF-8"));o.put("shift",ms);
+  java.nio.file.Files.write(f.toPath(),o.toString().getBytes("UTF-8"));
+ }
+ private static int ms(String t){int r=0;String[] p=t.trim().replace(',','.').split("[:.]");int n=p.length-1;for(int i=0;i<n;i++)r=r*60+Integer.parseInt(p[i]);return r*1000+Integer.parseInt((p[n]+"00").substring(0,3));}
+ /** A subtitle file from the phone: srt, vtt or ass, in UTF or in the old Arabic letters of Windows. How many lines were read. */
+ static int add(Context c,String url,int item,String title,byte[] b)throws Exception{
+  String s;
+  if(b.length>1&&(b[0]==-1&&b[1]==-2||b[0]==-2&&b[1]==-1))s=new String(b,"UTF-16");
+  else try{s=java.nio.charset.StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(b)).toString();}catch(java.nio.charset.CharacterCodingException e){s=new String(b,"windows-1256");}
+  s=s.replace("\ufeff","").replace("\r\n","\n").replace('\r','\n');List<JSONArray> all=new ArrayList<>();
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)^\\s*((?:\\d+:)?\\d+:\\d+[.,]\\d+)\\s*-->\\s*((?:\\d+:)?\\d+:\\d+[.,]\\d+)[^\\n]*\\n((?:[^\\n]*\\S[^\\n]*(?:\\n|\\z))*)").matcher(s);
+  while(m.find())one(all,m.group(1),m.group(2),m.group(3));
+  if(all.isEmpty()){m=java.util.regex.Pattern.compile("(?m)^Dialogue:[^,]*,([^,]+),([^,]+),(?:[^,]*,){6}(.*)$").matcher(s);while(m.find())one(all,m.group(1),m.group(2),m.group(3).replaceAll("\\\\[Nnh]"," "));}
+  if(all.isEmpty())return 0;
+  all.sort((x,y)->x.optInt(0)-y.optInt(0));File f=File.createTempFile("words","",c.getCacheDir());
+  java.nio.file.Files.write(f.toPath(),new JSONObject().put("title",title).put("lang","").put("lines",new JSONArray(all)).toString().getBytes("UTF-8"));put(c,url,item,f);return all.size();
+ }
+ private static void one(List<JSONArray> all,String a,String z,String t){
+  t=t.replaceAll("<[^>]*>|\\{[^}]*\\}","").replace("&amp;","&").replace("&lt;","<").replace("&gt;",">").replace("&nbsp;"," ").replaceAll("\\s+"," ").trim();if(t.isEmpty())return;
+  try{int x=ms(a);all.add(new JSONArray().put(x).put(Math.max(x+300,ms(z))).put(t));}catch(NumberFormatException ignored){}
  }
  /** The line said at that moment, or the last one before it. */
  int at(long ms){int k=Arrays.binarySearch(from,(int)ms);return k>=0?k:-k-2;}

@@ -209,7 +209,7 @@ public class Main extends Look {
    BitmapFactory.Options opt=new BitmapFactory.Options();opt.inSampleSize=4;brand.setImageBitmap(BitmapFactory.decodeStream(in,null,opt));
   }catch(IOException ignored){}
   brand.setScaleType(ImageView.ScaleType.FIT_CENTER);brand.setPadding(dp(12),dp(6),dp(12),dp(6));card.addView(brand,-1,dp(90));
-  TextView news=label("5.1   مشغّل فيديو وصوت يتذكر مكانك، والنص يمشي مع الكلام. سحب للتقديم والصوت والإضاءة. نافذة صغيرة فوق التطبيقات، والصوت يكمل والشاشة مقفلة، وصورة مصغّرة عند تمرير الشريط، وطرق لعرض الفيديو، وعرضه على شاشة خارجية. وحفظ النص والترجمة وحدهما.\n\n5.0   قوائم التشغيل: الكل أو ما تختاره. صور وملفات. وترجمة داخل الفيديو، وبرق في السحابة ما دام التحميل يعمل.\n\n4.6   تحميل الصوت وحده. شريط تقدّم للتحديث ويكمل في الخلفية، وتقدّم لتجهيز المحرك والحفظ\n\n4.5   يبدأ التحميل فور المشاركة، وعدة روابط معًا، ويكمل ما انقطع. أرشيف بالصور مع حذف وتراجع. محرك يتحدّث وحده.\n\n4.3   يكمل التحميل بعد الخروج من سحاب، وزر للإلغاء\n\n4.2   محرك تحميل أحدث\n\n4.1   التحديث من داخل التطبيق",15,ink);
+  TextView news=label("5.1   مشغّل فيديو وصوت يتذكر مكانك، والنص يمشي مع الكلام. سحب للتقديم والصوت والإضاءة. نافذة صغيرة فوق التطبيقات، والصوت يكمل والشاشة مقفلة، وصورة مصغّرة عند تمرير الشريط، وطرق لعرض الفيديو، وعرضه على شاشة خارجية. وتضيف ملف ترجمة من جوالك وتضبط توقيته. وحفظ النص والترجمة وحدهما.\n\n5.0   قوائم التشغيل: الكل أو ما تختاره. صور وملفات. وترجمة داخل الفيديو، وبرق في السحابة ما دام التحميل يعمل.\n\n4.6   تحميل الصوت وحده. شريط تقدّم للتحديث ويكمل في الخلفية، وتقدّم لتجهيز المحرك والحفظ\n\n4.5   يبدأ التحميل فور المشاركة، وعدة روابط معًا، ويكمل ما انقطع. أرشيف بالصور مع حذف وتراجع. محرك يتحدّث وحده.\n\n4.3   يكمل التحميل بعد الخروج من سحاب، وزر للإلغاء\n\n4.2   محرك تحميل أحدث\n\n4.1   التحديث من داخل التطبيق",15,ink);
   news.setVisibility(8);news.setLineSpacing(dp(3),1);
   TextView more=button("ما الجديد   ▾",false,null);
   more.setOnClickListener(v->{boolean on=news.getVisibility()!=0;news.setVisibility(on?0:8);more.setText(on?"ما الجديد   ▴":"ما الجديد   ▾");});
@@ -388,8 +388,8 @@ public class Main extends Look {
  }
  void menu(Film f){
   Sheet s=new Sheet(f.name).line(f.words()?TEXT:f.page()?PAGE:PLAY,f.words()?"قراءة":f.video()||f.sound()?"تشغيل":"فتح",ink,()->view(f)).line(SHARE,"مشاركة",ink,()->open(f.uri,f.type,true));
-  if((f.video()||f.sound())&&!f.url.isEmpty())s.line(TEXT,"الترجمة والنص",ink,()->{
-   if(Words.get(this,f.url,f.item)!=null)startActivity(Read.of(this,f.uri,f.name,f.url,f.item));
+  if((f.video()||f.sound())&&!f.url.isEmpty()||Words.get(this,f.url.isEmpty()?f.uri.toString():f.url,f.item)!=null)s.line(TEXT,"الترجمة والنص",ink,()->{
+   String key=f.url.isEmpty()?f.uri.toString():f.url;if(Words.get(this,key,f.item)!=null)startActivity(Read.of(this,f.uri,f.name,key,f.item));
    else{if(f.item==0)start(f.url,"text");else{Work.fetch(this,f.url,f.item,f.name);}select(0);}
   });
   if(!f.words())s.line(BOX,"فتح بتطبيق آخر",ink,()->open(f.uri,f.type,false));
