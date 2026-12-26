@@ -2,12 +2,13 @@
 Fetches the download engine from its original sources into DIR, ready to be added to the APK:
   DIR/lib/arm64-v8a/lib{python,qjs,ffmpeg,ffprobe}.so
   DIR/assets/runtime.zip   Python, FFmpeg libraries, yt-dlp, certificates and android/engine.py
+  DIR/assets/engine.version  number of yt-dlp + engine.py; phones take a renewed engine only if its number is higher
   DIR/assets/engine.id     fingerprint of runtime.zip: a new one makes phones unpack the engine again
 Every file is pinned by version and SHA-256. Downloads are kept in out/cache.
 To update yt-dlp change its three wheels below (link and SHA-256 are on pypi.org).
 yt-dlp-ejs must be the version that yt-dlp asks for.
 """
-import hashlib,io,os,stat,sys,urllib.request,zipfile
+import hashlib,io,os,re,stat,sys,urllib.request,zipfile
 from pathlib import Path
 MAVEN='https://repo1.maven.org/maven2/io/github/junkfood02/youtubedl-android/'
 PYPI='https://files.pythonhosted.org/packages/'
@@ -17,6 +18,9 @@ SOURCES=dict(
  yt_dlp=(PYPI+'c8/b0/648ddb4e9c0a03af66f85e363f8034def1ca281c48e73118238e00676299/yt_dlp-2026.12.12-py3-none-any.whl','76b13e5485f34841bf10807be1103bb9d8e0551c0aef9aedbfd0e8eb69d9d974'),
  yt_dlp_ejs=(PYPI+'96/5b/283da7401a1450e3da44781dc95c6877ffb66769094e4cccf2a3f5443a66/yt_dlp_ejs-0.9.0-py3-none-any.whl','26645e3c6ef8cf9fe1ecd99fbbc56c4e2571ee00d0e405bf042b8ceeed55659b'),
  certifi=(PYPI+'6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl','7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f'))
+# Raise REVISION when android/engine.py changes and yt-dlp does not; back to 0 with a new yt-dlp.
+REVISION=1
+PROTOCOL=2
 ROOT=Path(__file__).resolve().parents[1]
 CACHE=ROOT/'out'/'cache'
 JNI='jni/arm64-v8a/'
@@ -33,6 +37,22 @@ def fetch(name):
  part=path.with_name(path.name+'.part');part.write_bytes(data);os.replace(part,path)
  return zipfile.ZipFile(io.BytesIO(data))
 
+def version():
+ y,m,d=re.search(r'yt_dlp-(\d+)\.(\d+)\.(\d+)-',SOURCES['yt_dlp'][0]).groups()
+ return int(f'{y}{int(m):02}{int(d):02}{REVISION:02}')
+def python_files():
+ files={'engine.py':(ROOT/'android'/'engine.py').read_bytes()}
+ for name in ('yt_dlp','yt_dlp_ejs','certifi'):
+  z=fetch(name)
+  for i in z.infolist():
+   if not i.is_dir() and (i.filename.startswith(name+'/') or '/licenses/' in i.filename):files[i.filename]=z.read(i)
+ return files
+def pack(path,files):
+ with zipfile.ZipFile(path,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as out:
+  for name in sorted(files):
+   info=zipfile.ZipInfo(name);info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=0o644<<16
+   out.writestr(info,files[name],compresslevel=9)
+
 def main(target):
  library,ffmpeg=fetch('library'),fetch('ffmpeg')
  libs=target/'lib'/'arm64-v8a';libs.mkdir(parents=True,exist_ok=True)
@@ -46,20 +66,14 @@ def main(target):
    path=f'{name}/{i.filename}';data=inner.read(i)
    if stat.S_ISLNK(i.external_attr>>16):links[path]=data.decode()
    else:files[path]=data
- for name in ('yt_dlp','yt_dlp_ejs','certifi'):
-  z=fetch(name)
-  for i in z.infolist():
-   if not i.is_dir() and (i.filename.startswith(name+'/') or '/licenses/' in i.filename):files[i.filename]=z.read(i)
- files['engine.py']=(ROOT/'android'/'engine.py').read_bytes()
+ files.update(python_files())
  # Android cannot store links inside an APK: Main.java creates them from this list.
  files['links']=''.join(f'{p}\t{t}\n' for p,t in sorted(links.items())).encode()
  assets=target/'assets';assets.mkdir(parents=True,exist_ok=True)
  h=hashlib.sha256()
- with zipfile.ZipFile(assets/'runtime.zip','w',zipfile.ZIP_DEFLATED,compresslevel=9) as out:
-  for path in sorted(files):
-   h.update(f'{path}\0{len(files[path])}\0'.encode());h.update(files[path])
-   info=zipfile.ZipInfo(path);info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=0o644<<16
-   out.writestr(info,files[path],compresslevel=9)
+ for path in sorted(files):h.update(f'{path}\0{len(files[path])}\0'.encode());h.update(files[path])
+ pack(assets/'runtime.zip',files)
+ (assets/'engine.version').write_text(str(version()))
  (assets/'engine.id').write_text(h.hexdigest()[:16])
  print('Engine',h.hexdigest()[:16],len(files),'files',len(links),'links',file=sys.stderr)
 

@@ -9,7 +9,7 @@ with zipfile.ZipFile(apk) as z:
  assert z.getinfo('classes.dex').file_size>0
  for binary in ('python','ffmpeg','ffprobe','qjs'):
   assert z.read(f'lib/arm64-v8a/lib{binary}.so')[:5]==b'\x7fELF\x02',binary
- assert len(z.read('assets/engine.id'))==16
+ assert len(z.read('assets/engine.id'))==16 and int(z.read('assets/engine.version'))>2026000000
  with zipfile.ZipFile(io.BytesIO(z.read('assets/runtime.zip'))) as r:
   assert r.testzip() is None
   names=set(r.namelist())

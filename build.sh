@@ -15,10 +15,10 @@ mkdir -p "$T/classes"
 python3 tools/fetch_engine.py "$T"
 cd android
 "$B/aapt" package -f -M AndroidManifest.xml -S res -A assets -I "$API" -F "$T/base.apk"
-java -jar ../tools/ecj-3.38.0.jar -nowarn -8 -proc:none -classpath "$API" -d "$T/classes" Main.java Work.java
+java -jar ../tools/ecj-3.38.0.jar -nowarn -8 -proc:none -classpath "$API" -d "$T/classes" *.java
 cd "$T"
 "$B/d8" --lib "$API" --min-api 29 classes/app/sahab/video/*.class
-zip -q base.apk classes.dex assets/engine.id
+zip -q base.apk classes.dex assets/engine.id assets/engine.version
 zip -q -0 base.apk assets/runtime.zip lib/arm64-v8a/*.so
 "$B/zipalign" -f 4 base.apk aligned.apk
 python3 "$base/tools/check.py" aligned.apk

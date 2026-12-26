@@ -1,0 +1,35 @@
+# Renews yt-dlp on ALL phones without a new version of the app. By hand only, on the owner's word:
+# first put the new versions in tools/fetch_engine.py and let "build" pass.
+name: engine
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: sudo apt-get update -qq && sudo apt-get install -yqq ffmpeg
+      - run: bash tests/run.sh
+      - name: Pack and sign with the app's key
+        env:
+          KEY: ${{ secrets.SAHAB_KEY_B64 }}
+          PASS: ${{ secrets.SAHAB_KEY_PASS }}
+        run: |
+          python3 tools/engine_pack.py out/engine
+          umask 077; k="$RUNNER_TEMP/k"; trap 'rm -f "$k.p12" "$k.pem"' EXIT
+          printf %s "$KEY" | base64 -di > "$k.p12"
+          openssl pkcs12 -in "$k.p12" -passin env:PASS -nocerts -nodes -out "$k.pem"
+          openssl dgst -sha256 -sign "$k.pem" -out out/engine/engine.sig out/engine/engine.json
+          openssl pkcs12 -in "$k.p12" -passin env:PASS -nokeys -clcerts | openssl x509 -pubkey -noout > "$k.pub"
+          openssl dgst -sha256 -verify "$k.pub" -signature out/engine/engine.sig out/engine/engine.json
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view engine >/dev/null 2>&1 || gh release create engine --prerelease --latest=false --title "محرك التحميل" --notes "يصل إلى التطبيق وحده. لا تنزّله يدويًا."
+          cd out/engine && gh release upload engine engine-*.zip --clobber && gh release upload engine engine.sig engine.json --clobber

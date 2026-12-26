@@ -8,14 +8,14 @@ public class ShotTest{
   if(v.getVisibility()!=0)return;float d=v.getResources().getDisplayMetrics().density;
   String t=v instanceof android.widget.TextView?((android.widget.TextView)v).getText().toString():String.valueOf(v.getContentDescription());
   if(v.isClickable()&&(v.getHeight()/d<47.5||v.getWidth()/d<47.5))b.append("SMALL "+Math.round(v.getWidth()/d)+"x"+Math.round(v.getHeight()/d)+" "+v.getClass().getSimpleName()+" "+t+"\n");
-  if(v.isClickable()&&!(v instanceof android.widget.TextView)&&v.getContentDescription()==null)b.append("UNNAMED "+v.getClass().getSimpleName()+"\n");
+  if(v.isClickable()&&!(v instanceof android.widget.TextView)&&v.getContentDescription()==null)if(v.isImportantForAccessibility())b.append("UNNAMED "+v.getClass().getSimpleName()+"\n");
   if(v instanceof android.widget.TextView&&((android.widget.TextView)v).getLayout()!=null){android.text.Layout l=((android.widget.TextView)v).getLayout();if(l.getHeight()>v.getHeight()-v.getPaddingTop()-v.getPaddingBottom()+4)b.append("CUT "+t+"\n");}
   if(v instanceof ViewGroup)for(int i=0;i<((ViewGroup)v).getChildCount();i++)small(((ViewGroup)v).getChildAt(i),b);
  }
  static Object get(Object o,String n)throws Exception{java.lang.reflect.Field f=Class.forName(n.contains(".")?"app.sahab.video."+n.substring(0,n.indexOf(".")):"app.sahab.video.Main").getDeclaredField(n.substring(n.indexOf(".")+1));f.setAccessible(true);return f.get(o);}
  static void set(String n,Object v)throws Exception{java.lang.reflect.Field f=Class.forName("app.sahab.video.Work").getDeclaredField(n);f.setAccessible(true);f.set(null,v);}
  static void call(Object a,String n,Class c,Object v)throws Exception{java.lang.reflect.Method m=c==null?Main.class.getDeclaredMethod(n):Main.class.getDeclaredMethod(n,c);m.setAccessible(true);if(c==null)m.invoke(a);else m.invoke(a,v);}
- static View find(View v,String t){if(v instanceof android.widget.TextView&&((android.widget.TextView)v).getText().toString().startsWith(t))return v;if(t.equals(String.valueOf(v.getContentDescription())))return v;if(v instanceof ViewGroup)for(int i=0;i<((ViewGroup)v).getChildCount();i++){View x=find(((ViewGroup)v).getChildAt(i),t);if(x!=null)return x;}return null;}
+ static View find(View v,String t){if(v.getVisibility()!=0)return null;if(v instanceof android.widget.TextView&&((android.widget.TextView)v).getText().toString().startsWith(t))return v;if(String.valueOf(v.getContentDescription()).startsWith(t))return v;if(v instanceof ViewGroup)for(int i=0;i<((ViewGroup)v).getChildCount();i++){View x=find(((ViewGroup)v).getChildAt(i),t);if(x!=null)return x;}return null;}
  static void shot(Activity a,String name,boolean dlg)throws Exception{
   View v=a.getWindow().getDecorView();Bitmap b=Bitmap.createBitmap(v.getWidth(),v.getHeight(),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);v.draw(c);
   if(dlg){c.drawColor(0x50000000);View d=org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();System.out.println("== dlg "+name+" "+d.getWidth()+"x"+d.getHeight());c.translate(0,v.getHeight()-d.getHeight());d.draw(c);}
@@ -27,26 +27,46 @@ public class ShotTest{
   app.getSharedPreferences("local",0).edit().putInt("mode",mode).putInt("auto",0).commit();
   Activity a=Robolectric.buildActivity(Main.class).setup().get();idle();return a;
  }
- void all(String n,int mode,float font)throws Exception{
-  Activity a=open(mode,font);View root=a.getWindow().getDecorView();
-  ((android.widget.EditText)get(a,"input")).setText("https://example.com/v/12345");
-  set("busy",true);set("percent",46);set("message","جارٍ التحميل  46%");set("title","مقطع تجريبي طويل الاسم من رحلة الشتاء");
-  call(a,"sync",null,null);idle();shot(a,n+"_busy",false);
-  Assert.assertNotNull(find(root,"إلغاء التحميل"));
-  set("busy",false);set("percent",0);set("message","جاهز للتحميل");call(a,"sync",null,null);
-  call(a,"select",int.class,3);idle();
-  android.widget.ScrollView sc=(android.widget.ScrollView)get(a,"scroll");sc.scrollTo(0,300);
-  find(a.getWindow().getDecorView(),"حركة السحب").performClick();
-  ((View)find(a.getWindow().getDecorView(),"حركة السحب").getParent()).performClick();idle();
-  Assert.assertEquals(300,((android.widget.ScrollView)get(a,"scroll")).getScrollY());
-  ((View)find(a.getWindow().getDecorView(),"مظهر التطبيق").getParent()).performClick();idle();shot(a,n+"_list",true);
-  Dialog d=org.robolectric.shadows.ShadowDialog.getLatestDialog();find(d.getWindow().getDecorView(),"تلقائي").performClick();idle();
-  Assert.assertFalse(d.isShowing());
-  Assert.assertEquals(300,((android.widget.ScrollView)get(a,"scroll")).getScrollY());
-  a.getSharedPreferences("local",0).edit().putInt("mode",mode).commit();call(a,"render",null,null);idle();
-  find(a.getWindow().getDecorView(),"سجل التغييرات").performClick();idle();shot(a,n+"_log",true);org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss();
-  find(a.getWindow().getDecorView(),"مصدر التحديثات").performClick();idle();shot(a,n+"_src",true);
+ static Object job(String state,String title,int percent,String line,String why)throws Exception{
+  Class<?> c=Class.forName("app.sahab.video.Work$Job");java.lang.reflect.Constructor<?> k=c.getDeclaredConstructor();k.setAccessible(true);Object j=k.newInstance();
+  String[][] v={{"id",state+title.hashCode()},{"url","https://example.com/"+title.hashCode()},{"q","best"},{"title",title},{"line",line},{"why",why},{"kind","login"}};
+  for(String[] x:v){java.lang.reflect.Field f=c.getDeclaredField(x[0]);f.setAccessible(true);f.set(j,x[1]);}
+  java.lang.reflect.Field f=c.getDeclaredField("state");f.setAccessible(true);f.set(j,get(null,"Work."+state));
+  f=c.getDeclaredField("percent");f.setAccessible(true);f.set(j,percent);f=c.getDeclaredField("size");f.setAccessible(true);f.set(j,50331648L);f=c.getDeclaredField("length");f.setAccessible(true);f.set(j,272L);
+  return j;
  }
+ static List<Object> jobs()throws Exception{return (List<Object>)get(null,"Work.jobs");}
+ void all(String n,int mode,float font)throws Exception{
+  jobs().clear();Robolectric.setupContentProvider(Fake.class,"fake");
+  long t=System.currentTimeMillis();
+  RuntimeEnvironment.getApplication().getSharedPreferences("local",0).edit().putString("archive","[{\"uri\":\"content://fake/1\",\"name\":\"وصفة خبز الطابون في البيت\",\"size\":32000000,\"length\":167,\"time\":"+(t-5*86400000L)+"},{\"uri\":\"content://fake/2\",\"name\":\"شرح درس الكسور للصف الرابع\",\"size\":100000000,\"length\":725,\"time\":"+(t-86400000L)+"},{\"uri\":\"content://fake/3\",\"name\":\"رحلة الشتاء إلى وادي رم\",\"url\":\"https://e.com/1\",\"size\":50000000,\"length\":272,\"time\":"+t+"}]").putBoolean("asked",true).commit();
+  Activity a=open(mode,font);View root=a.getWindow().getDecorView();
+  find(root,"تحميل").performClick();idle();shot(a,n+"_home",false);
+  jobs().add(job("RUN","رحلة الشتاء إلى وادي رم",46,"22 من 48 م.ب",""));jobs().add(job("FAIL","مقطع خاص",0,"","الفيديو خاص أو يتطلب تسجيل الدخول."));jobs().add(job("WAIT","شرح درس الكسور للصف الرابع",0,"",""));
+  call(a,"sync",null,null);idle();shot(a,n+"_jobs",false);
+  jobs().clear();jobs().add(job("DONE","رحلة الشتاء إلى وادي رم",100,"",""));call(a,"sync",null,null);idle();shot(a,n+"_done",false);
+  Assert.assertTrue(android.net.Uri.parse("x")!=null);
+  jobs().clear();jobs().add(job("RUN","رحلة الشتاء إلى وادي رم",46,"22 من 48 م.ب",""));call(a,"sync",null,null);
+  call(a,"select",int.class,1);wait(a,"شرح درس");shot(a,n+"_archive",false);
+  find(root,"خيارات رحلة").performClick();idle();shot(a,n+"_menu",true);org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss();
+  // pull the second card to the left
+  View card=(View)find(root,"تشغيل شرح").getParent();float y=card.getHeight()/2f,w=card.getWidth();
+  touch(card,0,w*.8f,y);for(int i=1;i<=8;i++)touch(card,2,w*(.8f-.06f*i),y);shot(a,n+"_pull",false);touch(card,1,w*.32f,y);
+  for(int i=0;i<40&&find(root,"شرح درس")!=null;i++){Thread.sleep(50);Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100));}
+  Assert.assertNull(find(root,"شرح درس"));View undo=find(root,"تراجع");Assert.assertNotNull(undo);shot(a,n+"_gone",false);
+  undo.performClick();wait(a,"شرح درس");Assert.assertNotNull(find(root,"شرح درس"));Assert.assertEquals(0,Fake.deleted);
+  call(a,"select",int.class,2);idle();shot(a,n+"_set",false);
+  android.widget.ScrollView sc=(android.widget.ScrollView)get(a,"scroll");sc.scrollTo(0,200);
+  ((View)find(root,"حركة السحب").getParent()).performClick();idle();Assert.assertEquals(200,sc.getScrollY());
+  find(root,"أسرع").performClick();Assert.assertEquals(2,a.getSharedPreferences("local",0).getInt("speed",9));
+  sc.scrollTo(0,99999);idle();shot(a,n+"_set2",false);sc.scrollTo(0,200);
+  find(root,mode==1?"مسائي":"صباحي").performClick();idle();idle();
+  Assert.assertEquals(200,((android.widget.ScrollView)get(a,"scroll")).getScrollY());
+  // the bar half way between two pages
+  Object nav=get(a,"nav");java.lang.reflect.Field f=nav.getClass().getDeclaredField("at");f.setAccessible(true);f.set(nav,.5f);((View)nav).invalidate();shot(a,n+"_bar",false);
+ }
+ static void touch(View v,int act,float x,float y){long t=SystemClock.uptimeMillis();int[] p=new int[2];v.getLocationOnScreen(p);MotionEvent e=MotionEvent.obtain(t,t,act,p[0]+x,p[1]+y,0);View r=v.getRootView();r.dispatchTouchEvent(e);e.recycle();}
+ static void wait(Activity a,String s)throws Exception{for(int i=0;i<60&&find(a.getWindow().getDecorView(),s)==null;i++){Thread.sleep(50);idle();}idle();}
  @Test public void day()throws Exception{all("day",1,1f);}
  @Test public void night()throws Exception{all("night",2,1f);}
  @Test public void big()throws Exception{all("big",1,2f);}
@@ -55,26 +75,32 @@ public class ShotTest{
   find(a.getWindow().getDecorView(),"تفعيل الوضع الداكن").performClick();idle();Assert.assertEquals(2,p.getInt("mode",9));
   find(a.getWindow().getDecorView(),"تفعيل الوضع النهاري").performClick();idle();Assert.assertEquals(0,p.getInt("mode",9));
  }
- @Test public void service()throws Exception{ // no engine here: the download must end with a reason, a notification and no leftovers
-  Activity a=open(1,1f);((android.widget.EditText)get(a,"input")).setText("https://example.com/v/1");
-  Class<?> w=Class.forName("app.sahab.video.Work");
-  set("busy",true);set("visible",false);
-  org.robolectric.android.controller.ServiceController<?> sv=Robolectric.buildService((Class<? extends Service>)w,new Intent("go").putExtra("url","https://e.com/1").putExtra("height","best").putExtra("parts",4)).create().startCommand(0,1);
-  NotificationManager nm=a.getSystemService(NotificationManager.class);
-  Notification run=((org.robolectric.shadows.ShadowNotificationManager)Shadows.shadowOf(nm)).getNotification(1);
-  for(int i=0;i<50&&(Boolean)get(null,"Work.busy");i++){Thread.sleep(100);idle();}
-  Notification end=((org.robolectric.shadows.ShadowNotificationManager)Shadows.shadowOf(nm)).getNotification(2);
-  System.out.println("== service busy="+get(null,"Work.busy")+" msg="+get(null,"Work.message")+" end="+(end==null?null:end.extras.get("android.title")+"|"+end.extras.get("android.text")));
-  Assert.assertFalse((Boolean)get(null,"Work.busy"));Assert.assertNotNull(end);
+ @Test public void queue()throws Exception{ // no engine here: the download must end with a reason, a notification, and stay to be tried again
+  jobs().clear();Application app=RuntimeEnvironment.getApplication();set("visible",false);set("running",false);
+  app.getSharedPreferences("local",0).edit().putBoolean("asked",true).commit();
+  Intent in=new Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT,"شاهد هذا https://example.com/v/1، رائع");
+  Activity sh=Robolectric.buildActivity((Class<? extends Activity>)Class.forName("app.sahab.video.Share"),in).create().get();
+  Assert.assertTrue(sh.isFinishing());Assert.assertEquals(1,jobs().size());Assert.assertNotNull(Shadows.shadowOf(app).getNextStartedService());
+  System.out.println("== toast "+org.robolectric.shadows.ShadowToast.getTextOfLatestToast());
+  Robolectric.buildActivity((Class<? extends Activity>)Class.forName("app.sahab.video.Share"),in).create();Assert.assertEquals(1,jobs().size());
+  Robolectric.buildService((Class<? extends Service>)Class.forName("app.sahab.video.Work"),new Intent("go")).create().startCommand(0,1);
+  for(int i=0;i<150&&(Boolean)get(null,"Work.running");i++){Thread.sleep(100);idle();}
+  Object j=jobs().get(0);java.lang.reflect.Field f=j.getClass().getDeclaredField("state");f.setAccessible(true);
+  NotificationManager nm=app.getSystemService(NotificationManager.class);
+  System.out.println("== queue "+f.get(j)+" saved="+app.getSharedPreferences("local",0).getString("queue","")+" notes="+nm.getActiveNotifications().length);
+  Assert.assertEquals("fail",f.get(j));Assert.assertFalse((Boolean)get(null,"Work.running"));Assert.assertTrue(nm.getActiveNotifications().length>0);
+ }
+ @Test public void signature()throws Exception{
+  java.lang.reflect.Method m=Class.forName("app.sahab.video.Engine").getDeclaredMethod("signed",byte[].class,byte[].class,java.security.PublicKey.class);m.setAccessible(true);
+  for(String k:new String[]{"RSA","EC"}){
+   java.security.KeyPairGenerator g=java.security.KeyPairGenerator.getInstance(k);g.initialize(k.equals("EC")?256:2048);java.security.KeyPair p=g.generateKeyPair();byte[] d="data".getBytes();
+   java.security.Signature s=java.security.Signature.getInstance(k.equals("EC")?"SHA256withECDSA":"SHA256withRSA");s.initSign(p.getPrivate());s.update(d);byte[] x=s.sign();
+   Assert.assertTrue((Boolean)m.invoke(null,d,x,p.getPublic()));Assert.assertFalse((Boolean)m.invoke(null,"datb".getBytes(),x,p.getPublic()));
+  }
  }
  public static class Fake extends ContentProvider{
   public boolean onCreate(){return true;}public String getType(android.net.Uri u){return "video/mp4";}
   public android.database.Cursor query(android.net.Uri u,String[] a,String b,String[] c,String d){return null;}
-  public android.net.Uri insert(android.net.Uri u,ContentValues v){return null;}public int delete(android.net.Uri u,String a,String[] b){return 0;}public int update(android.net.Uri u,ContentValues v,String a,String[] b){return 0;}
- }
- @Test public void archive()throws Exception{
-  Robolectric.setupContentProvider(Fake.class,"fake");
-  RuntimeEnvironment.getApplication().getSharedPreferences("local",0).edit().putString("archive","[{\"uri\":\"content://fake/1\",\"name\":\"وصفة خبز الطابون في البيت\"},{\"uri\":\"content://fake/2\",\"name\":\"شرح درس الكسور للصف الرابع\"},{\"uri\":\"content://fake/3\",\"name\":\"رحلة الشتاء إلى وادي رم\"}]").commit();
-  for(int m=1;m<3;m++){Activity a=open(m,1f);String n=m==1?"day":"night";shot(a,n+"_home",false);call(a,"select",int.class,2);idle();shot(a,n+"_archive",false);}
+  public android.net.Uri insert(android.net.Uri u,ContentValues v){return null;}static int deleted;public int delete(android.net.Uri u,String a,String[] b){deleted++;return 1;}public int update(android.net.Uri u,ContentValues v,String a,String[] b){return 0;}
  }
 }
