@@ -237,6 +237,7 @@ public class ShotTest{
   }
   Assert.assertEquals(0,add.invoke(null,app,"content://x/2",0,"t",new byte[]{1,2,3,-1,50}));
  }
+ static java.lang.reflect.Method method(String c,String n,int args)throws Exception{for(java.lang.reflect.Method m:Class.forName("app.sahab.video."+c).getDeclaredMethods())if(m.getName().equals(n)&&m.getParameterCount()==args&&!m.isSynthetic()){m.setAccessible(true);return m;}throw new NoSuchMethodException(n);}
  static java.lang.reflect.Method method(String c,String n)throws Exception{for(java.lang.reflect.Method m:Class.forName("app.sahab.video."+c).getDeclaredMethods())if(m.getName().equals(n)&&!m.isSynthetic()){m.setAccessible(true);return m;}throw new NoSuchMethodException(n);}
  static void set(String c,String n,Object v)throws Exception{java.lang.reflect.Field f=field(Class.forName("app.sahab.video."+c),n);f.setAccessible(true);f.set(null,v);}
  static Object item(String c,String name,String type,long size,long done)throws Exception{java.lang.reflect.Constructor<?> k=Class.forName("app.sahab.video."+c).getDeclaredConstructor();k.setAccessible(true);Object i=k.newInstance();for(Object[] p:new Object[][]{{"name",name},{"type",type},{"size",size}}){java.lang.reflect.Field f=field(i.getClass(),(String)p[0]);f.setAccessible(true);f.set(i,p[1]);}((java.util.concurrent.atomic.AtomicLong)get(i,"done")).set(done);return i;}
@@ -288,7 +289,7 @@ public class ShotTest{
   java.lang.reflect.Method draw=method("Send","draw");java.lang.reflect.Field pk=W.getDeclaredField("picking");pk.setAccessible(true);pk.set(a,false);method("Near","seek").invoke(null,app);idle();Assert.assertEquals(1,get(null,"Near.state"));
   for(String[] n:new String[][]{{"111111","جوال أمي"},{"222222","Galaxy Tab A9"},{"333333","جوال خالد"}})method("Near","meet").invoke(null,n[0],n[1],null,0);idle();idleFor(400);shot(a,"send_find",false);Assert.assertNotNull(find(r,"أرسل إلى جوال خالد"));
   List<Object> l=new ArrayList<>();l.add(item("Near$Thing","رحلة الشتاء إلى وادي رم","video/mp4",50331648,50331648));l.add(item("Near$Thing","شرح درس الكسور للصف الرابع","video/mp4",100663296,68451041));
-  set("Near","items",l);set("Near","other","جوال خالد");set("Near","speed",65011712L);set("Near","freq",5180);set("Near","home",0);set("Near","slow",false);set("Near","state",5);draw.invoke(a);idleFor(100);shot(a,"send_run",false);Assert.assertNotNull(find(r,"62"));Assert.assertNotNull(find(r,"اتصال مباشر  ·  5 جيجا"));set("Near","home",2437);set("Near","slow",true);method("Send","numbers").invoke(a);idleFor(100);shot(a,"send_slow",false);Assert.assertNotNull(find(r,"اتصال مباشر"));for(int[] q:new int[][]{{0,5180},{2437,2437},{5180,5180},{-1,0}})System.out.println("== way "+String.join(" | ",(String[])method("Near","way").invoke(null,q[0],q[1],true)));
+  set("Near","items",l);set("Near","other","جوال خالد");set("Near","speed",65011712L);set("Near","freq",5180);set("Near","home",0);set("Near","slow",false);set("Near","state",5);draw.invoke(a);idleFor(100);shot(a,"send_run",false);Assert.assertNotNull(find(r,"62"));Assert.assertNotNull(find(r,"اتصال مباشر  ·  5 جيجا"));set("Near","home",2437);set("Near","slow",true);method("Send","numbers").invoke(a);idleFor(100);shot(a,"send_slow",false);Assert.assertNotNull(find(r,"اتصال مباشر"));for(int[] q:new int[][]{{0,5180},{2437,2437},{5180,5180},{-1,0}})System.out.println("== way "+String.join(" | ",(String[])method("Near","way",3).invoke(null,q[0],q[1],true)));
   set("Near","took",2600L);set("Near","state",6);draw.invoke(a);idle();shot(a,"send_done",false);set("Near","state",7);set("Near","why","لم أصل إلى الجوال الآخر. تأكد أنه في صفحة «استلام» وأن الواي فاي مفتوح فيهما.");draw.invoke(a);idle();shot(a,"send_fail",false);set("Near","state",0);a.finish();
   RuntimeEnvironment.setFontScale(1f);app.getSharedPreferences("local",0).edit().putInt("mode",2).commit();
   a=Robolectric.buildActivity(W,new Intent(app,W).setAction("get")).setup().get();idle();Assert.assertEquals(2,get(null,"Near.state"));shot(a,"send_wait",false);
@@ -505,6 +506,84 @@ public class ShotTest{
   static File file;public boolean onCreate(){return true;}public String getType(android.net.Uri u){return "video/mp4";}
   public android.database.Cursor query(android.net.Uri u,String[] a,String b,String[] c,String d){android.database.MatrixCursor m=new android.database.MatrixCursor(a);m.addRow(new Object[]{file.getPath()});return m;}
   public android.net.Uri insert(android.net.Uri u,ContentValues v){return null;}public int delete(android.net.Uri u,String a,String[] b){return 0;}public int update(android.net.Uri u,ContentValues v,String a,String[] b){return 0;}
+ }
+ /** Where a film is cut into a series, and what stays of it without some parts. */
+ @Test public void series()throws Exception{
+  java.lang.reflect.Method split=method("Edit","split"),left=method("Edit","rest");
+  for(int each:new int[]{30000,60000,90000})for(int len:new int[]{5000,29000,31000,90000,91000,97500,725000,3600000}){
+   List<int[]> at=new ArrayList<>();Random r=new Random(len);for(int t=0;t<len;t+=1500+r.nextInt(6000))at.add(new int[]{t,100*(1+r.nextInt(3))});
+   for(List<int[]> l:Arrays.asList((List<int[]>)split.invoke(null,0,len,each,at),(List<int[]>)split.invoke(null,0,len,each,new ArrayList<int[]>()))){int z=0;for(int[] k:l){Assert.assertEquals(z,k[0]);Assert.assertTrue(k[1]-k[0]<=each&&k[1]>k[0]);z=k[1];}Assert.assertEquals(len,z);int[] e=l.get(l.size()-1);if(l.size()>1)Assert.assertTrue(len+" "+each+" "+(e[1]-e[0]),e[1]-e[0]>=7000);}
+  }
+  // the end of a sentence wins over a line that is a little later
+  List<int[]> k=(List<int[]>)split.invoke(null,0,100000,60000,Arrays.asList(new int[]{52000,300},new int[]{59000,100}));Assert.assertEquals(52000,k.get(0)[1]);
+  k=(List<int[]>)left.invoke(null,Arrays.asList(new int[]{5000,7000},new int[]{0,1000},new int[]{6000,9000}),10000);Assert.assertEquals("1000-5000,9000-10000",text(k));
+  Assert.assertEquals(0,((List<?>)left.invoke(null,Arrays.asList(new int[]{0,10000}),10000)).size());
+ }
+ static String text(List<int[]> l){StringBuilder b=new StringBuilder();for(int[] x:l)b.append(b.length()>0?",":"").append(x[0]).append('-').append(x[1]);return b.toString();}
+ /** The real FFmpeg: parts taken out exactly, and a series cut where nothing is said. */
+ @Test(timeout=100000) public void pieces()throws Exception{
+  File d=java.nio.file.Files.createTempDirectory("pieces").toFile(),bin=new File(d,"bin"),home=new File(d,"home"),work=new File(d,"work");bin.mkdirs();home.mkdirs();
+  String tool=null;for(String p:System.getenv("PATH").split(":"))if(tool==null&&new File(p,"ffmpeg").exists())tool=new File(p,"ffmpeg").getPath();if(tool==null)return;java.nio.file.Files.createSymbolicLink(new File(bin,"libffmpeg.so").toPath(),java.nio.file.Paths.get(tool));
+  // 70 s: the light tells the second (odd or even), the sound is silent from 24 to 25 and from 51 to 52
+  File film=new File(d,"film.mp4"),song=new File(d,"song.mp3");String[][] make={{"-f","lavfi","-i","color=black:s=321x181:r=25:d=70,geq=lum='16+3*floor(T)':cb=128:cr=128,format=yuv444p","-f","lavfi","-i","sine=440:d=70,volume='if(between(t,24,25)+between(t,51,52),0,0.5)':eval=frame","-c:v","libx264","-preset","ultrafast","-g","250","-c:a","aac",film.getPath()},{"-i",film.getPath(),"-vn",song.getPath()}};
+  for(String[] m:make){List<String> a=new ArrayList<>(Arrays.asList(tool,"-y","-loglevel","error"));a.addAll(Arrays.asList(m));java.lang.Process p=new ProcessBuilder(a).redirectErrorStream(true).redirectOutput(new File(d,"log")).start();Assert.assertEquals(new String(java.nio.file.Files.readAllBytes(new File(d,"log").toPath())),0,p.waitFor());}
+  Robolectric.setupContentProvider(Real.class,"real");Application app=RuntimeEnvironment.getApplication();java.lang.reflect.Constructor<?> mk=Class.forName("app.sahab.video.Edit$Maker").getDeclaredConstructors()[0];mk.setAccessible(true);
+  for(File f:new File[]{film,song}){
+   Object j=job("RUN","x",0,"","");set0(j,"q","edit");Real.file=f;set0(j,"src",android.net.Uri.parse("content://real/1"));set0(j,"parts","10000-20000,40000-62500");
+   Object m=mk.newInstance(app,j,work,home,bin.getPath());java.lang.reflect.Method one=m.getClass().getDeclaredMethod("one");one.setAccessible(true);File out=(File)one.invoke(m);File keep=new File(d,"out_"+f.getName()+"_"+out.getName());java.nio.file.Files.copy(out.toPath(),keep.toPath());
+   String s=probe(tool,keep,f==film?new double[]{9.8,10.2,29.8,30.2}:null);System.out.println("== drop "+f.getName()+" "+s);Assert.assertTrue(s,s.contains("00:00:37.5"));if(f==film)Assert.assertTrue(s,s.endsWith("[9, 20, 39, 62]"));
+  }
+  Object j=job("RUN","x",0,"","");set0(j,"q","edit");Real.file=film;set0(j,"src",android.net.Uri.parse("content://real/1"));set0(j,"each",30000);set0(j,"key","none");Object m=mk.newInstance(app,j,work,home,bin.getPath());java.lang.reflect.Method se=m.getClass().getDeclaredMethod("series");se.setAccessible(true);
+  List<?> l=(List<?>)se.invoke(m);StringBuilder b=new StringBuilder();for(Object o:l)b.append((int)get(o,"from")).append('-').append((int)get(o,"to")).append(' ').append(probe(tool,(File)get(o,"file"),new double[]{.1})).append(" | ");System.out.println("== series "+b);Assert.assertEquals(3,l.size());Assert.assertEquals(24600,(int)get(l.get(0),"to"),500);Assert.assertEquals(51600,(int)get(l.get(1),"to"),500);
+ }
+ /** Its length, and which second of the first film stands at each of these moments. */
+ static String probe(String tool,File f,double[] at)throws Exception{
+  String said="";List<Integer> l=new ArrayList<>(); java.lang.Process p=new ProcessBuilder(tool,"-hide_banner","-i",f.getPath()).redirectErrorStream(true).start();said=new String(p.getInputStream().readAllBytes());java.util.regex.Matcher m=java.util.regex.Pattern.compile("Duration: ([\\d:.]+)").matcher(said);m.find();String r=m.group(1)+" "+f.length();
+  if(at!=null)for(double t:at){p=new ProcessBuilder(tool,"-loglevel","error","-ss",""+t,"-i",f.getPath(),"-frames:v","1","-vf","scale=1:1,format=gray","-f","rawvideo","-").start();byte[] x=p.getInputStream().readAllBytes();l.add(x.length==0?-1:(int)Math.round((((x[0]&255)*219/255.0)+16)*219/255.0/3));}
+  return r+" "+l;
+ }
+ /** The pieces go into the phone all or none, in their order, each with its own words. */
+ @Test public void stored()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();shelf(app);Robolectric.setupContentProvider(Media.class,"media");Class<? extends Service> k=(Class<? extends Service>)Class.forName("app.sahab.video.Work");Service w=Robolectric.buildService(k).get();
+  java.lang.reflect.Constructor<?> pk=Class.forName("app.sahab.video.Edit$Piece").getDeclaredConstructor();pk.setAccessible(true);java.lang.reflect.Method m=method("Work","series",3);
+  for(int bad=1;bad>=0;bad--){
+   Media.kept.clear();Media.bad=bad==1?2:-1;File d=java.nio.file.Files.createTempDirectory("st").toFile();List<Object> l=new ArrayList<>();
+   for(int i=0;i<3;i++){Object p=pk.newInstance();File f=new File(d,i+"/clip.mp4");f.getParentFile().mkdirs();java.nio.file.Files.write(f.toPath(),new byte[1000*(i+1)]);set0(p,"file",f);set0(p,"from",250000+i*10000);set0(p,"to",260000+i*10000);l.add(p);}
+   Object j=job("RUN","درس طويل جدًا",0,"","");set0(j,"q","edit");set0(j,"each",30000);set0(j,"type","video/mp4");set0(j,"key","https://youtu.be/abcdefghijk");int was=new org.json.JSONArray(app.getSharedPreferences("local",0).getString("archive","[]")).length();
+   try{m.invoke(w,j,d,l);Assert.assertEquals(0,bad);}catch(java.lang.reflect.InvocationTargetException e){Assert.assertEquals(e.getCause().toString(),1,bad);}
+   org.json.JSONArray a=new org.json.JSONArray(app.getSharedPreferences("local",0).getString("archive","[]"));
+   if(bad==1){Assert.assertEquals(was,a.length());Assert.assertEquals("none is left behind",0,Media.kept.size());continue;}
+   Assert.assertEquals(was+3,a.length());Assert.assertEquals(3,Media.kept.size());Assert.assertEquals(6000L,get(j,"size"));Assert.assertEquals("درس طويل جدًا",get(j,"title"));Assert.assertEquals(get(null,"Work.DONE"),get(j,"state"));Assert.assertFalse(d.exists());
+   for(int i=0;i<3;i++){org.json.JSONObject o=a.getJSONObject(was+i);System.out.println("== stored "+o);Assert.assertEquals("درس طويل جدًا "+(i+1)+" من 3",o.getString("name"));Assert.assertEquals(i,o.getInt("place"));Assert.assertEquals(10,o.getInt("length"));if(i==0)Assert.assertNotNull(method("Words","get").invoke(null,app,o.getString("uri"),0));}
+  }
+ }
+ public static class Media extends ContentProvider{
+  static final Map<String,File> kept=new HashMap<>();static int bad=-1,n=100;public boolean onCreate(){return true;}public String getType(android.net.Uri u){return "video/mp4";}public android.database.Cursor query(android.net.Uri u,String[] a,String b,String[] c,String d){return null;}
+  public android.net.Uri insert(android.net.Uri u,ContentValues v){if(kept.size()==bad)return null;android.net.Uri r=ContentUris.withAppendedId(u,n++);try{kept.put(r.toString(),File.createTempFile("media","x"));}catch(IOException e){return null;}return r;}
+  public int delete(android.net.Uri u,String a,String[] b){return kept.remove(u.toString())==null?0:1;}public int update(android.net.Uri u,ContentValues v,String a,String[] b){return 1;}
+  public android.os.ParcelFileDescriptor openFile(android.net.Uri u,String m)throws FileNotFoundException{return android.os.ParcelFileDescriptor.open(kept.get(u.toString()),android.os.ParcelFileDescriptor.parseMode(m));}
+ }
+ /** The three ways of the scissors: a part, the whole without some parts, a series. */
+ @Test public void editor()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();Class<? extends Activity> W=(Class<? extends Activity>)Class.forName("app.sahab.video.Watch");
+  for(int mode=2;mode>0;mode--){
+   shelf(app);app.getSharedPreferences("local",0).edit().putInt("mode",mode).remove("each").commit();String n="ed"+mode+"_";
+   org.robolectric.android.controller.ActivityController<? extends Activity> c=Robolectric.buildActivity(W,watch(app,4,"video/mp4","ما الكسر؟",725000).putExtra("cut",true)).setup();Activity v=c.get();idleFor(900);View q=v.getWindow().getDecorView();
+   Object cut=get(v,"cutter");Assert.assertNotNull("opened from the archive",cut);play("go",new Class[]{int.class},256000);idleFor(300);shot(v,n+"part",false);
+   find(q,"احذف أجزاء").performClick();idleFor(500);Assert.assertNull("nothing to save yet",find(q,"احفظ  ·"));shot(v,n+"drop0",false);
+   set0(cut,"a",60000);set0(cut,"b",75000);find(q,"احذف هذا").performClick();idleFor(100);Assert.assertNotNull(find(q,"احفظ  ·  11:50"));int at=(Integer)play("at",new Class[0]);Assert.assertTrue(""+at,at>=57000&&at<60000);
+   idleFor(5000);at=(Integer)play("at",new Class[0]);Assert.assertTrue("over the seam "+at,at>=75000&&at<80000);
+   set0(cut,"a",300000);set0(cut,"b",330000);find(q,"احذف  ·").performClick();idleFor(200);Assert.assertNotNull(find(q,"احفظ  ·  11:20"));Assert.assertNotNull(find(q,"محذوف من 5:00"));shot(v,n+"drop",false);
+   find(q,"محذوف من 5:00").performClick();idleFor(200);Assert.assertNotNull(find(q,"احفظ  ·  11:50"));find(q,"احفظ  ·  11:50").performClick();idleFor(200);Object j=jobs().get(0);Assert.assertEquals("60000-75000",get(j,"parts"));Assert.assertNull(get(v,"cutter"));
+   method("Work","keep").invoke(null,app);jobs().clear();set("loaded",false);method("Work","load").invoke(null,app);j=jobs().get(0);Assert.assertEquals("60000-75000",get(j,"parts"));jobs().clear();
+   find(q,"قص مقطع").performClick();idleFor(400);find(q,"قسّمه إلى").performClick();idleFor(500);cut=get(v,"cutter");Assert.assertEquals(725000,(int)get(cut,"b"));Assert.assertNotNull(find(q,"اصنع نحو 9 مقاطع"));shot(v,n+"series",false);
+   find(q,"كل مقطع 30").performClick();idleFor(400);Assert.assertNotNull(find(q,"اصنع نحو 25 مقطعًا"));find(q,"كل مقطع 90").performClick();idleFor(300);find(q,"اصنع نحو 9").performClick();idleFor(200);j=jobs().get(0);Assert.assertEquals(90000,(int)get(j,"each"));Assert.assertEquals(725000,(int)get(j,"to"));
+   set0(j,"state",get(null,"Work.DONE"));set0(j,"size",101300000L);set0(j,"uri",android.net.Uri.parse("content://fake/4"));List<android.net.Uri> u=(List<android.net.Uri>)get(j,"pieces");for(int i=0;i<9;i++)u.add(android.net.Uri.parse("content://fake/"+(4+i%3)));method("Watch","sync").invoke(v);idleFor(200);Assert.assertNotNull(find(q,"السلسلة جاهزة: 9 مقاطع"));v.finish();play("close",new Class[0]);
+   Activity a=open(mode,1f);idle();View r=a.getWindow().getDecorView();Assert.assertNotNull(find(r,"✓ 9 مقاطع بالترتيب"));shot(a,n+"done",false);find(r,"شارك الكل").performClick();idle();find(dialog(),"مشاركة بتطبيق آخر").performClick();idle();Intent s=(Intent)Shadows.shadowOf(a).getNextStartedActivity().getParcelableExtra(Intent.EXTRA_INTENT);Assert.assertEquals(9,s.getParcelableArrayListExtra(Intent.EXTRA_STREAM).size());Assert.assertEquals("video/mp4",s.getType());a.finish();jobs().clear();
+  }
+  // large letters, and a sound, which has no series
+  RuntimeEnvironment.setFontScale(1.6f);app.getSharedPreferences("local",0).edit().putInt("mode",1).commit();Activity v=Robolectric.buildActivity(W,watch(app,4,"video/mp4","ما الكسر؟",7250000).putExtra("cut",true)).setup().get();idleFor(900);View q=v.getWindow().getDecorView();find(q,"قسّمه إلى").performClick();idleFor(500);shot(v,"ed_big",false);v.finish();play("close",new Class[0]);RuntimeEnvironment.setFontScale(1f);
+  v=Robolectric.buildActivity(W,watch(app,5,"audio/mpeg","تلاوة",300000).putExtra("cut",true)).setup().get();idleFor(900);q=v.getWindow().getDecorView();Assert.assertNotNull(find(q,"احذف أجزاء"));Assert.assertNull(find(q,"قسّمه إلى"));v.finish();play("close",new Class[0]);
  }
  @Test public void cutting()throws Exception{
   Application app=RuntimeEnvironment.getApplication();for(int mode=2;mode>0;mode--){shelf(app);Activity a=open(mode,1f);View r=a.getWindow().getDecorView();call(a,"select",int.class,1);wait(a,"محاضرة");String n="cut"+mode+"_";

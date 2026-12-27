@@ -93,6 +93,16 @@ final class Words{
    java.nio.file.Files.write(f.toPath(),new JSONObject().put("title",w.title).put("lang",w.lang).put("auto",w.auto).put("lines",l).toString().getBytes("UTF-8"));put(c,to,0,f);
   }catch(Exception ignored){}
  }
+ /** The words of a film that lost some of its parts: those that are left, each moved back by what went before it. */
+ static void without(Context c,String url,int item,String to,List<int[]> keep){
+  Words w=get(c,url,item);if(w==null)return;
+  try{
+   JSONArray l=new JSONArray();int at=0;
+   for(int[] k:keep){for(int i=0;i<w.said.length;i++){int x=Math.max(w.from[i],k[0]),z=Math.min(w.to[i],k[1]);if(z-x>=Math.min(400,(w.to[i]-w.from[i])/2)&&z>x)l.put(new JSONArray().put(x-k[0]+at).put(z-k[0]+at).put(w.said[i]));}if(k[1]==Integer.MAX_VALUE)break;at+=k[1]-k[0];}
+   if(l.length()==0)return;File f=File.createTempFile("words","",c.getCacheDir());
+   java.nio.file.Files.write(f.toPath(),new JSONObject().put("title",w.title).put("lang",w.lang).put("auto",w.auto).put("lines",l).toString().getBytes("UTF-8"));put(c,to,0,f);
+  }catch(Exception ignored){}
+ }
  /** Into Download/Sahab and the archive. */
  static Uri save(Context c,String title,String form,byte[] bytes,String url,int item)throws Exception{
   ContentResolver cr=c.getContentResolver();ContentValues v=new ContentValues();String type=form.equals("srt")?"application/x-subrip":"text/plain";

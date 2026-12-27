@@ -369,7 +369,9 @@ public class Watch extends Look{
  void cut(){if(cutter!=null){uncut();return;}if(!Play.ready||Play.length()<2000){snack("انتظر حتى يبدأ التشغيل.",null,null,null);return;}cutter=new Cutter();if(!Play.playing())Play.play();words();sync();}
  void uncut(){cutter=null;line=-2;words();sync();}
  class Cutter{
-  final int all=Play.length();int a,b,w0,w1;boolean over;Bar bar;TextView from,to,sum;LinearLayout sizes;int size;
+  final int all=Play.length();int a,b,w0,w1;boolean over;Bar bar;TextView from,to,go,plus,hint;LinearLayout sizes,taken;int size;
+  /** 0 a part, 1 the whole without some parts (`gone`), 2 a series of pieces of `each` seconds. */
+  int mode,each=prefs.getInt("each",90);List<int[]> gone=new ArrayList<>();int[] was;
   Cutter(){
    if(Play.a>=0&&Play.b>0){a=Play.a;b=Play.b;}else{a=Math.min(Play.at(),Math.max(0,all-30000));b=Math.min(all,a+30000);}
    if(Play.a>=0)Play.part(-1,0);window();over=true;Play.go(a);
@@ -378,11 +380,33 @@ public class Watch extends Look{
   void window(){int side=Math.max(15000,(b-a)*3/4);w0=Math.max(0,a-side);w1=Math.min(all,b+side);}
   View view(){
    ScrollView roll=new ScrollView(Watch.this);LinearLayout l=box(false);panel(l);l.setPadding(dp(10),dp(4),dp(10),dp(8));roll.addView(l);
-   LinearLayout head=box(true);TextView t=label("قص مقطع",17,orange);t.setTypeface(bold);head.addView(t);sum=label("",15,secondary());head.addView(sum,new LinearLayout.LayoutParams(0,-2,1));head.addView(corner(CROSS,"إغلاق القص",Watch.this::uncut),dp(48),dp(48));l.addView(head,-1,-2);
+   String[] w=track.sound()?new String[]{"مقطع","حذف جزء"}:new String[]{"مقطع","حذف جزء","سلسلة"},n=track.sound()?new String[]{"احفظ مقطعًا وحده","احذف أجزاء واحفظ الباقي"}:new String[]{"احفظ مقطعًا وحده","احذف أجزاء واحفظ الباقي","قسّمه إلى مقاطع لحالة واتساب"};
+   LinearLayout head=box(true);head.addView(seg(w,n,mode,this::turn),new LinearLayout.LayoutParams(0,-2,1));head.addView(corner(CROSS,"إغلاق القص",Watch.this::uncut),dp(48),dp(48));l.addView(head,-1,-2);
    bar=new Bar();l.addView(bar,-1,dp(56));
    LinearLayout row=box(true);from=end(row,true);to=end(row,false);l.addView(row,-1,-2);
-   sizes=box(false);l.addView(sizes,-1,-2);
-   LinearLayout foot=box(true);add(foot,button(CUT,"احفظ المقطع",true,this::keep),1);l.addView(foot,-1,-2);say();return roll;
+   HorizontalScrollView side=new HorizontalScrollView(Watch.this);side.setHorizontalScrollBarEnabled(false);taken=box(true);side.addView(taken);l.addView(side,-1,-2);
+   sizes=box(false);l.addView(sizes,-1,-2);hint=label("",13,secondary());hint.setPadding(dp(6),dp(4),dp(6),0);l.addView(hint,-1,-2);
+   LinearLayout foot=box(true);go=button(CUT,"احفظ المقطع",true,this::keep);if(mode==1){plus=button(BIN,"احذف هذا الجزء",gone.isEmpty(),this::take);add(foot,plus,1);}if(mode!=1||!gone.isEmpty())add(foot,go,1);l.addView(foot,-1,-2);chips();say();return roll;
+  }
+  void turn(int m){
+   if(m==2&&mode!=2){was=new int[]{a,b};a=0;b=all;over=false;}else if(mode==2&&m!=2){a=was[0];b=was[1];over=false;}
+   mode=m;window();card.post(()->{if(cutter==this)words();});
+  }
+  /** Takes the marked part away; the film goes on from a little before the seam, so that it is heard. */
+  void take(){
+   List<int[]> l=new ArrayList<>(gone);l.add(new int[]{a,b});l=Edit.join(l);int rest=0;for(int[] k:Edit.rest(l,all))rest+=k[1]-k[0];
+   if(rest<1000){snack("لن يبقى شيء من الملف.",null,null,null);return;}if(l.size()>8){snack("ثمانية أجزاء في المرة الواحدة. احفظ ثم أكمل من الملف الجديد.",null,null,null);return;}
+   gone=l;int at=a;next();over=false;Play.go(Math.max(0,at-2500));if(!Play.playing())Play.play();words();
+  }
+  /** The marks go on to a place that is still there. */
+  void next(){
+   int long_=Math.min(10000,Math.max(1000,b-a)),end=b;int[] best=null;for(int[] k:Edit.rest(gone,all))if(k[1]-k[0]>=1500&&(best==null||k[0]>=end-300&&best[0]<end-300))best=k;
+   if(best==null)return;a=Math.min(best[0]+2000,Math.max(best[0],best[1]-long_));b=Math.min(best[1],a+long_);window();
+  }
+  void chips(){
+   if(mode!=1)return;
+   for(int[] g:gone){TextView t=label("‎"+time(g[0]/1000)+" – "+time(g[1]/1000),14,red());t.setGravity(Gravity.CENTER);t.setMinHeight(dp(48));t.setPadding(dp(12),0,dp(10),0);t.setBackground(metal(false));t.setCompoundDrawablePadding(dp(6));t.setCompoundDrawables(symbol(CROSS,14,red()),null,null,null);t.setContentDescription("محذوف من "+time(g[0]/1000)+" إلى "+time(g[1]/1000)+"، المس لإعادته");
+    t.setOnClickListener(v->{gone.remove(g);words();});LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.setMargins(dp(3),dp(3),dp(3),dp(3));taken.addView(t,p);}
   }
   /** One end: a touch on its time puts it where the film is now, the signs move it by half a second. */
   TextView end(LinearLayout row,boolean first){
@@ -396,21 +420,34 @@ public class Watch extends Look{
   String exact(int ms){return time(ms/1000)+(ms%1000>=100?"."+ms%1000/100:"");}
   void say(){
    if(bar==null)return;from.setText("من\n"+exact(a));to.setText("إلى\n"+exact(b));from.setContentDescription("البداية "+exact(a)+"، المس لتصير عند مكان التشغيل");to.setContentDescription("النهاية "+exact(b)+"، المس لتصير عند مكان التشغيل");
-   int s=Math.round((b-a)/1000f);sum.setText(s<60?s+" ث":time(s));bar.invalidate();
+   int s=Math.round((b-a)/1000f);bar.invalidate();
+   if(mode==1){int rest=0;for(int[] k:Edit.rest(gone,all))rest+=k[1]-k[0];sign(go,CUT,"احفظ  ·  "+span(rest/1000));sign(plus,BIN,gone.isEmpty()?"احذف هذا الجزء  ·  "+span(s):"احذف  ·  "+span(s));hint.setText(rest>1200000?"الملف طويل، فقد يأخذ حفظه وقتًا. يكمل وأنت خارج سحاب.":"");hint.setVisibility(rest>1200000?0:8);sizes.setVisibility(8);return;}
+   if(mode==2){
+    int n=Edit.split(a,b,each*1000,Collections.emptyList()).size();sign(go,GRID,n==1?"اصنع مقطعًا واحدًا":n==2?"اصنع مقطعين":"اصنع نحو "+Archive.clips(Math.min(Edit.MOST,n)));
+    hint.setText(n>Edit.MOST?"واتساب يأخذ 30 مقطعًا في المرة. ستُصنع أول 30، وقرّب النهاية لتختار غيرها.":"يُقص عند نهاية الجملة أو السكوت.");
+    if(sizes.getChildCount()==0){String[] w={"30 ث","60 ث","90 ث"};add(sizes,seg(w,new String[]{"كل مقطع 30 ثانية","كل مقطع 60 ثانية","كل مقطع 90 ثانية"},each/30-1,i->{each=(i+1)*30;prefs.edit().putInt("each",each).apply();say();}),0);}return;
+   }
+   hint.setVisibility(8);sign(go,CUT,"احفظ المقطع  ·  "+span(s));
    // how large it will be is only asked when it would not pass everywhere
    long full=file()*(b-a)/Math.max(1,all);int n=full<=Archive.LIMITS[0]?0:full<=Archive.LIMITS[1]?2:3;
    if(sizes.getChildCount()>0&&(Integer)sizes.getTag()==n)return;sizes.setTag(n);sizes.removeAllViews();size=0;if(n==0)return;
    String[] w=n==2?new String[]{"كما هو","16 م.ب"}:new String[]{"كما هو","50 م.ب","16 م.ب"};add(sizes,seg(w,w,0,i->size=i==0?0:n==2||i==2?1:2),0);
   }
+  String span(int s){return s<60?s+" ث":time(s);}
   long bytes=-1;long file(){if(bytes<0){bytes=0;try(ParcelFileDescriptor f=getContentResolver().openFileDescriptor(track.uri,"r")){if(f!=null)bytes=f.getStatSize();}catch(Exception e){}}return bytes;}
   void keep(){
+   if(mode>0){
+    String name=track.name.trim();
+    making=mode==1?Work.edit(Watch.this,track.uri,name+" (معدّل)",track.type,key(),track.item,0,0,0,false,Edit.parts(gone),0):Work.edit(Watch.this,track.uri,name,track.type,key(),track.item,a,b,0,false,"",each*1000);
+    uncut();snack(making==null?"هذا العمل في القائمة.":mode==1?"يُجهَّز الملف الجديد، والأصل باقٍ كما هو.":"تُجهَّز السلسلة، وتكمل المشاهدة.",null,null,null);return;
+   }
    long limit=size==0?0:Archive.LIMITS[size-1];
    if(limit>0&&Edit.plan(limit,(b-a)/1000.0,!track.sound(),true,0).grade==0){snack("المقطع أطول من أن يكفيه هذا الحجم.",null,null,null);return;}
    making=Work.edit(Watch.this,track.uri,Work.file(track.name).trim()+" "+time(a/1000).replace(':','.')+"-"+time(b/1000).replace(':','.'),track.type,key(),track.item,a,b,limit,false);
    uncut();snack(making==null?"هذا المقطع في القائمة.":"يُجهَّز المقطع، وتكمل المشاهدة.",null,null,null);
   }
   /** While the part is tried it goes round; as soon as the film is moved elsewhere it plays on freely. */
-  void sync(){if(!mine())return;int at=Play.at();if(over&&Play.playing()){if(at>=b)Play.go(a);else if(at<a-1500||at>b+1500)over=false;}if(bar!=null)bar.invalidate();}
+  void sync(){if(!mine())return;int at=Play.at();if(mode==1&&!over&&!dragging&&Play.playing())for(int[] g:gone)if(at>=g[0]&&at<g[1]-80){if(g[1]<all-300)Play.go(g[1]);else Play.toggle();at=g[1];break;}if(mode==2)over=false;if(over&&Play.playing()){if(at>=b)Play.go(a);else if(at<a-1500||at>b+1500)over=false;}if(bar!=null)bar.invalidate();}
   class Bar extends View{
    final Paint p=new Paint(1);int hold;float gap;Bar(){super(Watch.this);setContentDescription("بداية المقطع ونهايته");}
    float x(int ms){float in=dp(20);return getWidth()-in-(getWidth()-2*in)*(ms-w0)/Math.max(1f,w1-w0);}
@@ -418,6 +455,8 @@ public class Watch extends Look{
    protected void onDraw(Canvas c){
     float y=getHeight()/2f,r=dp(5),xa=x(a),xb=x(b);p.setStyle(Paint.Style.FILL);p.setColor(night?0x55b6cbe4:0x30234263);c.drawRoundRect(x(w1),y-r,x(w0),y+r,r,r,p);
     p.setColor(0x44ff7a1c);c.drawRoundRect(xb,y-dp(16),xa,y+dp(16),dp(8),dp(8),p);p.setColor(accent);c.drawRect(xb,y-r,xa,y+r,p);
+    if(mode==1)for(int[] g:gone)if(g[1]>w0&&g[0]<w1){float u=x(Math.min(w1,g[1])),v=x(Math.max(w0,g[0]));p.setColor(red());c.drawRoundRect(u,y-dp(9),v,y+dp(9),dp(4),dp(4),p);p.setColor(Color.WHITE);p.setStrokeWidth(dp(2));float m=(u+v)/2;if(v-u>dp(14)){c.drawLine(m-dp(3),y-dp(3),m+dp(3),y+dp(3),p);c.drawLine(m-dp(3),y+dp(3),m+dp(3),y-dp(3),p);}}
+    if(mode==2){p.setColor(Color.WHITE);for(int k=1,n=Math.min(Edit.MOST,Edit.split(a,b,each*1000,Collections.emptyList()).size());k<n;k++){float m=x(a+k*(each*1000-300));if(m>xb+dp(9))c.drawRect(m-dp(1),y-r,m+dp(1),y+r,p);}}
     int at=Play.at();if(at>=w0&&at<=w1){p.setColor(ink);c.drawRoundRect(x(at)-dp(1),y-dp(14),x(at)+dp(1),y+dp(14),dp(1),dp(1),p);}
     for(float x:new float[]{xa,xb}){p.setColor(accent);c.drawRoundRect(x-dp(8),y-dp(20),x+dp(8),y+dp(20),dp(8),dp(8),p);p.setColor(Color.WHITE);c.drawRoundRect(x-dp(1),y-dp(7),x+dp(1),y+dp(7),dp(1),dp(1),p);}
    }
@@ -503,8 +542,9 @@ public class Watch extends Look{
    Play.Track t=Play.now;boolean h=t.heard;setIntent(Main.show(this,t.uri,t.name,t.type,t.url,t.item,t.length));take(getIntent());Play.now.heard=h;lastW=0;asked="";
    cutter=null;if(peek!=null){peek.end();peek=null;}if(small()){stage.post(this::place);}else render();return;
   }
+  if(getIntent().getBooleanExtra("cut",false)&&mine()&&Play.ready&&Play.length()>=2000){getIntent().removeExtra("cut");if(cutter==null)cut();}
   after();if(cutter!=null)cutter.sync();
-  if(making!=null&&(making.state==Work.DONE||making.state==Work.FAIL)){Work.Job j=making;making=null;if(j.state==Work.FAIL)snack(j.why,null,null,null);else snack("حُفظ المقطع في الأرشيف  ·  "+Engine.mb(j.size),"مشاركة",()->startActivity(Work.send(j.uri,j.type)),null);}
+  if(making!=null&&(making.state==Work.DONE||making.state==Work.FAIL)){Work.Job j=making;making=null;if(j.state==Work.FAIL)snack(j.why,null,null,null);else snack((j.series()?"السلسلة جاهزة: "+Archive.clips(j.pieces.size())+"  ·  ":j.parts.isEmpty()?"حُفظ المقطع في الأرشيف  ·  ":"حُفظ الملف الجديد في الأرشيف  ·  ")+Engine.mb(j.size),"مشاركة",()->startActivity(j.series()?Work.send(j.pieces,j.type):Work.send(j.uri,j.type)),null);}
   if(!mine()){if(small()){finishing=true;finish();return;}if(Play.now==null&&!isFinishing()&&track.sound())finish();return;}
   if(!Play.why.isEmpty()&&stage.getTag()==null){
    stage.setTag("x");String w=Play.why;snack(w,"تطبيق آخر",()->{try{startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(track.uri,track.type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));}catch(Exception e){}},null);

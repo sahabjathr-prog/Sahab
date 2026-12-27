@@ -279,6 +279,7 @@ abstract class Archive extends Look{
    String key=f.url.isEmpty()?f.uri.toString():f.url;if(Words.get(this,key,f.item)!=null)startActivity(Read.of(this,f.uri,f.name,key,f.item));
    else{words(f);}
   });
+  if(f.video())s.line(CUT,"قص وتقسيم",ink,()->{try{startActivity(show(this,f.uri,f.name,f.type,f.url,f.item,f.length).putExtra("cut",true));}catch(Exception e){}});
   if(shrinks(f))s.line(SMALL,"تصغير للإرسال",ink,()->shrink(Collections.singletonList(f)));
   if(f.video())s.line(NOTE,"حفظ الصوت وحده",ink,()->sound(f));
   if(!f.words())s.line(BOX,"فتح بتطبيق آخر",ink,()->open(f.uri,f.type,false));
@@ -377,9 +378,7 @@ abstract class Archive extends Look{
   for(Film f:l){all[u.size()]=f.uri.toString();u.add(f.uri);if(!type.equals(f.type))type=type.split("/")[0].equals(f.type.split("/")[0])?type.split("/")[0]+"/*":"*/*";}
   String t=type;
   share(null,files(l.size()),()->startActivity(Send.of(this,l.get(0).uri).putExtra("all",all)),()->{
-   Intent i=new Intent(Intent.ACTION_SEND_MULTIPLE).setType(t).putParcelableArrayListExtra(Intent.EXTRA_STREAM,u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-   ClipData c=ClipData.newRawUri("files",u.get(0));for(int k=1;k<u.size();k++)c.addItem(new ClipData.Item(u.get(k)));i.setClipData(c);
-   try{startActivity(Intent.createChooser(i,"مشاركة"));}catch(Exception e){snack("لا يوجد تطبيق يستقبل هذه الملفات.",null,null,null);}
+   try{startActivity(Work.send(u,t));}catch(Exception e){snack("لا يوجد تطبيق يستقبل هذه الملفات.",null,null,null);}
   });
  }
  void share(Uri uri,String name,String type){Film f=null;for(Film x:all)if(x.uri.equals(uri)&&shrinks(x)&&x.size>LIMITS[0])f=x;share(f,name,()->startActivity(Send.of(this,uri)),()->open(uri,type,true));}
