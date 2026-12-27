@@ -4,7 +4,7 @@ kilobytes are fetched. OUT/state.json is read (yesterday) and written (today); O
 A machine of GitHub is refused by some sites that let phones in: that is "shut", never "broken"."""
 import concurrent.futures,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
-SITES='Youtube TikTok Instagram Facebook Twitter Soundcloud Vimeo Dailymotion Reddit Pinterest TwitchClips Bilibili VK Rumble Streamable TedTalk ArchiveOrg Bandcamp Kick BBC AlJazeera Snapchat Odnoklassniki LinkedIn'.split()
+SITES='Youtube TikTok Instagram Facebook Twitter Soundcloud Vimeo Dailymotion Reddit Pinterest TwitchClips BiliBili VK Rumble Streamable TedTalk ArchiveOrg Bandcamp KickClip BBC AlJazeera SnapchatSpotlight Odnoklassniki LinkedIn'.split()
 SHUT=r'confirm you.{0,3}re not a bot|sign in|log ?in|cookies|429|403|forbidden|too many requests|blocked|captcha|account|geo|your country|your location|rate.?limit|unauthorized|401'
 GONE=r'404|410|unavailable|not available|removed|deleted|does not exist|private|no longer|not found|empty media'
 TRY='''
@@ -50,11 +50,12 @@ def news(old,mine,new,versions):
     if a!=b and old.get('told')!=b:out.append(f'- صدر محرك جديد: {b} (في سحاب الآن {a}).')
     return out,dict(sites=state,told=b if a!=b else old.get('told',''),mine=a,newest=b)
 def main(out,mine,newest):
-    out=Path(out);out.mkdir(parents=True,exist_ok=True);f=out/'state.json';old=json.loads(f.read_text()) if f.exists() else {}
+    mine,newest=os.path.abspath(mine),os.path.abspath(newest);out=Path(out);out.mkdir(parents=True,exist_ok=True);f=out/'state.json';old=json.loads(f.read_text()) if f.exists() else {}
     ver=lambda lib:re.search(r"__version__ = '([^']+)'",(Path(lib)/'yt_dlp/version.py').read_text())[1]
     with concurrent.futures.ThreadPoolExecutor(6) as x:
         a=dict(zip(SITES,x.map(lambda n:site(mine,n),SITES)));bad=[n for n in SITES if a[n][0]=='broken'];b=dict(zip(bad,x.map(lambda n:site(newest,n),bad)))
     for n in SITES:print(f'{a[n][0]:7}{b.get(n,("",))[0]:7}{n:14}{a[n][1][:150]}')
+    if not any(x[0]=='good' for x in a.values()):sys.exit('Not one site worked: the look itself is broken, nothing is written')
     told,state=news(old,a,b,(ver(mine),ver(newest)));f.write_text(json.dumps(state,ensure_ascii=False,indent=1))
     (out/'alarm.md').write_text('\n'.join(told));print('\n'.join(told) or 'nothing new')
 if __name__=='__main__':
