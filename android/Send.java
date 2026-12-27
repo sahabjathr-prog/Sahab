@@ -14,7 +14,7 @@ import org.json.*;
 public class Send extends Look{
  static Intent of(Context c,Uri first){return new Intent(c,Send.class).setAction("send").putExtra("first",first==null?null:first.toString());}
  static Intent get(Context c){return new Intent(c,Send.class).setAction("get");}
- LinearLayout page;String drawn="";boolean picking,asked,apps,brief;/** From elsewhere in the phone. */final List<Near.Thing> out=new ArrayList<>();List<Near.Thing> own;List<Near.Thing> all;final Set<String> on=new LinkedHashSet<>();
+ LinearLayout page;String drawn="";TextView way;boolean picking,asked,apps,brief;/** From elsewhere in the phone. */final List<Near.Thing> out=new ArrayList<>();List<Near.Thing> own;List<Near.Thing> all;final Set<String> on=new LinkedHashSet<>();
  final Runnable ear=this::draw;
  public void onCreate(Bundle b){super.onCreate(b);look();foot=16;first(b==null);Near.ears.add(ear);render();}
  protected void onNewIntent(Intent i){super.onNewIntent(i);if(i.getAction()==null)return;setIntent(i);first(true);drawn="";draw();}
@@ -267,13 +267,14 @@ public class Send extends Look{
    if(rows.size()==40)break;LinearLayout r=box(true);r.setPadding(0,dp(6),0,dp(6));r.addView(thumb(i instanceof Near.Thing?((Near.Thing)i).uri:null,i.type,0,72,46));LinearLayout w=box(false);TextView n=label(i.name,15,ink);n.setMaxLines(1);n.setEllipsize(android.text.TextUtils.TruncateAt.END);w.addView(n,-1,-2);ProgressBar b=bar();LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,dp(6));bp.setMargins(dp(4),0,dp(8),0);w.addView(b,bp);r.addView(w,new LinearLayout.LayoutParams(0,-2,1));
    TextView p=label("",13,secondary());p.setGravity(Gravity.CENTER);r.addView(p,dp(54),-2);c.addView(r,-1,-2);rows.add(new Object[]{i,b,p});
   }
-  add(l,c,0);add(l,quiet("إن ابتعد الجوالان يقف، ويكمل من مكانه حين يقتربان"),0);
+  add(l,c,0);way=quiet("");add(l,way,0);way.setLineSpacing(dp(4),1);numbers();
   add(page,button(CROSS,"إيقاف",false,()->new Sheet("إيقاف النقل؟").buttons("أوقف",()->{Near.end();finish();},"أكمل").show()),0);
  }
  void numbers(){
   if(whole==null||Near.state!=Near.RUN)return;long all=Carry.total(Near.items),m=Carry.moved(Near.items);int pm=(int)(m*100/Math.max(1,all));
   whole.setProgress(pm);double mb=Near.speed/1048576.0;speed.setText(mb<10?String.format(Locale.ROOT,"%.1f",mb):Math.round(mb)+"");some.setText(Engine.mb(m)+" من "+Engine.mb(all));
   long s=Near.speed>0?(all-m)/Near.speed:-1;left.setText(s<0?"ينتظر الجوال الآخر…":s<2?"بقيت لحظات":s<60?"بقي "+s+" ث":"بقي "+(s+59)/60+" د");
+  if(way!=null){String[] w=Near.way(Near.freq,Near.home,Near.slow);String t=w[0]+"\n"+(w[1].isEmpty()?"إن ابتعد الجوالان يقف، ويكمل من مكانه حين يقتربان":w[1]);if(!t.contentEquals(way.getText()))way.setText(t);}
   for(Object[] r:rows){Carry.Item i=(Carry.Item)r[0];int p=(int)(i.done.get()*100/Math.max(1,i.size));((ProgressBar)r[1]).setProgress(p);((TextView)r[2]).setText(i.done.get()==i.size?"وصل":p+"%");}
   if(mark!=null)mark.now(pm);
  }

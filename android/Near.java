@@ -53,7 +53,7 @@ public class Near extends Service{
   end();app=c.getApplicationContext();sends=false;items=new ArrayList<>();other="";
   code=String.format(Locale.ROOT,"%06d",new java.security.SecureRandom().nextInt(1000000));
   ServerSocket door;
-  try{door=new ServerSocket();door.setReuseAddress(true);door.setReceiveBufferSize(1<<20);door.bind(new InetSocketAddress(PORT),32);}catch(IOException e){to(FAIL,"تعذّر الاستلام الآن. أعد المحاولة بعد لحظات.");return;}
+  try{door=new ServerSocket();door.setReuseAddress(true);door.bind(new InetSocketAddress(PORT),32);}catch(IOException e){to(FAIL,"تعذّر الاستلام الآن. أعد المحاولة بعد لحظات.");return;}
   in=new Carry.In(door,code,shelf);group(true);shine();offer(door.getLocalPort());to(WAIT,"");
  }
  private static final Carry.Shelf shelf=new Carry.Shelf(){
@@ -122,15 +122,31 @@ public class Near extends Service{
  }
  /** While linking: has the other phone said yes? */
  private static final Runnable watch=new Runnable(){public void run(){Carry.Out o=out;if(o==null||state!=LINK)return;if(o.accepted)Near.run();else main.postDelayed(this,100);}};
- private static void run(){began=SystemClock.elapsedRealtime();speed=0;hush();to(RUN,"");lock();main.removeCallbacks(meter);main.post(meter);try{app.startForegroundService(new Intent(app,Near.class));}catch(RuntimeException ignored){}}
+ private static void run(){began=SystemClock.elapsedRealtime();speed=0;slow=false;freq=-1;home=0;hush();to(RUN,"");lock();main.removeCallbacks(meter);main.post(meter);try{app.startForegroundService(new Intent(app,Near.class));}catch(RuntimeException ignored){}}
  private static long[] past=new long[6];private static int turn;
  private static final Runnable meter=new Runnable(){public void run(){
   if(state!=RUN){turn=0;return;}
   long m=Carry.moved(items);if(turn==0)Arrays.fill(past,m);int k=turn%past.length;speed=Math.max(0,(m-past[k])*1000/(Math.min(Math.max(turn,1),past.length)*500L));past[k]=m;turn++;
   Carry.In i=in;if(!sends&&i!=null&&System.nanoTime()-i.last>(m==0?30_000_000_000L:240_000_000_000L)){i.drop(true);}
   if(self!=null&&turn%2==0)self.getSystemService(NotificationManager.class).notify(3,self.card());
+  if(turn%3==1)road();
   tell();main.postDelayed(this,500);
  }};
+ // ---- which way it goes, and why it may be slow
+ /** Megahertz of the phones' own Wi-Fi (0 = not that way, -1 = unknown) and of another Wi-Fi this phone is in as well (0 = none). */
+ static volatile int freq,home;static boolean slow;
+ private static void road(){
+  WifiManager w=app.getSystemService(WifiManager.class);try{home=w==null?0:Math.max(0,w.getConnectionInfo().getFrequency());}catch(RuntimeException e){home=0;}
+  if(sends&&owner==null||air==null||channel==null)freq=0;
+  else try{air.requestGroupInfo(channel,g->freq=g==null||!sends&&g.getClientList().isEmpty()?0:g.getFrequency()>0?g.getFrequency():-1);}catch(RuntimeException e){freq=-1;}
+  long s=SystemClock.elapsedRealtime()-began;if(s>5000&&speed>0)slow|=speed<25L<<20;
+ }
+ /** The way in a few words; and when it is slow, what stands in it, or "". */
+ static String[] way(int freq,int home,boolean slow){
+  String s=freq==0?"عبر الشبكة التي تجمع الجوالين":"اتصال مباشر"+(freq>=5925?"  ·  6 جيجا":freq>=4900?"  ·  5 جيجا":freq>0?"  ·  2.4 جيجا":"");
+  boolean two=freq>0&&home>0&&home!=freq;
+  return new String[]{s,!slow?"":two?"جوالك في شبكة واي فاي أخرى أيضًا، وهذا يبطئ النقل. افصل تلك الشبكة وأبقِ الواي فاي نفسه يعمل.":freq==0?"لم يتصل الجوالان مباشرة، فكل ملف يمر بجهاز الشبكة أولًا.":freq>0&&freq<4900?"شبكة 2.4 جيجا أبطأ، ولم يفتح جوال الاستلام شبكة 5 جيجا.":"قرّب الجوالين أكثر، وأبعدهما عن الأجسام المعدنية."};
+ }
  /** The way to the other phone: its own Wi-Fi first, else the network both are on. Called from the sending threads. */
  private static final Object road=new Object();private static volatile InetAddress owner;
  private static Socket way(Peer p)throws IOException{
@@ -144,7 +160,7 @@ public class Near extends Service{
    throw new ConnectException();
   }
  }
- private static Socket line(InetAddress a,int port,int ms)throws IOException{Socket s=new Socket();try{s.setReceiveBufferSize(1<<20);s.connect(new InetSocketAddress(a,port),ms);return s;}catch(IOException e){Carry.quiet(s);throw e;}}
+ private static Socket line(InetAddress a,int port,int ms)throws IOException{Socket s=new Socket();try{s.connect(new InetSocketAddress(a,port),ms);return s;}catch(IOException e){Carry.quiet(s);throw e;}}
 
  // ---- Wi-Fi from phone to phone
  private static WifiP2pManager air;private static WifiP2pManager.Channel channel;

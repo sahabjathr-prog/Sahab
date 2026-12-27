@@ -1,0 +1,59 @@
+يعمل سحاب بأدوات حرة صنعها آخرون، ولهم الشكر. تعمل كل أداة برنامجًا مستقلًا داخل التطبيق كما نشرها أصحابها، دون تعديل منا.
+
+yt-dlp
+المحرك الذي يحضر الفيديو من الروابط.
+رخصة Unlicense
+github.com/yt-dlp/yt-dlp
+
+yt-dlp-ejs
+رخصة Unlicense، وفيه أجزاء برخص MIT وISC
+github.com/yt-dlp/ejs
+
+FFmpeg 7.1
+القص والتصغير ودمج الصوت والصورة.
+رخصة GPL 3، لأن معه x264 وx265 وغيرهما
+ffmpeg.org
+
+Python 3.12
+رخصة PSF
+python.org
+
+QuickJS
+رخصة MIT
+bellard.org/quickjs
+
+youtubedl-android
+منه أُخذت الأدوات مجهزة لأندرويد.
+رخصة GPL 3
+github.com/yausername/youtubedl-android
+github.com/JunkFood02/youtubedl-android
+
+Termux
+وصفات بناء هذه الأدوات ومكتباتها ومصدر كل منها.
+github.com/termux/termux-packages
+
+certifi
+رخصة MPL 2.0
+github.com/certifi/python-certifi
+
+mutagen
+رخصة GPL 2 أو أحدث
+github.com/quodlibet/mutagen
+
+pycryptodomex
+رخصتا BSD والملكية العامة
+github.com/Legrandin/pycryptodome
+
+خط تجوّل Tajawal
+رخصة OFL 1.1
+github.com/googlefonts/tajawal
+
+مكتبات تعمل مع FFmpeg وPython
+برخصة GPL: x264، x265، Xvid، vid.stab، Rubber Band، FFTW، Readline، GDBM.
+برخصة LGPL: LAME، GLib، FriBidi، libbluray، libssh، libsoxr، GnuTLS، Nettle، GMP، Libidn2، Libunistring، mpg123، Game Music Emu، libiconv، v4l-utils.
+برخصة Apache 2.0: OpenSSL، OpenCORE AMR، VO-AMRWB.
+برخصة MPL 2.0: SRT، ZeroMQ.
+برخص BSD وMIT وما يشبهها: libaom، dav1d، rav1e، SVT-AV1، libvpx، libwebp، Opus، Vorbis، Ogg، Theora، FreeType، HarfBuzz، Fontconfig، libass، libpng، libxml2، Expat، Little CMS، OpenMPT، VMAF، libsodium، Brotli، libffi، PCRE2، ncurses، bzip2، zlib، XZ، libsamplerate، SQLite.
+
+مصدر الأدوات
+تجد مصدر كل أداة في عنوانها أعلاه. وملف البناء tools/fetch_engine.py في مستودع سحاب يذكر النسخة المأخوذة من كل منها وبصمتها. ومن أراد نسخة من مصدر الأجزاء التي برخصتي GPL وLGPL ولم يجدها، فليكتب إلى support@jathr.studio فنرسلها إليه.

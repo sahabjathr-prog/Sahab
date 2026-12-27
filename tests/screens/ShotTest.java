@@ -288,7 +288,7 @@ public class ShotTest{
   java.lang.reflect.Method draw=method("Send","draw");java.lang.reflect.Field pk=W.getDeclaredField("picking");pk.setAccessible(true);pk.set(a,false);method("Near","seek").invoke(null,app);idle();Assert.assertEquals(1,get(null,"Near.state"));
   for(String[] n:new String[][]{{"111111","جوال أمي"},{"222222","Galaxy Tab A9"},{"333333","جوال خالد"}})method("Near","meet").invoke(null,n[0],n[1],null,0);idle();idleFor(400);shot(a,"send_find",false);Assert.assertNotNull(find(r,"أرسل إلى جوال خالد"));
   List<Object> l=new ArrayList<>();l.add(item("Near$Thing","رحلة الشتاء إلى وادي رم","video/mp4",50331648,50331648));l.add(item("Near$Thing","شرح درس الكسور للصف الرابع","video/mp4",100663296,68451041));
-  set("Near","items",l);set("Near","other","جوال خالد");set("Near","speed",65011712L);set("Near","state",5);draw.invoke(a);idleFor(100);shot(a,"send_run",false);Assert.assertNotNull(find(r,"62"));
+  set("Near","items",l);set("Near","other","جوال خالد");set("Near","speed",65011712L);set("Near","freq",5180);set("Near","home",0);set("Near","slow",false);set("Near","state",5);draw.invoke(a);idleFor(100);shot(a,"send_run",false);Assert.assertNotNull(find(r,"62"));Assert.assertNotNull(find(r,"اتصال مباشر  ·  5 جيجا"));set("Near","home",2437);set("Near","slow",true);method("Send","numbers").invoke(a);idleFor(100);shot(a,"send_slow",false);Assert.assertNotNull(find(r,"اتصال مباشر"));for(int[] q:new int[][]{{0,5180},{2437,2437},{5180,5180},{-1,0}})System.out.println("== way "+String.join(" | ",(String[])method("Near","way").invoke(null,q[0],q[1],true)));
   set("Near","took",2600L);set("Near","state",6);draw.invoke(a);idle();shot(a,"send_done",false);set("Near","state",7);set("Near","why","لم أصل إلى الجوال الآخر. تأكد أنه في صفحة «استلام» وأن الواي فاي مفتوح فيهما.");draw.invoke(a);idle();shot(a,"send_fail",false);set("Near","state",0);a.finish();
   RuntimeEnvironment.setFontScale(1f);app.getSharedPreferences("local",0).edit().putInt("mode",2).commit();
   a=Robolectric.buildActivity(W,new Intent(app,W).setAction("get")).setup().get();idle();Assert.assertEquals(2,get(null,"Near.state"));shot(a,"send_wait",false);
@@ -340,6 +340,9 @@ public class ShotTest{
   File x=File.createTempFile("app",".apk");zip(x,"lib/arm64-v8a/libq.so",new byte[9]);try(java.util.zip.ZipFile z=new java.util.zip.ZipFile(x)){Assert.assertEquals(new HashSet<>(Arrays.asList("arm64-v8a")),method("Apps","kinds").invoke(null,z));}
   Class<? extends Activity> A=(Class<? extends Activity>)Class.forName("app.sahab.video.Apps");Activity a=Robolectric.buildActivity(A,new Intent(RuntimeEnvironment.getApplication(),A).putExtra("name","سحاب")).setup().get();
   method("Apps","unfit").invoke(a,true);idleFor(400);shot(a,"unfit",true);a.finish();
+ }
+ @Test public void licences()throws Exception{
+  for(int mode=2;mode>0;mode--){RuntimeEnvironment.getApplication().getSharedPreferences("local",0).edit().putInt("mode",mode).commit();Activity m=open(mode,1f);method("Main","licences").invoke(m);idleFor(500);shot(m,"licences"+mode,true);View d=dialog();Assert.assertNotNull(find(d,"yt-dlp"));find(d,"GPL-3").performClick();idleFor(300);Assert.assertTrue(((String)method("Main","text").invoke(m,"licences/GPL-3.txt")).contains("GNU GENERAL PUBLIC LICENSE"));shot(m,"gpl"+mode,true);m.finish();}
  }
  @Test public void reading()throws Exception{
   Application app=RuntimeEnvironment.getApplication();Robolectric.setupContentProvider(Fake.class,"fake");words(app);app.getSharedPreferences("local",0).edit().putInt("mode",1).putString("archive","[{\"uri\":\"content://fake/1\",\"name\":\"شرح\",\"url\":\"https://youtu.be/abcdefghijk\"}]").commit();
