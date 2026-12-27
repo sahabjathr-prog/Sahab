@@ -341,6 +341,26 @@ public class ShotTest{
   Class<? extends Activity> A=(Class<? extends Activity>)Class.forName("app.sahab.video.Apps");Activity a=Robolectric.buildActivity(A,new Intent(RuntimeEnvironment.getApplication(),A).putExtra("name","سحاب")).setup().get();
   method("Apps","unfit").invoke(a,true);idleFor(400);shot(a,"unfit",true);a.finish();
  }
+ /** Links are counted once, by their first end; what is not the app's doing is left out. */
+ @Test public void tally()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();app.getSharedPreferences("local",0).edit().remove("tally").putInt("mode",1).commit();java.lang.reflect.Method n=method("Tally","count"),site=method("Tally","site");
+  for(String[] u:new String[][]{{"https://youtu.be/a","youtube.com"},{"https://m.youtube.com/watch?v=1","youtube.com"},{"https://vt.tiktok.com/x/","tiktok.com"},{"https://www.bbc.co.uk/a","bbc.co.uk"},{"https://x.com/a","twitter.com"},{"http://192.168.1.4/a","192.168.1.4"},{"nothing",""}})Assert.assertEquals(u[1],site.invoke(null,u[0]));
+  Activity m=open(1,1f);call(m,"select",int.class,2);idle();View r=m.getWindow().getDecorView();Assert.assertNotNull(find(r,"لم يبدأ"));find(r,"نجاح الروابط، ").performClick();idle();Assert.assertNotNull(find(dialog(),"يبدأ العدّ"));m.finish();
+  String[] sites={"https://youtu.be/a","https://vt.tiktok.com/x","https://soundcloud.com/a","https://www.instagram.com/reel/1"};int[][] many={{14,1},{6,0},{3,0},{2,2}};
+  for(int i=0;i<4;i++){for(int k=0;k<many[i][0];k++)n.invoke(null,app,sites[i],null,"");for(int k=0;k<many[i][1];k++)n.invoke(null,app,sites[i],i==3?"login":"other","HTTP Error 403");}
+  for(String k:new String[]{"net","gone","drm","live","space"})n.invoke(null,app,sites[0],k,"x");
+  for(int mode=2;mode>0;mode--){m=open(mode,1f);call(m,"select",int.class,2);idle();r=m.getWindow().getDecorView();Assert.assertNotNull(find(r,"25 من 28"));shot(m,"tally_set"+mode,false);find(r,"نجاح الروابط، 25").performClick();idleFor(300);Assert.assertNotNull(find(dialog(),"89%"));shot(m,"tally"+mode,true);if(mode>1)m.finish();}
+  find(dialog(),"أبلغنا").performClick();Intent i=Shadows.shadowOf(m).getNextStartedActivity();String s=android.net.Uri.decode(i.getDataString());System.out.println("== mail "+s.replace("\n"," / "));Assert.assertTrue(s.contains("instagram.com: 2 من 4")&&!s.contains("soundcloud"));
+  find(dialog(),"عدّ جديد").performClick();idle();Assert.assertNotNull(find(m.getWindow().getDecorView(),"لم يبدأ"));m.finish();
+ }
+ /** A renewed engine that does not start is put aside, and the link is saved by the one inside the app. */
+ @Test public void broken()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();File bin=java.nio.file.Files.createTempDirectory("bin").toFile(),py=new File(bin,"libpython.so");
+  java.nio.file.Files.write(py.toPath(),"#!/bin/sh\ncase \"$1\" in *engine-*) echo Traceback; exit 1;; esac\necho 'RESULT {\"title\":\"right\"}'\n".getBytes());py.setExecutable(true);app.getApplicationInfo().nativeLibraryDir=bin.getPath();
+  long v=2099010101L;File d=new File(app.getFilesDir(),"engine-"+v);d.mkdirs();new File(d,"engine.py").createNewFile();SharedPreferences p=app.getSharedPreferences("local",0);p.edit().putLong("engine",v).commit();
+  Assert.assertEquals(v,method("Engine","version").invoke(null,app));Assert.assertEquals("2099.01.01-1",method("Engine","versionName").invoke(null,app));
+  Object j=job("RUN","x",0,"","");Object o=method("Engine","run").invoke(null,app,j,new File(app.getCacheDir(),"b"),1);Assert.assertEquals("right",((org.json.JSONObject)o).getString("title"));Assert.assertEquals(v,p.getLong("bad",0));Assert.assertNotEquals(v,method("Engine","version").invoke(null,app));p.edit().remove("bad").commit();
+ }
  @Test public void licences()throws Exception{
   for(int mode=2;mode>0;mode--){RuntimeEnvironment.getApplication().getSharedPreferences("local",0).edit().putInt("mode",mode).commit();Activity m=open(mode,1f);method("Main","licences").invoke(m);idleFor(500);shot(m,"licences"+mode,true);View d=dialog();Assert.assertNotNull(find(d,"yt-dlp"));find(d,"GPL-3").performClick();idleFor(300);Assert.assertTrue(((String)method("Main","text").invoke(m,"licences/GPL-3.txt")).contains("GNU GENERAL PUBLIC LICENSE"));shot(m,"gpl"+mode,true);m.finish();}
  }

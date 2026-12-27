@@ -1,6 +1,6 @@
 # سحاب (Sahab): notes for Claude
 
-Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 5.6 (versionCode 28), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
+Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 5.7 (versionCode 29), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
 
 ## Rules
 - Always reply to the owner in Arabic, short and in plain words.
@@ -74,4 +74,7 @@ NOT: a browser inside, accounts, breaking a site's protection. Measure: 9 of 10 
 - 5.6 also: sending faster (`Carry`: pieces go without waiting for their answers, files are made when their first piece comes, 4 to 8 streams as it helps, buffers left to Android; the wire format is that of 5.5, tried both ways); `Near.way` says the way and what slows it. tests/carry/run.sh = the sending without phones. 6 GHz NOT done: it needs WPA3 pairing that 5.5 and many phones lack. `assets/licences.txt` + licences/ shown by about() › التراخيص.
 - TELEGRAM: the studio's channel is t.me/jathrstudio (picture and words for Sahab approved by the owner; post it only after 5.6 is out and the page is open; a link, never the APK; no names of sites).
 - The owner (2026-12-27): do NOT make the app smaller; what matters is that it works everywhere.
+- 5.7 (29) WRITTEN 2026-12-27 on the owner's word, not published: `Tally.java` + «نجاح الروابط» in the settings (first end of each link, per site, on this phone only; `OUT` = kinds that are not the app's doing); a renewed engine that does not start is put aside (`bad`) and the one in the app goes on. Number of the engine is shown with its renewal (2026.12.12-9).
+- DAILY LOOK: `.github/workflows/sites.yml` + tests/sites.py, every day 04:23 UTC, the open examples of yt-dlp itself with our engine and the newest; state in the body of the issue labelled `sites`, news as a comment. «shut» = refuses GitHub's machines, says nothing about phones. READ that issue at the start of a session.
+- RENEWING THE ENGINE: REVISION 9 = the same code as 8, only to try the way on phones that have 5.4 to 5.6. Run `engine` on the owner's word; then the settings must say 2026.12.12-9.
 - NEXT: stage 5.

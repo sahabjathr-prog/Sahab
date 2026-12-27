@@ -1,0 +1,44 @@
+# Every day: do the sites still work with the engine that the phones have? News go as a comment to the issue «فحص المواقع
+# اليومي», so GitHub writes to the owner. Nothing here reaches the phones.
+name: sites
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: sites
+jobs:
+  sites:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: sudo apt-get update -qq && sudo apt-get install -yqq ffmpeg
+      - name: Both engines
+        run: |
+          python3 -c "import sys;sys.path.insert(0,'tools');from fetch_engine import python_files;from pathlib import Path
+          for n,b in python_files().items():
+            p=Path('mine')/n;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b)"
+          pip install -q --no-deps -t newest yt-dlp yt-dlp-ejs certifi
+      - name: Yesterday
+        run: |
+          mkdir -p out
+          n=$(gh api "repos/$GH_REPO/issues?state=open&labels=sites&per_page=1" --jq '.[0].number // empty')
+          if [ -n "$n" ]; then gh api "repos/$GH_REPO/issues/$n" --jq .body | sed -n '/^```json$/,/^```$/p' | sed '1d;$d' > out/state.json; [ -s out/state.json ] || rm out/state.json; fi
+          echo "N=$n" >> "$GITHUB_ENV"
+      - run: python3 tests/sites.py out mine newest
+      - name: Tell
+        run: |
+          { echo "يتجدد كل يوم وحده. shut = الموقع يرفض أجهزة GitHub، وقد يعمل على الجوال."; echo; echo '```json'; cat out/state.json; echo; echo '```'; } > out/body.md
+          if [ -z "$N" ]; then
+            gh api "repos/$GH_REPO/labels" -f name=sites -f color=2272b4 >/dev/null 2>&1 || true
+            N=$(gh api "repos/$GH_REPO/issues" -f title="فحص المواقع اليومي" -F body=@out/body.md -f 'labels[]=sites' --jq .number)
+          else gh api -X PATCH "repos/$GH_REPO/issues/$N" -F body=@out/body.md >/dev/null; fi
+          if [ -s out/alarm.md ]; then gh api "repos/$GH_REPO/issues/$N/comments" -F body=@out/alarm.md >/dev/null; fi

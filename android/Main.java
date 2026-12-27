@@ -144,8 +144,7 @@ public class Main extends Archive {
   if(!manual&&(prefs.getInt("auto",1)==0||System.currentTimeMillis()-prefs.getLong("checked",0)<86400000L))return;
   updating=true;news="يتحقق…";updates();
   new Thread(()->{
-   Engine.renew(this);
-   String said="";JSONObject found=null;
+   String engine=Engine.renew(this)?"تجدد محرك التحميل. ":"",said="";JSONObject found=null;
    try{
     JSONObject j=Engine.mine(new JSONObject(new String(Engine.get(feed,65536),"UTF-8")),Engine.wide());if(j==null)throw new FileNotFoundException();
     if(j.getLong("versionCode")<1||!j.getString("url").startsWith("https://")||!j.getString("sha256").matches("[a-fA-F0-9]{64}")||!j.getString("versionName").matches("[0-9.]{1,20}"))throw new IOException();
@@ -154,7 +153,7 @@ public class Main extends Archive {
    }catch(Exception e){
     said=e instanceof FileNotFoundException?"لم يُنشر أي إصدار بعد.":!Engine.online(this)||e instanceof UnknownHostException||e instanceof SocketException||e instanceof SocketTimeoutException?"لا يوجد اتصال بالإنترنت.":"تعذّر التحقق. حاول بعد قليل.";
    }
-   String text=said;JSONObject j=found;
+   String text=engine+said;JSONObject j=found;
    runOnUiThread(()->{
     updating=false;news=text;if(isFinishing()||isDestroyed())return;
     updates();
@@ -222,7 +221,7 @@ public class Main extends Archive {
   brand.setScaleType(ImageView.ScaleType.FIT_CENTER);brand.setPadding(dp(12),dp(6),dp(12),dp(6));card.addView(brand,-1,dp(90));
   TextView right=label("احفظ ما تملكه أو ما أذن لك صاحبه. لا يفتح سحاب المحتوى المدفوع ولا المحمي.\nبلا إعلانات ولا حساب، ولا يجمع شيئًا عنك.",14,secondary());right.setGravity(Gravity.CENTER);right.setLineSpacing(dp(3),1);right.setPadding(dp(8),0,dp(8),dp(10));card.addView(right);
   add(card,button("التراخيص",false,this::licences),0);
-  TextView news=label("5.6   نقل أسرع بين الجوالين، خصوصًا الصور الكثيرة، مع سطر يبين سبب البطء إن حدث.\nنسخة من سحاب للجوالات القديمة (32 بت)، ويحدّث كل جوال نفسه بالنسخة التي تناسبه.\nعلامات المشغل انتقلت إلى أعلى الفيديو فلا تغطيه.\n\n5.5   أرسل أي شيء من جوالك إلى جوال قريب: صور وفيديو وتطبيقات وملفات، ومن أي تطبيق بزر المشاركة. والتطبيق الذي يصلك يُثبَّت بلمسة.\n\n5.4.2   في المشغل: اضغط مطوّلًا يسار الفيديو ليسرع، ويمينه ليرجع، واسحب إصبعك وأنت ضاغط لتزيد السرعة أو تنقصها.\nإصلاح فيديوهات من تيك توك كانت تنزل بموسيقى بدل صوتها. حمّلها من جديد من قائمة الملف في الأرشيف.\n«حفظ الصوت وحده» يأخذ صوت الفيديو المحفوظ نفسه وبلا إنترنت، وإن كان مع الفيديو موسيقى منفصلة كما في تيك توك، يسألك أيهما تريد.\n\n5.4.1   جلب النص من مواقع كان سحاب يقول إنه لا نص فيها، مثل النص الآلي في تيك توك.\n\n5.4   إصلاح فيديوهات تيك توك ومواقع أخرى كانت ترفض التحميل: إن رفض الموقع، يجرّب سحاب نسخة أخرى من الفيديو، ثم يفتح الصفحة بمتصفح الجوال.\nقص مقطع من فيديو أو صوت وحفظه وحده. وتصغير الملف للإرسال إلى 16 أو 50 م.ب أو نصف الحجم.\n\n5.3   مكتبة مرتبة: كل قائمة تحمّلها مجموعة وحدها وتكمل من حيث وقفت، ومجموعات تصنعها أنت. بحث في الأسماء وداخل الكلام. ضغط مطوّل يختار أكثر من ملف. وصفحة للمساحة. وتحميل كل ملفات PDF أو Word أو غيرها من صفحة واحدة. واختيار واضح: فيديو أو صوت أو نص أو ملفات. والقوائم تعرض صور مقاطعها.\n\n5.2   إرسال من سحاب إلى سحاب مباشرة دون إنترنت. وتكرار مقطع، والتالي من القائمة وحده، وحفظ لقطة من الفيديو.\n\n5.1   مشغّل فيديو وصوت يتذكر مكانك، والنص يمشي مع الكلام. سحب للتقديم والصوت والإضاءة. نافذة صغيرة فوق التطبيقات، والصوت يكمل والشاشة مقفلة، وصورة مصغّرة عند تمرير الشريط، وطرق لعرض الفيديو، وعرضه على شاشة خارجية. وتضيف ملف ترجمة من جوالك وتضبط توقيته. وحفظ النص والترجمة وحدهما.\n\n5.0   قوائم التشغيل: الكل أو ما تختاره. صور وملفات. وترجمة داخل الفيديو، وبرق في السحابة ما دام التحميل يعمل.\n\n4.6   تحميل الصوت وحده. شريط تقدّم للتحديث ويكمل في الخلفية، وتقدّم لتجهيز المحرك والحفظ\n\n4.5   يبدأ التحميل فور المشاركة، وعدة روابط معًا، ويكمل ما انقطع. أرشيف بالصور مع حذف وتراجع. محرك يتحدّث وحده.\n\n4.3   يكمل التحميل بعد الخروج من سحاب، وزر للإلغاء\n\n4.2   محرك تحميل أحدث\n\n4.1   التحديث من داخل التطبيق",15,ink);
+  TextView news=label("5.7   «نجاح الروابط» في الإعدادات: كم رابطًا نجح من أول مرة في كل موقع. يبقى العدّ في جوالك.\nإن تعطل محرك متجدد، يعود سحاب وحده إلى المحرك السليم.\n\n5.6   نقل أسرع بين الجوالين، خصوصًا الصور الكثيرة، مع سطر يبين سبب البطء إن حدث.\nنسخة من سحاب للجوالات القديمة (32 بت)، ويحدّث كل جوال نفسه بالنسخة التي تناسبه.\nعلامات المشغل انتقلت إلى أعلى الفيديو فلا تغطيه.\n\n5.5   أرسل أي شيء من جوالك إلى جوال قريب: صور وفيديو وتطبيقات وملفات، ومن أي تطبيق بزر المشاركة. والتطبيق الذي يصلك يُثبَّت بلمسة.\n\n5.4.2   في المشغل: اضغط مطوّلًا يسار الفيديو ليسرع، ويمينه ليرجع، واسحب إصبعك وأنت ضاغط لتزيد السرعة أو تنقصها.\nإصلاح فيديوهات من تيك توك كانت تنزل بموسيقى بدل صوتها. حمّلها من جديد من قائمة الملف في الأرشيف.\n«حفظ الصوت وحده» يأخذ صوت الفيديو المحفوظ نفسه وبلا إنترنت، وإن كان مع الفيديو موسيقى منفصلة كما في تيك توك، يسألك أيهما تريد.\n\n5.4.1   جلب النص من مواقع كان سحاب يقول إنه لا نص فيها، مثل النص الآلي في تيك توك.\n\n5.4   إصلاح فيديوهات تيك توك ومواقع أخرى كانت ترفض التحميل: إن رفض الموقع، يجرّب سحاب نسخة أخرى من الفيديو، ثم يفتح الصفحة بمتصفح الجوال.\nقص مقطع من فيديو أو صوت وحفظه وحده. وتصغير الملف للإرسال إلى 16 أو 50 م.ب أو نصف الحجم.\n\n5.3   مكتبة مرتبة: كل قائمة تحمّلها مجموعة وحدها وتكمل من حيث وقفت، ومجموعات تصنعها أنت. بحث في الأسماء وداخل الكلام. ضغط مطوّل يختار أكثر من ملف. وصفحة للمساحة. وتحميل كل ملفات PDF أو Word أو غيرها من صفحة واحدة. واختيار واضح: فيديو أو صوت أو نص أو ملفات. والقوائم تعرض صور مقاطعها.\n\n5.2   إرسال من سحاب إلى سحاب مباشرة دون إنترنت. وتكرار مقطع، والتالي من القائمة وحده، وحفظ لقطة من الفيديو.\n\n5.1   مشغّل فيديو وصوت يتذكر مكانك، والنص يمشي مع الكلام. سحب للتقديم والصوت والإضاءة. نافذة صغيرة فوق التطبيقات، والصوت يكمل والشاشة مقفلة، وصورة مصغّرة عند تمرير الشريط، وطرق لعرض الفيديو، وعرضه على شاشة خارجية. وتضيف ملف ترجمة من جوالك وتضبط توقيته. وحفظ النص والترجمة وحدهما.\n\n5.0   قوائم التشغيل: الكل أو ما تختاره. صور وملفات. وترجمة داخل الفيديو، وبرق في السحابة ما دام التحميل يعمل.\n\n4.6   تحميل الصوت وحده. شريط تقدّم للتحديث ويكمل في الخلفية، وتقدّم لتجهيز المحرك والحفظ\n\n4.5   يبدأ التحميل فور المشاركة، وعدة روابط معًا، ويكمل ما انقطع. أرشيف بالصور مع حذف وتراجع. محرك يتحدّث وحده.\n\n4.3   يكمل التحميل بعد الخروج من سحاب، وزر للإلغاء\n\n4.2   محرك تحميل أحدث\n\n4.1   التحديث من داخل التطبيق",15,ink);
   news.setVisibility(8);news.setLineSpacing(dp(3),1);
   TextView more=button("ما الجديد   ▾",false,null);
   more.setOnClickListener(v->{boolean on=news.getVisibility()!=0;news.setVisibility(on?0:8);more.setText(on?"ما الجديد   ▴":"ما الجديد   ▾");});
@@ -405,10 +404,33 @@ public class Main extends Archive {
   if(Work.arrived&&Work.visible){Work.arrived=false;installUpdate();}
  }
  static boolean waitsFiles(){for(Work.Job j:Work.jobs)if(j.state==Work.WAIT&&!j.file)return false;return true;}
- void report(Work.Job j){
-  String text="الرابط: "+j.url+"\nالسبب: "+j.why+" ("+j.kind+")"+(j.detail.isEmpty()?"":"\nالتفصيل: "+j.detail)+"\nسحاب "+version+" · المحرك "+Engine.versionName(this)+" · أندرويد "+Build.VERSION.RELEASE+"\n";
-  try{startActivity(new Intent(Intent.ACTION_SENDTO,Uri.parse("mailto:support@jathr.studio?subject="+Uri.encode("سحاب: رابط لا يعمل")+"&body="+Uri.encode(text))));}
+ /** How many links were saved at the first try. */
+ void tally(LinearLayout card){
+  int[] n=Tally.sum(Tally.read(this));rule(card);LinearLayout r=box(true);r.setMinimumHeight(dp(54));
+  TextView t=label("نجاح الروابط",16,ink);r.addView(t,new LinearLayout.LayoutParams(0,-2,1));TextView v=label(n[1]==0?"لم يبدأ بعد":n[0]+" من "+n[1],16,n[1]==0?secondary():ink);if(n[1]>0)v.setTypeface(bold);v.setCompoundDrawables(null,null,null,null);r.addView(v,-2,-2);
+  r.setBackground(touch());r.setContentDescription("نجاح الروابط، "+v.getText());r.setOnClickListener(x->tallies());card.addView(r,-1,-2);
+ }
+ void tallies(){
+  List<Tally.Site> l=Tally.read(this);int[] n=Tally.sum(l);Sheet s=new Sheet("نجاح الروابط");
+  if(n[1]==0){s.view(label("يبدأ العدّ مع أول رابط تحمّله من الآن، ويبقى في جوالك وحده.",16,ink)).show();return;}
+  TextView big=label(Math.round(n[0]*100f/n[1])+"%",34,ink);big.setTypeface(bold);big.setGravity(Gravity.CENTER);s.view(big);
+  TextView t=label("نجح "+n[0]+" من "+n[1]+" من أول مرة",15,secondary());t.setGravity(Gravity.CENTER);s.view(t);
+  int shown=0;for(Tally.Site x:l){
+   if(shown++==30)break;LinearLayout c=box(false);c.setPadding(dp(4),dp(8),dp(4),dp(4));LinearLayout r=box(true);TextView a=label(x.name,16,ink);a.setTypeface(bold);a.setTextDirection(View.TEXT_DIRECTION_LTR);a.setGravity(Gravity.RIGHT);r.addView(a,new LinearLayout.LayoutParams(0,-2,1));r.addView(label(x.ok+" من "+x.all(),15,secondary()),-2,-2);c.addView(r,-1,-2);
+   ProgressBar b=bar();b.setMax(x.all());b.setProgress(x.ok);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(6));p.setMargins(dp(8),dp(2),dp(8),dp(2));c.addView(b,p);if(x.no>0)c.addView(label("آخر سبب: "+Engine.why(x.why),13,secondary()),-1,-2);s.view(c);
+  }
+  TextView w=label("لا يُحسب انقطاع الإنترنت ولا الفيديو المحذوف أو المحمي. ولا يصل إلينا شيء إلا إن ضغطت «أبلغنا».",13,secondary());w.setLineSpacing(dp(3),1);w.setPadding(dp(4),dp(12),dp(4),dp(6));s.view(w);
+  LinearLayout foot=box(true);
+  if(n[1]>n[0])add(foot,button(FLAG,"أبلغنا",true,()->{StringBuilder o=new StringBuilder("نجح "+n[0]+" من "+n[1]+"\n\n");for(Tally.Site x:l)if(x.no>0)o.append(x.name).append(": ").append(x.ok).append(" من ").append(x.all()).append("  (").append(x.why).append(") ").append(x.detail).append("\n");mail("سحاب: نجاح الروابط",o.toString());}),1);
+  add(foot,button(AGAIN,"عدّ جديد",false,()->{String was=prefs.getString("tally","{}");prefs.edit().remove("tally").commit();s.dismiss();render();snack("بدأ العدّ من جديد","تراجع",()->{prefs.edit().putString("tally",was).commit();render();},null);}),1);s.view(foot).show();
+ }
+ void mail(String about,String text){
+  text+="\nسحاب "+version+" · المحرك "+Engine.versionName(this)+" · أندرويد "+Build.VERSION.RELEASE+"\n";
+  try{startActivity(new Intent(Intent.ACTION_SENDTO,Uri.parse("mailto:support@jathr.studio?subject="+Uri.encode(about)+"&body="+Uri.encode(text))));}
   catch(Exception e){snack("لا يوجد تطبيق بريد في الجوال.",null,null,null);}
+ }
+ void report(Work.Job j){
+  String text="الرابط: "+j.url+"\nالسبب: "+j.why+" ("+j.kind+")"+(j.detail.isEmpty()?"":"\nالتفصيل: "+j.detail)+"\n";mail("سحاب: رابط لا يعمل",text);
  }
  // ---- the small bar of a sound that goes on while its page is closed
  LinearLayout mini;TextView miniName;ImageView miniPlay;ProgressBar miniBar;
@@ -486,7 +508,7 @@ public class Main extends Archive {
   settings=box(false);add(root,settings,0);
   LinearLayout speed=group("التحميل");
   pick(speed,"speed","السرعة",new Drawable[]{signs(BOLT,1,Color.WHITE),signs(BOLT,2,Color.WHITE),signs(BOLT,3,Color.WHITE)},new String[]{"عادية","سريعة","أسرع"},1,()->{});
-  pick(speed,"now","عند المشاركة",new Object[]{"يسألني","فورًا"},new String[]{"يسألني ماذا أريد","يبدأ التحميل فورًا"},0,()->{});toggle(speed,"subs","ترجمة داخل الفيديو إن وُجدت",0);
+  pick(speed,"now","عند المشاركة",new Object[]{"يسألني","فورًا"},new String[]{"يسألني ماذا أريد","يبدأ التحميل فورًا"},0,()->{});toggle(speed,"subs","ترجمة داخل الفيديو إن وُجدت",0);tally(speed);
   LinearLayout look=group("المظهر والحركة");
   pick(look,"mode","المظهر",new Drawable[]{symbol(AUTO),symbol(SUN),symbol(MOON)},new String[]{"تلقائي","صباحي","مسائي"},0,()->clock.postDelayed(this::render,fx?320:0));
   toggle(look,"motion","حركة السحب");toggle(look,"fx","المؤثرات البصرية");

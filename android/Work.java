@@ -26,7 +26,7 @@ public class Work extends Service {
   /** A new file made of a saved one (q "edit"): of which, from and to in thousandths (to = 0: all of it), not larger than limit
    (0 = as it is), and whether it is offered for sending when it is ready. `words` = where its words are kept. */
   /** What the phone's own browser was given, after the site refused the engine; the engine's own words about a failure. */
-  Browse.Page page;boolean looked;String detail="",first="";
+  Browse.Page page;boolean looked,counted,here;String detail="",first="";
   Uri src;int from,to;long limit;boolean send;String key="",pick="";
   boolean edit(){return "edit".equals(q);}
   volatile boolean cancelled;java.lang.Process process;
@@ -58,7 +58,7 @@ public class Work extends Service {
     j.id=o.getString("id");j.url=o.getString("url");j.q=o.getString("q");j.title=o.optString("title");
     j.kind=o.optString("kind");j.item=o.optInt("item");j.file=o.optBoolean("file");j.choice=o.optJSONArray("choice");j.lang=o.optString("lang");j.form=o.optString("form");j.list=o.optString("list");j.listed=o.optString("listed");j.place=o.optInt("place");j.length=o.optLong("length");
     j.pick=o.optString("pick");if(o.has("src")){j.src=Uri.parse(o.optString("src"));j.from=o.optInt("from");j.to=o.optInt("to");j.limit=o.optLong("limit");j.send=o.optBoolean("send");j.key=o.optString("key");}
-    j.state=FAIL.equals(o.optString("state"))?FAIL:j.choice!=null?ASK:WAIT;j.why=Engine.why(j.kind);
+    j.state=FAIL.equals(o.optString("state"))?FAIL:j.choice!=null?ASK:WAIT;j.why=Engine.why(j.kind);j.counted=j.state==FAIL;
     jobs.add(j);
    }
   }catch(JSONException ignored){}
@@ -236,7 +236,7 @@ public class Work extends Service {
      if(visible)arrived=true;else tell(j);
      return;
     }
-    save(j);if(j.state==RUN){jobs.remove(j);return;}tell(j);return;
+    save(j);if(j.state!=ASK&&!j.edit()&&!j.here&&!j.counted){j.counted=true;Tally.count(this,j.url,null,"");}if(j.state==RUN){jobs.remove(j);return;}tell(j);return;
    }
    catch(Throwable e){
     if(over){j.state=WAIT;j.line="";return;}
@@ -256,6 +256,7 @@ public class Work extends Service {
     }
     // what the site itself said first is truer than what the browser's page lacks
     if(j.page!=null&&kind.matches("other|link|files|login"))kind=j.first;
+    if(!j.edit()&&!j.app()&&!j.counted){j.counted=true;Tally.count(this,j.url,kind,j.detail);}
     j.state=FAIL;j.kind=kind;j.why=Engine.why(kind);j.line="";tell(j);return;
    }
   }
@@ -275,7 +276,7 @@ public class Work extends Service {
   if(j.edit()){File made=Edit.run(this,j,dir);store(j,made,dir);return;}
   // the film is here already: its own sound, without the network. Not from TikTok: up to 5.4.1 its films could be saved with the music in place of their sound
   Uri film=j.sound()&&j.item==0&&!j.file&&!j.url.matches("(?i)https?://([\\w-]+\\.)*(tiktok|douyin)\\.com/.*")?saved(this,j.url):null;
-  if(film!=null&&own(j,film,dir))return;
+  if(film!=null&&own(j,film,dir)){j.here=true;return;}
   JSONObject result=Engine.run(this,j,dir,new int[]{1,4,8}[Math.max(0,Math.min(2,prefs.getInt("speed",1)))]);
   String title=result.optString("title");if(!title.isEmpty()&&(!j.file||j.title.isEmpty()))j.title=title;
   JSONArray entries=result.optJSONArray("entries");

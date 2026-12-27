@@ -137,7 +137,8 @@ class Engine {
  }
  static String versionName(Context c){
   String s=Long.toString(version(c));
-  return s.length()<8?s:s.substring(0,4)+"."+s.substring(4,6)+"."+s.substring(6,8);
+  // the last two digits: how often it was renewed since that yt-dlp
+  return s.length()<8?s:s.substring(0,4)+"."+s.substring(4,6)+"."+s.substring(6,8)+(s.length()>8&&!s.endsWith("00")?"-"+Integer.parseInt(s.substring(8)):"");
  }
  static byte[] get(String url,int limit)throws IOException{
   HttpURLConnection h=(HttpURLConnection)new URL(url).openConnection();
@@ -166,7 +167,7 @@ class Engine {
    java.security.PublicKey key=java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(own.toByteArray())).getPublicKey();
    if(!signed(json,mark,key))return false;
    JSONObject j=new JSONObject(new String(json,"UTF-8"));long v=j.getLong("version");
-   if(j.getInt("protocol")!=protocol||v<=version(c))return false;
+   if(j.getInt("protocol")!=protocol||v<=version(c)||v==p.getLong("bad",0))return false;
    byte[] zip=get(feed+"engine-"+v+".zip",30<<20);
    StringBuilder hex=new StringBuilder();
    for(byte b:java.security.MessageDigest.getInstance("SHA-256").digest(zip))hex.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
@@ -295,12 +296,12 @@ class Engine {
   File certs=new File(script,"certifi/cacert.pem");env.put("SSL_CERT_FILE",(certs.exists()?certs:new File(home,"certifi/cacert.pem")).getPath());
   env.put("PYTHONUTF8","1");env.put("PATH",bin+":"+env.get("PATH"));
   job.say("يفحص الرابط…");
-  JSONObject result=null,direct=null;String fail="other";
-  java.lang.Process p;
+  JSONObject result=null,direct=null;String fail="other";boolean spoke=false;
+  java.lang.Process p;boolean again=false;
   synchronized(job){if(job.cancelled)throw new Cancelled();p=job.process=pb.start();}
   try(BufferedReader r=new BufferedReader(new InputStreamReader(p.getInputStream(),"UTF-8"))){
    String l;while((l=r.readLine())!=null){
-    int at=l.lastIndexOf("PROGRESS ");
+    int at=l.lastIndexOf("PROGRESS ");spoke|=at>=0||l.matches("(RESULT|LIST|DIRECT|FAIL|INFO|MERGE).*");
     if(l.startsWith("RESULT "))result=new JSONObject(l.substring(7));
     else if(l.startsWith("LIST "))result=new JSONObject(l.substring(5));
     else if(l.startsWith("DIRECT "))direct=new JSONObject(l.substring(7));
@@ -320,9 +321,12 @@ class Engine {
    int code=p.waitFor();
    if(job.cancelled)throw new Cancelled();
    if(code==0&&direct!=null)return direct(job,dir,direct,home,bin);
-   if(code!=0||result==null)throw new Fail(fail);
-   return result;
+   // a renewed engine that does not even start: back to the one inside the app, for good
+   if(code!=0&&!spoke&&v>bundled(c)){c.getSharedPreferences("local",0).edit().putLong("bad",v).remove("engine").commit();again=true;}
+   else if(code!=0||result==null)throw new Fail(fail);
+   if(!again)return result;
   }finally{synchronized(job){job.process=null;}if(p.isAlive())p.destroy();}
+  return run(c,job,dir,parts);
  }
  private static void info(Work.Job job,JSONObject j){
   if(!j.optString("title").isEmpty())job.title=j.optString("title");job.length=(long)j.optDouble("duration",0);job.say(job.line);
