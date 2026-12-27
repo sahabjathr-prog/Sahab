@@ -35,7 +35,7 @@ final class Edit{
   p.side=p.video<130?240:p.video<300?360:p.video<800?480:p.video<2200?720:1080;if(side>0)p.side=Math.min(p.side,side);
   p.rate=p.video<130?15:p.video<300?24:30;return p;
  }
- /** The orders for FFmpeg. from and to in thousandths, to = 0: up to the end; limit = 0: as good as it is. */
+ /** The orders for FFmpeg. from and to in thousandths, to = 0: up to the end; limit = 0: as good as it is, -1: only the sound, untouched when it can be. */
  static List<String> orders(Film f,int from,int to,long limit,double less){
   List<String> a=new ArrayList<>();boolean picture=!f.picture.isEmpty(),cut=to>0;double seconds=cut?(to-from)/1000.0:f.seconds;
   if(cut)a.addAll(Arrays.asList("-ss",String.format(Locale.ROOT,"%.3f",from/1000.0)));
@@ -66,9 +66,10 @@ final class Edit{
   Engine.wipe(dir);dir.mkdirs();j.say("يفتح الملف…");
   String in=path(c,j,dir);StringBuilder said=new StringBuilder();
   ffmpeg(home,bin,dir,j,Arrays.asList("-i",in),l->said.append(l).append('\n'));
-  Film f=read(said.toString());if(f.seconds<=0||f.picture.isEmpty()&&f.sound.isEmpty())throw new Engine.Fail("edit");
+  Film f=read(said.toString());if(j.limit<0){if(f.sound.isEmpty()&&f.seconds>0)throw new Engine.Fail("mute");f.picture="";}
+  if(f.seconds<=0||f.picture.isEmpty()&&f.sound.isEmpty())throw new Engine.Fail("edit");
   if(j.to>f.seconds*1000)j.to=(int)(f.seconds*1000);
-  File out=new File(dir,out(f,j.limit));double all=j.to>0?(j.to-j.from)/1000.0:f.seconds,less=1;String verb=j.limit>0?"يصغّر الملف":"يقص المقطع";
+  File out=new File(dir,out(f,j.limit));double all=j.to>0?(j.to-j.from)/1000.0:f.seconds,less=1;String verb=j.limit<0?"يستخرج الصوت":j.limit>0?"يصغّر الملف":"يقص المقطع";
   if(j.limit>0&&plan(j.limit,all,!f.picture.isEmpty(),!f.sound.isEmpty(),f.side()).grade==0)throw new Engine.Fail("small");
   for(int turn=0;;turn++){
    List<String> a=new ArrayList<>(Arrays.asList("-y","-progress","pipe:1","-nostats"));for(String s:orders(f,j.from,j.to,j.limit,less))a.add(s.equals("IN")?in:s.equals("OUT")?out.getPath():s);

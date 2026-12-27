@@ -280,7 +280,7 @@ class Engine {
   JSONObject page=job.page==null?null:job.page.json();
   if(page!=null)java.nio.file.Files.write(new File(dir,"page.html").toPath(),job.page.html.getBytes("UTF-8"));
   ProcessBuilder pb=new ProcessBuilder(bin+"/libpython.so",script+"/engine.py",new JSONObject().put("bin",bin).put("quality",job.q).put("url",job.url).put("parts",parts).put("item",job.item).put("file",job.file).put("lang",job.lang)
-   .put("page",page).put("subs",c.getSharedPreferences("local",0).getInt("subs",0)==1).toString());
+   .put("page",page).put("pick",job.pick).put("ask",job.sound()&&job.item==0&&job.pick.isEmpty()&&job.list.isEmpty()).put("subs",c.getSharedPreferences("local",0).getInt("subs",0)==1).toString());
   pb.directory(dir);pb.redirectErrorStream(true);
   Map<String,String> env=pb.environment();
   env.put("LD_LIBRARY_PATH",py+"/lib:"+home+"/ffmpeg/usr/lib:"+bin);

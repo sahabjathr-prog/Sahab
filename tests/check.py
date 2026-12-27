@@ -5,6 +5,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*args):pass
  def do_GET(self):
   global active,peak
+  if self.path=='/media-video-hvc1/':self.path='/mute.mp4'
   if not self.path.endswith('.ts'):return super().do_GET()
   with lock:
    active+=1;peak=max(peak,active)
@@ -165,3 +166,24 @@ blank='<html><head><title>Lesson</title></head><body><div id="p"></div></body></
 w1,d,f=browser(here+'/shy.html',blank,[here+'/x_ar.vtt',here+'/thumbs.vtt'],quality='text');assert w1=='LIST' and [(e['lang'],e['title']) for e in d['entries']]==[('ar','العربية')] and d['title']=='Lesson',d
 w1,d,f=browser(here+'/shy.html',blank,[here+'/w.vtt'],quality='text',lang='best');assert w1=='RESULT' and 'words.json' in f,d
 w1,d,f=browser(here+'/shy.html',blank,[],quality='text',want=1);assert d.split()[0] in ('link','words'),d
+
+# TikTok puts the music that was used beside the film: the film's own sound is taken, and the music never goes into a film.
+subprocess.run(['ffmpeg','-loglevel','error','-y','-f','lavfi','-i','sine=frequency=2000:d=9','-c:a','aac','parallel/music.m4a'],check=True)
+def song(quality,more={},track='m',**video):
+ item={'id':'7123456789012345678','desc':'صلاة','createTime':'1700000000','author':{'uniqueId':'me'},'music':{'playUrl':base+'/music.m4a','title':track},'video':dict(duration=3,width=576,height=1024,**video)};long=None
+ with tempfile.TemporaryDirectory() as folder:
+  open(folder+'/page.html','w').write('<html><script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">'+json.dumps({'__DEFAULT_SCOPE__':{'webapp.video-detail':{'statusCode':0,'itemInfo':{'itemStruct':item}}}})+'</script></html>')
+  p=subprocess.run([sys.executable,'-S',os.path.abspath('engine.py'),job('https://vt.tiktok.com/x/',quality,4,**more,page=dict(url='https://www.tiktok.com/@me/video/7123456789012345678',cookies='',agent='x',media=[]))],cwd=folder,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+  if more.get('ask') and p.stdout.splitlines()[-1].startswith('LIST '):print(p.stdout.splitlines()[-1]);return 'asked',json.loads(p.stdout.splitlines()[-1][5:])
+  f=[x for x in os.listdir(folder) if x.startswith('clip.')];assert p.returncode==0 and len(f)==1,p.stdout[-600:]
+  long=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',folder+'/'+f[0]],text=True));print('song',quality,f,long,flush=True);assert 'audio' in subprocess.check_output(['ffprobe','-v','error','-show_entries','stream=codec_type','-of','csv=p=0',folder+'/'+f[0]],text=True);return f[0],long
+assert song('audio',playAddr=base+'/aac.mp4')[1]<3.5
+hvc=dict(bitrateInfo=[dict(PlayAddr=dict(UrlList=[base+'/media-video-hvc1/'],UrlKey='vd_bytevc1_1080p_900000',DataSize=9))])
+# the clearest picture is a mute one there
+f,long=song('best',playAddr=base+'/aac.mp4',**hvc);assert long<3.5
+f,long=song('audio');assert long>8 # pictures with music: there the music is all there is
+what,d=song('audio',dict(ask=True),'My Song',playAddr=base+'/aac.mp4');assert what=='asked' and [(e['pick'],e['title']) for e in d['entries']]==[('own',''),('music','My Song')],d
+assert song('audio',dict(ask=True),'original sound - me',playAddr=base+'/aac.mp4')[1]<3.5
+assert song('audio',dict(pick='own'),playAddr=base+'/aac.mp4')[1]<3.5
+assert song('audio',dict(pick='music'),'My Song',playAddr=base+'/aac.mp4')[1]>8
+assert song('audio',dict(ask=True))[1]>8

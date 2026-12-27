@@ -389,6 +389,9 @@ public class ShotTest{
    Assert.assertTrue(out.getName().endsWith((String)x[6]));if((Long)x[3]>0){Assert.assertTrue(out.length()<=(Long)x[3]);Assert.assertTrue("room is used",out.length()>(Long)x[3]*.45||(Integer)x[2]>0||f==up);}
    Assert.assertEquals((Double)x[4],(Double)get(i,"seconds"),.2);Assert.assertEquals((int)(Integer)x[5],Math.min((Integer)get(i,"w"),(Integer)get(i,"h")));if(f==up)Assert.assertTrue((Integer)get(i,"h")>(Integer)get(i,"w"));
   }
+  for(File f:new File[]{in,up}){Object j=job("RUN","x",0,"","");Real.file=f;set0(j,"src",android.net.Uri.parse("content://real/1"));set0(j,"limit",-1L);
+   try{File out=(File)run.invoke(null,app,j,new File(dir,"work"),dir,bin.getPath());Object i=read.invoke(null,exec(tool,"-i",out.getPath()));Assert.assertEquals("clip.m4a",out.getName());Assert.assertEquals("",get(i,"picture"));Assert.assertEquals(40.0,(Double)get(i,"seconds"),.2);Assert.assertEquals("audio/mp4",get(j,"type"));Assert.assertTrue(f==in);}
+   catch(java.lang.reflect.InvocationTargetException e){Assert.assertTrue(f==up);Assert.assertEquals("mute",e.getCause().getMessage());}}
   Object j=job("RUN","x",0,"","");Real.file=in;set0(j,"src",android.net.Uri.parse("content://real/1"));set0(j,"limit",200000L);try{run.invoke(null,app,j,new File(dir,"work"),dir,bin.getPath());Assert.fail();}catch(java.lang.reflect.InvocationTargetException e){Assert.assertEquals("Fail",e.getCause().getClass().getSimpleName());}
   method("Words","part").invoke(null,app,"https://youtu.be/abcdefghijk",0,"content://real/9",10000,20000);Object w=method("Words","get").invoke(null,app,"content://real/9",0);int[] at=(int[])get(w,"from"),to=(int[])get(w,"to");Assert.assertEquals(500,at[0]);Assert.assertEquals(4000,at[1]);Assert.assertTrue(to[to.length-1]<=10000);
   for(File x:new File[]{in,up,mp3})x.delete();
@@ -432,6 +435,12 @@ public class ShotTest{
   set0(j,"state",get(null,"Work.DONE"));set0(j,"uri",android.net.Uri.parse("content://fake/9"));method("Watch","sync").invoke(v);idleFor(100);Assert.assertNotNull(find(q,"حُفظ المقطع"));shot(v,n+"kept",false);jobs().clear();v.finish();play("close",new Class[0]);
   c=Robolectric.buildActivity(W,watch(app,2,"audio/mp4","سورة الملك",3600000).putExtra("url","")).setup();v=c.get();idleFor(600);q=v.getWindow().getDecorView();find(q,"قص مقطع").performClick();idleFor(300);shot(v,n+"sound",false);v.onBackPressed();idleFor(50);Assert.assertFalse(v.isFinishing());v.finish();play("close",new Class[0]);}
   RuntimeEnvironment.setFontScale(2f);Activity v=Robolectric.buildActivity((Class<? extends Activity>)Class.forName("app.sahab.video.Watch"),watch(app,4,"video/mp4","ما الكسر؟",725000)).setup().get();idleFor(600);find(v.getWindow().getDecorView(),"قص مقطع").performClick();idleFor(300);shot(v,"cut_big",false);RuntimeEnvironment.setFontScale(1f);v.finish();play("close",new Class[0]);
+ }
+ /** Two sounds in one link: a touch chooses, and the choice is kept over a restart. */
+ @Test public void sounds()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();for(int mode=2;mode>0;mode--){shelf(app);Object j=job("ASK","لحظات من المباراة",132,"","");set0(j,"url","https://vt.tiktok.com/x/");set0(j,"q","audio");set0(j,"choice",new org.json.JSONArray("[{\"pick\":\"own\",\"title\":\"\"},{\"pick\":\"music\",\"title\":\"Sunny Day - The Band\"}]"));jobs().add(j);
+   Activity a=open(mode,1f);View r=a.getWindow().getDecorView();Assert.assertNotNull(find(r,"فيه صوتان"));shot(a,"sound"+mode,false);find(r,"الموسيقى").performClick();idle();j=jobs().get(0);Assert.assertEquals("music",get(j,"pick"));Assert.assertNull(get(j,"choice"));Assert.assertEquals(0L,get(j,"length"));
+   set0(j,"state",get(null,"Work.WAIT"));method("Work","keep").invoke(null,app);jobs().clear();set("loaded",false);method("Work","load").invoke(null,app);Assert.assertEquals("music",get(jobs().get(0),"pick"));jobs().clear();a.finish();}
  }
  static View dialog(){return org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();}
  static void set0(Object o,String n,Object v)throws Exception{java.lang.reflect.Field f=field(o.getClass(),n);f.setAccessible(true);f.set(o,v);}

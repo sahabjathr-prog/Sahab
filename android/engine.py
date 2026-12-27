@@ -106,6 +106,26 @@ def open_page(y,u):
     while r and r.get('_type')=='url':r=y.extract_info(r['url'],ie_key=r.get('ie_key'),download=False,process=False)
     if not r:fail('link')
     return r
+def own_sound(r):
+    """A sound that stands beside a film is not always the film's own: TikTok puts there the music that was used. Where a site
+    has the film with its sound in one file, that one is believed. Parts of one stream (HLS, DASH) and YouTube belong together."""
+    form=r.get('formats') or [];site=str(r.get('extractor_key') or r.get('extractor') or '').lower()
+    if site.startswith('youtube'):return r
+    loose=lambda f:f.get('vcodec')=='none' and f.get('acodec')!='none' and not f.get('manifest_url') and not re.search('m3u8|dash|mpd|ism|f4m',str(f.get('protocol') or '')+str(f.get('container') or '')+urlparse(f.get('url') or '').path)
+    whole=lambda f:f.get('vcodec')!='none' and f.get('acodec')!='none' and f.get('url') and f.get('ext') not in ('mhtml','jpg','webp')
+    left=[f for f in form if not loose(f)]
+    if len(left)==len(form) or not any(whole(f) for f in left):return r
+    music=site.startswith(('tiktok','douyin')) or any('music' in str(f.get('format_note') or f.get('format_id')).lower() for f in form if loose(f))
+    if not sound and not music:return r
+    track=str(r.get('track') or '').strip()
+    if sound and music and job.get('pick')=='music':
+        return dict(r,formats=[f for f in form if loose(f)],title=track or str(r.get('title') or '')+' (الموسيقى)',duration=None)
+    # "original sound" is the film's own, so there is nothing to choose
+    if sound and music and job.get('ask') and not re.search(r'original|orijinal|оригинал|الأصلي|اصلي|اصل|asli',track,re.I):
+        pics=[t.get('url') for t in r.get('thumbnails') or () if t.get('url')]
+        say('INFO',dict(title=r.get('title') or '',duration=r.get('duration') or 0,thumbnail=r.get('thumbnail') or (pics[-1] if pics else '')))
+        offer(r.get('title'),[dict(pick='own',title=''),dict(pick='music',title=track)])
+    return dict(r,formats=left,_other=None if music else form)
 def several(r):
     return r.get('_type') in ('playlist','multi_video')
 def offer(title,entries):
@@ -326,10 +346,12 @@ last=reached=False
 def fetch(y,r,extra=None):
     """The best form of it; when the site refuses that one, the next. In the end the phone itself may ask."""
     global reached
-    reached=True;error=None;whole=r
+    r=own_sound(r);other=r.pop('_other',None);reached=True;error=None;whole=r
     for turn in range(3):
         try:return save(y,copy.deepcopy(r),extra)
         except Exception as e:
+            # the film turned out to be mute: then the sound beside it, if it is not just music
+            if other and kind(e)=='mute':r=dict(r,formats=other);other=None;continue
             if not refused(e):raise error or e
             error=error or e
         for l in y._pps.values():

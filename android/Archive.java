@@ -280,7 +280,7 @@ abstract class Archive extends Look{
    else{words(f);}
   });
   if(shrinks(f))s.line(SMALL,"تصغير للإرسال",ink,()->shrink(Collections.singletonList(f)));
-  if(f.video()&&!f.url.isEmpty()&&f.item==0&&!f.file)s.line(NOTE,"حفظ الصوت وحده",ink,()->sound(f));
+  if(f.video())s.line(NOTE,"حفظ الصوت وحده",ink,()->sound(f));
   if(!f.words())s.line(BOX,"فتح بتطبيق آخر",ink,()->open(f.uri,f.type,false));
   s.line(PEN,"تغيير الاسم",ink,()->rename(f)).line(BOX,f.group.isEmpty()?"إلى مجموعة":"نقل إلى مجموعة أخرى",ink,()->into(Collections.singletonList(f)));
   if(!f.url.isEmpty()&&f.item==0&&!f.file)s.line(AGAIN,"تحميله من جديد",ink,()->again(f));

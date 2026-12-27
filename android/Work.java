@@ -27,7 +27,7 @@ public class Work extends Service {
    (0 = as it is), and whether it is offered for sending when it is ready. `words` = where its words are kept. */
   /** What the phone's own browser was given, after the site refused the engine; the engine's own words about a failure. */
   Browse.Page page;boolean looked;String detail="",first="";
-  Uri src;int from,to;long limit;boolean send;String key="";
+  Uri src;int from,to;long limit;boolean send;String key="",pick="";
   boolean edit(){return "edit".equals(q);}
   volatile boolean cancelled;java.lang.Process process;
   void say(String s){line=s;changed();}
@@ -57,7 +57,7 @@ public class Work extends Service {
     JSONObject o=a.getJSONObject(i);Job j=new Job();
     j.id=o.getString("id");j.url=o.getString("url");j.q=o.getString("q");j.title=o.optString("title");
     j.kind=o.optString("kind");j.item=o.optInt("item");j.file=o.optBoolean("file");j.choice=o.optJSONArray("choice");j.lang=o.optString("lang");j.form=o.optString("form");j.list=o.optString("list");j.listed=o.optString("listed");j.place=o.optInt("place");j.length=o.optLong("length");
-    if(o.has("src")){j.src=Uri.parse(o.optString("src"));j.from=o.optInt("from");j.to=o.optInt("to");j.limit=o.optLong("limit");j.send=o.optBoolean("send");j.key=o.optString("key");}
+    j.pick=o.optString("pick");if(o.has("src")){j.src=Uri.parse(o.optString("src"));j.from=o.optInt("from");j.to=o.optInt("to");j.limit=o.optLong("limit");j.send=o.optBoolean("send");j.key=o.optString("key");}
     j.state=FAIL.equals(o.optString("state"))?FAIL:j.choice!=null?ASK:WAIT;j.why=Engine.why(j.kind);
     jobs.add(j);
    }
@@ -69,7 +69,7 @@ public class Work extends Service {
  }
  static synchronized void keep(Context c){
   JSONArray a=new JSONArray();
-  try{for(Job j:jobs)if(j.state!=DONE)a.put(new JSONObject().put("id",j.id).put("url",j.url).put("q",j.q).put("title",j.title).put("kind",j.kind).put("state",j.state).put("item",j.item).put("file",j.file).put("length",j.length).put("choice",j.choice).put("lang",j.lang).put("form",j.form).put("list",j.list).put("listed",j.listed).put("place",j.place).put("src",j.src==null?null:j.src.toString()).put("from",j.from).put("to",j.to).put("limit",j.limit).put("send",j.send).put("key",j.key));}catch(JSONException ignored){}
+  try{for(Job j:jobs)if(j.state!=DONE)a.put(new JSONObject().put("id",j.id).put("url",j.url).put("q",j.q).put("title",j.title).put("kind",j.kind).put("state",j.state).put("item",j.item).put("file",j.file).put("length",j.length).put("choice",j.choice).put("lang",j.lang).put("form",j.form).put("list",j.list).put("listed",j.listed).put("place",j.place).put("src",j.src==null?null:j.src.toString()).put("from",j.from).put("to",j.to).put("limit",j.limit).put("send",j.send).put("key",j.key).put("pick",j.pick));}catch(JSONException ignored){}
   c.getSharedPreferences("local",0).edit().putString("queue",a.toString()).commit();
  }
  static Job find(String id){for(Job j:jobs)if(j.id.equals(id))return j;return null;}
@@ -98,6 +98,17 @@ public class Work extends Service {
   load(c);for(Job x:jobs)if(x.edit()&&x.state!=DONE&&x.src.equals(src)&&x.from==from&&x.to==to&&x.limit==limit){if(x.state==FAIL){retry(c,x);return x;}return null;}
   for(Job x:jobs)if(x.state==DONE)jobs.remove(x);
   Job j=fresh();j.q="edit";j.url="";j.src=src;j.title=name;j.type=type;j.key=key;j.item=item;j.from=from;j.to=to;j.limit=limit;j.send=send;jobs.add(j);keep(c);changed();go(c);return j;
+ }
+ /** The film of this link in the archive, when it is still in the phone. */
+ static Uri saved(Context c,String url){
+  try{
+   JSONArray a=new JSONArray(c.getSharedPreferences("local",0).getString("archive","[]"));
+   for(int i=a.length()-1;i>=0;i--){JSONObject o=a.getJSONObject(i);if(url.isEmpty()||!o.optString("url").equals(url)||o.optInt("item")!=0||o.optBoolean("file"))continue;
+    Uri u=Uri.parse(o.optString("uri"));String t=c.getContentResolver().getType(u);if(t==null||!t.startsWith("video"))continue;
+    try(ParcelFileDescriptor f=c.getContentResolver().openFileDescriptor(u,"r")){if(f!=null)return u;}catch(Exception ignored){}
+   }
+  }catch(Exception ignored){}
+  return null;
  }
  private static int made;
  private static Job fresh(){Job j=new Job();j.id=Long.toString(System.currentTimeMillis(),36)+"-"+made++;return j;}
@@ -262,6 +273,9 @@ public class Work extends Service {
  void save(Job j)throws Exception{
   SharedPreferences prefs=getSharedPreferences("local",0);File dir=dir(this,j);
   if(j.edit()){File made=Edit.run(this,j,dir);store(j,made,dir);return;}
+  // the film is here already: its own sound, without the network. Not from TikTok: up to 5.4.1 its films could be saved with the music in place of their sound
+  Uri film=j.sound()&&j.item==0&&!j.file&&!j.url.matches("(?i)https?://([\\w-]+\\.)*(tiktok|douyin)\\.com/.*")?saved(this,j.url):null;
+  if(film!=null&&own(j,film,dir))return;
   JSONObject result=Engine.run(this,j,dir,new int[]{1,4,8}[Math.max(0,Math.min(2,prefs.getInt("speed",1)))]);
   String title=result.optString("title");if(!title.isEmpty()&&(!j.file||j.title.isEmpty()))j.title=title;
   JSONArray entries=result.optJSONArray("entries");
@@ -295,6 +309,13 @@ public class Work extends Service {
   if(result.has("file"))j.type=result.optString("mime","application/octet-stream");
   store(j,video,dir);
  }
+ private boolean own(Job j,Uri film,File dir)throws Exception{
+  try{j.src=film;j.from=j.to=0;j.limit=-1;store(j,Edit.run(this,j,dir),dir);return true;}
+  catch(Engine.Fail e){if(e.getMessage().equals("mute")||e.getMessage().equals("space"))throw e;Engine.wipe(dir);j.percent=0;return false;}
+  finally{if(j.state!=DONE){j.src=null;j.limit=0;}}
+ }
+ /** Which of the two sounds: "own" the film's, "music" what the site has beside it. */
+ static void pick(Context c,Job j,String which){j.pick=which;j.choice=null;if(which.equals("music"))j.length=0;retry(c,j);}
  /** Into the phone's own folders and the archive. */
  void store(Job j,File video,File dir)throws Exception{
   String ext=video.getName().substring(5);
@@ -353,7 +374,7 @@ public class Work extends Service {
    return;
   }
   boolean ok=j.state==DONE;int id=j.id.hashCode();
-  Notification.Builder n=note(DONE,ok?j.edit()?j.limit>0?"صار الملف أصغر":"حُفظ المقطع":"اكتمل التحميل":j.edit()?"لم يكتمل تجهيز الملف":"لم يكتمل التحميل",ok?j.name():j.why).setAutoCancel(true).setContentIntent(open(ok?1:j.app()?2:0))
+  Notification.Builder n=note(DONE,ok?j.edit()?j.limit<0?"حُفظ الصوت":j.limit>0?"صار الملف أصغر":"حُفظ المقطع":"اكتمل التحميل":j.edit()?"لم يكتمل تجهيز الملف":"لم يكتمل التحميل",ok?j.name():j.why).setAutoCancel(true).setContentIntent(open(ok?1:j.app()?2:0))
    .setSmallIcon(ok?android.R.drawable.stat_sys_download_done:android.R.drawable.stat_notify_error);
   if(ok){
    int f=PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT;
