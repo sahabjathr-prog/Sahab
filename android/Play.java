@@ -24,7 +24,7 @@ public class Play extends Service{
 
  static void open(Context c,Track t){
   if(now!=null&&now.uri.equals(t.uri)&&mp!=null&&why.isEmpty())return;
-  close();app=c.getApplicationContext();now=t;why="";ready=false;wants=true;width=height=0;
+  drop();app=c.getApplicationContext();now=t;why="";ready=false;wants=true;width=height=0;
   speed=app.getSharedPreferences("local",0).getFloat("rate",1);
   mp=new MediaPlayer();MediaPlayer me=mp;
   try{
@@ -38,12 +38,43 @@ public class Play extends Service{
     if(wants)play();else tell();
    });
    mp.setOnSeekCompleteListener(m->{if(m!=mp)return;seeking=false;if(aim>=0){int a=aim;aim=-1;go(a);}else{state();tell();}});
-   mp.setOnCompletionListener(m->{if(m!=mp)return;wants=false;keep(true);state();tell();if(sleep==-1)sleep=0;});
-   mp.setOnErrorListener((m,a,b)->{if(m==mp)bad();return true;});
+   mp.setOnCompletionListener(m->{
+    if(m!=mp)return;
+    if(b>0){go(a);if(wants)play();return;}
+    wants=false;keep(true);boolean stop=sleep==-1;if(stop)sleep=0;
+    next=stop||app.getSharedPreferences("local",0).getInt("next",1)!=1?null:after(app,now);
+    // a video that is being watched gives a moment to say no
+    if(next!=null)main.postDelayed(on,now.sound()||now.heard||!Work.visible?0:5000);
+    state();tell();
+   });
+   mp.setOnErrorListener((m,x,y)->{if(m==mp)bad();return true;});
    mp.prepareAsync();
   }catch(Exception e){bad();}
   tell();
  }
+ /** What comes after this one in the list it was downloaded from; null when there is none. */
+ static Track next;
+ static Track follows;
+ static final Runnable on=()->{Track t=next;if(t==null)return;boolean h=now!=null&&now.heard;t.heard=h;follows=t;open(app,t);};
+ static void stay(){next=null;main.removeCallbacks(on);tell();}
+ static Track after(Context c,Track t){
+  try{
+   JSONArray a=new JSONArray(c.getSharedPreferences("local",0).getString("archive","[]"));JSONObject me=null,best=null;
+   for(int i=0;i<a.length();i++)if(a.getJSONObject(i).optString("uri").equals(t.uri.toString()))me=a.getJSONObject(i);
+   if(me==null||me.optString("list").isEmpty())return null;
+   for(int i=0;i<a.length();i++){
+    JSONObject o=a.getJSONObject(i);if(!o.optString("list").equals(me.optString("list"))||o.has("form")||o.optInt("place")<=me.optInt("place")||best!=null&&o.optInt("place")>=best.optInt("place"))continue;
+    String type;try{type=c.getContentResolver().getType(Uri.parse(o.optString("uri")));}catch(RuntimeException e){continue;}
+    if(type!=null&&type.startsWith(t.sound()?"audio":"video"))best=o;
+   }
+   if(best==null)return null;
+   Track n=new Track();n.uri=Uri.parse(best.optString("uri"));n.name=best.optString("name");n.type=c.getContentResolver().getType(n.uri);n.url=best.optString("url");n.item=best.optInt("item");n.length=best.optLong("length");return n;
+  }catch(JSONException e){return null;}
+ }
+ /** A part that is said again and again: from, to. b = 0 is none, a = -1 is not begun. */
+ static int a=-1,b;
+ static void part(int from,int to){a=from;b=to;main.removeCallbacks(again);if(to>0){if(at()<from||at()>=to)go(from);main.post(again);}tell();}
+ private static final Runnable again=new Runnable(){public void run(){if(b<=0)return;if(playing()&&!seeking&&at()>=b)go(a);main.postDelayed(this,40);}};
  private static void bad(){why="لا يستطيع مشغّل الجوال فتح هذا الملف.";ready=false;wants=false;if(mp!=null)mp.release();mp=null;tell();}
  static boolean playing(){return ready&&wants;}
  static int at(){try{return aim>=0?aim:ready?mp.getCurrentPosition():0;}catch(IllegalStateException e){return 0;}}
@@ -63,7 +94,7 @@ public class Play extends Service{
    mp.start();rate();
   }catch(IllegalStateException e){bad();return;}
   session();state();main.removeCallbacks(beat);main.postDelayed(beat,5000);
-  try{starting=true;app.startForegroundService(new Intent(app,Play.class));}catch(RuntimeException e){starting=false;}
+  if(self==null)try{starting=true;app.startForegroundService(new Intent(app,Play.class));}catch(RuntimeException e){starting=false;}
   tell();
  }
  static void pause(){
@@ -82,10 +113,14 @@ public class Play extends Service{
  private static final Runnable stuck=()->{seeking=false;aim=-1;};
  static void step(int ms){go(at()+ms);tell();}
  static void show(Surface s){surface=s;if(mp!=null&&now!=null&&!now.sound())try{mp.setSurface(s);}catch(RuntimeException ignored){}}
+ /** Lets go of the file alone; the service and the phone's controls stay for the one that follows. */
+ private static void drop(){
+  if(mp!=null){keep(false);mp.release();}
+  mp=null;now=null;next=null;ready=wants=seeking=false;aim=-1;why="";a=-1;b=0;main.removeCallbacks(beat);main.removeCallbacks(on);main.removeCallbacks(again);
+ }
  /** Forgets it: the page of a video was left, or the small bar was closed. */
  static void close(){
-  if(mp!=null){keep(false);mp.release();}
-  mp=null;now=null;ready=wants=seeking=false;aim=-1;why="";sleep(0);main.removeCallbacks(beat);
+  drop();sleep(0);
   if(app!=null){if(focus!=null)app.getSystemService(AudioManager.class).abandonAudioFocusRequest(focus);if(!starting)app.stopService(new Intent(app,Play.class));app.getSystemService(NotificationManager.class).cancel(2);}
   if(session!=null){session.release();session=null;}
   tell();
@@ -115,14 +150,14 @@ public class Play extends Service{
  static void sleep(int minutes){sleep=minutes;main.removeCallbacks(night);if(minutes>0)main.postDelayed(night,minutes*60000L);}
  // ---- the phone's own controls
  private static void session(){
-  if(session!=null)return;session=new MediaSession(app,"sahab");
+  if(session==null){
+  session=new MediaSession(app,"sahab");session.setActive(true);
   session.setCallback(new MediaSession.Callback(){
    public void onPlay(){play();}public void onPause(){pause();}public void onStop(){close();}
    public void onSeekTo(long p){go((int)p);tell();}public void onFastForward(){step(10000);}public void onRewind(){step(-10000);}
    public void onSkipToNext(){step(10000);}public void onSkipToPrevious(){step(-10000);}
-  },main);
+  },main);}
   session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,now.name).putString(MediaMetadata.METADATA_KEY_ARTIST,"سحاب").putLong(MediaMetadata.METADATA_KEY_DURATION,length()).build());
-  session.setActive(true);
  }
  private static Play self;
  private static void state(){

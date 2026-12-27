@@ -75,7 +75,7 @@ abstract class Look extends Activity {
  TextView label(String s,int size,int color){
   TextView t=new TextView(this);t.setTypeface(medium);t.setText(s);t.setTextColor(color);t.setTextSize(size);t.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);t.setPadding(dp(6),dp(5),dp(6),dp(5));return t;
  }
- static final int HOME=0,DOWN=1,BOX=2,TUNE=3,SUN=4,MOON=5,AUTO=6,BOLT=7,PLAY=8,SHARE=9,BIN=10,PEN=11,LINK=12,DOTS=13,CROSS=14,AGAIN=15,FLAG=16,OK=17,NOTE=18,PAGE=19,VOL=20,PAUSE=21,BACK=22,CC=23,TEXT=24,FULL=25,LOCK=26,FIND=27,COPY=28,FLOAT=29,EAR=30,SIZE=31,CAST=32;
+ static final int HOME=0,DOWN=1,BOX=2,TUNE=3,SUN=4,MOON=5,AUTO=6,BOLT=7,PLAY=8,SHARE=9,BIN=10,PEN=11,LINK=12,DOTS=13,CROSS=14,AGAIN=15,FLAG=16,OK=17,NOTE=18,PAGE=19,VOL=20,PAUSE=21,BACK=22,CC=23,TEXT=24,FULL=25,LOCK=26,FIND=27,COPY=28,FLOAT=29,EAR=30,SIZE=31,CAST=32,LOOP=33,SHOT=34,NEAR=35,PHONE=36,GET=37;
  Drawable symbol(int id){return symbol(id,id<4?24:21,Color.WHITE);}
  Drawable symbol(int id,int dps,int color){
   int size=dp(dps);
@@ -135,6 +135,16 @@ abstract class Look extends Activity {
     c.drawRoundRect(2.5f,4.5f,21.5f,19.5f,3,3,p);p.setStyle(Paint.Style.FILL);c.drawRoundRect(4.8f,11.2f,12.5f,17.2f,1.5f,1.5f,p);p.setStyle(Paint.Style.STROKE);break;
    case CAST:
     path.moveTo(3,8.5f);path.lineTo(3,7);path.quadTo(3,5,5,5);path.lineTo(19,5);path.quadTo(21,5,21,7);path.lineTo(21,17);path.quadTo(21,19,19,19);path.lineTo(14,19);c.drawArc(-6,10,12,28,-90,90,false,p);c.drawArc(-2,14,8,24,-90,90,false,p);c.drawCircle(3.4f,18.6f,.5f,p);break;
+   case LOOP:
+    path.moveTo(4,11);path.lineTo(4,9.5f);path.quadTo(4,6.5f,7,6.5f);path.lineTo(20,6.5f);path.moveTo(17,3.5f);path.lineTo(20,6.5f);path.lineTo(17,9.5f);path.moveTo(20,13);path.lineTo(20,14.5f);path.quadTo(20,17.5f,17,17.5f);path.lineTo(4,17.5f);path.moveTo(7,14.5f);path.lineTo(4,17.5f);path.lineTo(7,20.5f);break;
+   case SHOT:
+    path.moveTo(5,7);path.lineTo(8,7);path.lineTo(9.5f,4.8f);path.lineTo(14.5f,4.8f);path.lineTo(16,7);path.lineTo(19,7);path.quadTo(21.5f,7,21.5f,9.5f);path.lineTo(21.5f,17);path.quadTo(21.5f,19.5f,19,19.5f);path.lineTo(5,19.5f);path.quadTo(2.5f,19.5f,2.5f,17);path.lineTo(2.5f,9.5f);path.quadTo(2.5f,7,5,7);c.drawCircle(12,13,3.8f,p);break;
+   case NEAR:
+    for(int k=0;k<3;k++){float r=4.6f+k*4.6f;c.drawArc(12-r,19.5f-r,12+r,19.5f+r,-135,90,false,p);}c.drawCircle(12,19.2f,.7f,p);break;
+   case PHONE:
+    c.drawRoundRect(6.5f,2.5f,17.5f,21.5f,2.8f,2.8f,p);c.drawLine(11,18.5f,13,18.5f,p);break;
+   case GET:
+    path.moveTo(12,3.5f);path.lineTo(12,15);path.moveTo(7,10.5f);path.lineTo(12,15.5f);path.lineTo(17,10.5f);path.moveTo(4,20.5f);path.lineTo(20,20.5f);break;
    case EAR:
     path.moveTo(4,15);path.lineTo(4,12);c.drawArc(4,4,20,20,180,180,false,p);path.moveTo(20,12);path.lineTo(20,15);c.drawRoundRect(3.5f,14,8,20.5f,2,2,p);c.drawRoundRect(16,14,20.5f,20.5f,2,2,p);break;
    case SIZE:

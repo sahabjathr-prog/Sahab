@@ -227,6 +227,63 @@ public class ShotTest{
   }
   Assert.assertEquals(0,add.invoke(null,app,"content://x/2",0,"t",new byte[]{1,2,3,-1,50}));
  }
+ static java.lang.reflect.Method method(String c,String n)throws Exception{for(java.lang.reflect.Method m:Class.forName("app.sahab.video."+c).getDeclaredMethods())if(m.getName().equals(n)&&!m.isSynthetic()){m.setAccessible(true);return m;}throw new NoSuchMethodException(n);}
+ static void set(String c,String n,Object v)throws Exception{java.lang.reflect.Field f=field(Class.forName("app.sahab.video."+c),n);f.setAccessible(true);f.set(null,v);}
+ static Object item(String c,String name,String type,long size,long done)throws Exception{java.lang.reflect.Constructor<?> k=Class.forName("app.sahab.video."+c).getDeclaredConstructor();k.setAccessible(true);Object i=k.newInstance();for(Object[] p:new Object[][]{{"name",name},{"type",type},{"size",size}}){java.lang.reflect.Field f=field(i.getClass(),(String)p[0]);f.setAccessible(true);f.set(i,p[1]);}((java.util.concurrent.atomic.AtomicLong)get(i,"done")).set(done);return i;}
+ /** Real files over a real connection that is cut again and again. */
+ @Test(timeout=60000) public void carry()throws Exception{
+  File dir=java.nio.file.Files.createTempDirectory("carry").toFile();long[] sizes={5<<20|123,90<<20,1,0,2<<20};List<Object> items=new ArrayList<>();File[] from=new File[5],to=new File[5];Random rnd=new Random(3);
+  for(int i=0;i<5;i++){from[i]=new File(dir,"a"+i);to[i]=new File(dir,"b"+i);byte[] b=new byte[(int)sizes[i]];rnd.nextBytes(b);java.nio.file.Files.write(from[i].toPath(),b);items.add(item("Carry$Item","ملف "+i,"video/mp4",sizes[i],0));}
+  ClassLoader cl=Main.class.getClassLoader();Class<?> shelf=Class.forName("app.sahab.video.Carry$Shelf"),way=Class.forName("app.sahab.video.Carry$Way"),source=Class.forName("app.sahab.video.Carry$Source"),In=Class.forName("app.sahab.video.Carry$In"),Out=Class.forName("app.sahab.video.Carry$Out");
+  String[] say={null};int[] seen=new int[3];
+  Object s=java.lang.reflect.Proxy.newProxyInstance(cl,new Class[]{shelf},(p,m,a)->{switch(m.getName()){case "ask":seen[0]++;return say[0];case "open":return java.nio.channels.FileChannel.open(to[(Integer)a[0]].toPath(),java.nio.file.StandardOpenOption.CREATE,java.nio.file.StandardOpenOption.WRITE,java.nio.file.StandardOpenOption.TRUNCATE_EXISTING);case "done":seen[1]++;return null;case "lost":seen[2]++;return null;}return null;});
+  java.net.ServerSocket door=new java.net.ServerSocket(0,50,java.net.InetAddress.getLoopbackAddress());java.lang.reflect.Constructor<?> ci=In.getDeclaredConstructors()[0],co=Out.getDeclaredConstructors()[0];ci.setAccessible(true);co.setAccessible(true);Object in=ci.newInstance(door,"123456",s);
+  Set<java.net.Socket> open=java.util.concurrent.ConcurrentHashMap.newKeySet();boolean[] cut={false};
+  Object w=java.lang.reflect.Proxy.newProxyInstance(cl,new Class[]{way},(p,m,a)->{if(cut[0]&&Math.random()<.3)throw new java.net.ConnectException();java.net.Socket x=new java.net.Socket(door.getInetAddress(),door.getLocalPort());open.add(x);return x;}),src=java.lang.reflect.Proxy.newProxyInstance(cl,new Class[]{source},(p,m,a)->java.nio.channels.FileChannel.open(from[(Integer)a[0]].toPath()));
+  java.lang.reflect.Method run=method("Carry$Out","run");java.util.function.Function<String,Object> out=code->{try{for(Object i:items)((java.util.concurrent.atomic.AtomicLong)get(i,"done")).set(0);return co.newInstance(w,src,code,"أبي",items);}catch(Exception e){throw new RuntimeException(e);}};
+  long t=System.nanoTime();Assert.assertEquals("kept",run.invoke(out.apply("123456")));System.out.println("== carry "+97*1000/Math.max(1,(System.nanoTime()-t)/1000000)+" MB/s");
+  for(int i=0;i<5;i++)Assert.assertTrue(Arrays.equals(java.nio.file.Files.readAllBytes(from[i].toPath()),java.nio.file.Files.readAllBytes(to[i].toPath())));Assert.assertArrayEquals(new int[]{1,1,0},seen);
+  cut[0]=true;Thread k=new Thread(()->{Random r=new Random();for(int i=0;i<25;i++)try{Thread.sleep(40+r.nextInt(80));for(java.net.Socket x:open)if(r.nextInt(3)>0){open.remove(x);x.close();}}catch(Exception e){}cut[0]=false;});k.start();
+  Assert.assertEquals("kept",run.invoke(out.apply("123456")));for(int i=0;i<5;i++)Assert.assertTrue("after cuts "+i,Arrays.equals(java.nio.file.Files.readAllBytes(from[i].toPath()),java.nio.file.Files.readAllBytes(to[i].toPath())));Assert.assertEquals("asked once more only",2,seen[0]);Assert.assertEquals(2,seen[1]);cut[0]=false;k.join();
+  say[0]="no";Assert.assertEquals("no",run.invoke(out.apply("123456")));
+  Object bad=out.apply("999999");java.lang.reflect.Field f=Out.getDeclaredField("patience");f.setAccessible(true);f.set(bad,1_000_000_000L);String r=(String)run.invoke(bad);Assert.assertNotEquals("kept",r);Assert.assertEquals("never asked for a wrong number",3,seen[0]);
+  say[0]=null;Object stop=out.apply("123456");Thread q=new Thread(()->{try{while(!(Boolean)get(stop,"accepted"))Thread.sleep(2);Thread.sleep(20);method("Carry$Out","stop").invoke(stop);}catch(Exception e){}});q.start();r=(String)run.invoke(stop);Assert.assertTrue(r,r.equals("stop")||r.equals("kept"));if(r.equals("stop")){Thread.sleep(600);Assert.assertEquals(1,seen[2]);}
+  method("Carry$In","close").invoke(in);for(File x:dir.listFiles())x.delete();dir.delete();
+ }
+ /** The next of a list by itself, and a part again and again. */
+ @Test public void following()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();Robolectric.setupContentProvider(Fake.class,"fake");jobs().clear();play("close",new Class[0]);words(app);
+  String e="{\"uri\":\"content://fake/%d\",\"name\":\"الدرس %d\",\"url\":\"https://youtu.be/abcdefghij%d\",\"list\":\"L\",\"place\":%d}";
+  app.getSharedPreferences("local",0).edit().remove("places").putInt("mode",1).putString("archive","["+String.format(Locale.ROOT,e,4,3,4,2)+","+String.format(Locale.ROOT,e,3,2,3,1)+","+String.format(Locale.ROOT,e,1,1,1,0)+"]").commit();
+  watch(app,3,"video/mp4","x",90000);watch(app,4,"video/mp4","x",90000);Class<? extends Activity> W=(Class<? extends Activity>)Class.forName("app.sahab.video.Watch");
+  org.robolectric.android.controller.ActivityController<? extends Activity> c=Robolectric.buildActivity(W,watch(app,1,"video/mp4","الدرس 1",90000)).setup();Activity a=c.get();idleFor(600);View r=a.getWindow().getDecorView();
+  play("go",new Class[]{int.class},20000);idleFor(200);find(r,"تكرار مقطع").performClick();idleFor(4000);Assert.assertNotNull(find(r,"من 0:2"));find(r,"من 0:2").performClick();idleFor(300);shot(a,"play_loop",false);
+  for(int i=0;i<20;i++){idleFor(1000);int at=(Integer)play("at",new Class[0]);Assert.assertTrue("inside "+at,at>=19900&&at<25200);}
+  find(r,"يتكرر 0:2").performClick();idleFor(8000);Assert.assertTrue((Integer)play("at",new Class[0])>25200);
+  play("go",new Class[]{int.class},88000);idleFor(3500);shot(a,"play_next",false);Assert.assertNotNull(find(r,"التالي بعد"));Assert.assertNotNull(find(r,"الدرس 2"));idleFor(6000);
+  Assert.assertEquals("content://fake/3",get(get(null,"Play.now"),"uri").toString());Assert.assertNotNull(find(a.getWindow().getDecorView(),"الدرس 2"));Assert.assertNull(find(a.getWindow().getDecorView(),"التالي بعد"));Assert.assertEquals(true,play("playing",new Class[0]));
+  // the screen is off: no waiting
+  c.pause().stop();idle();play("go",new Class[]{int.class},88000);idleFor(3500);Assert.assertEquals("content://fake/4",get(get(null,"Play.now"),"uri").toString());Assert.assertEquals(true,play("playing",new Class[0]));
+  c.restart().start().resume();idle();Assert.assertNotNull(find(a.getWindow().getDecorView(),"الدرس 3"));play("go",new Class[]{int.class},88000);idleFor(9000);Assert.assertEquals("the last one stays",false,play("playing",new Class[0]));
+  a.finish();c.pause().stop().destroy();
+ }
+ @Test public void sending()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();Robolectric.setupContentProvider(Fake.class,"fake");jobs().clear();
+  app.getSharedPreferences("local",0).edit().putInt("mode",1).putString("archive","[{\"uri\":\"content://fake/1\",\"name\":\"شرح درس الكسور للصف الرابع\",\"url\":\"https://youtu.be/abcdefghijk\",\"size\":45678901,\"length\":725},{\"uri\":\"content://fake/2\",\"name\":\"سورة الملك\",\"url\":\"\",\"size\":9678901,\"length\":820}]").commit();
+  Shadows.shadowOf(app).grantPermissions("android.permission.NEARBY_WIFI_DEVICES","android.permission.BLUETOOTH_SCAN","android.permission.BLUETOOTH_ADVERTISE","android.permission.BLUETOOTH_CONNECT","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_COARSE_LOCATION");app.getSystemService(android.net.wifi.WifiManager.class).setWifiEnabled(true);
+  Activity m=open(1,1f);call(m,"select",int.class,1);wait(m,"شرح درس");find(m.getWindow().getDecorView(),"خيارات شرح").performClick();idle();View d=org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();find(d,"مشاركة").performClick();idle();shot(m,"send_share",true);find(org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView(),"إرسال إلى").performClick();idle();
+  Intent i=Shadows.shadowOf(m).getNextStartedActivity();while(i!=null&&(i.getComponent()==null||!i.getComponent().getClassName().endsWith("Send")))i=Shadows.shadowOf(m).getNextStartedActivity();Assert.assertNotNull(i);
+  Class<? extends Activity> W=(Class<? extends Activity>)Class.forName("app.sahab.video.Send");Activity a=Robolectric.buildActivity(W,i).setup().get();View r=a.getWindow().getDecorView();for(int k=0;k<60&&find(r,"أرسل")==null&&find(r,"اختر ما")==null;k++){Thread.sleep(50);idle();}idleFor(200);shot(a,"send_pick",false);
+  View g=find(r,"أرسل ملفًا");Assert.assertNotNull(g);
+  java.lang.reflect.Method draw=method("Send","draw");java.lang.reflect.Field pk=W.getDeclaredField("picking");pk.setAccessible(true);pk.set(a,false);method("Near","seek").invoke(null,app);idle();Assert.assertEquals(1,get(null,"Near.state"));
+  for(String[] n:new String[][]{{"111111","جوال أمي"},{"222222","Galaxy Tab A9"},{"333333","جوال خالد"}})method("Near","meet").invoke(null,n[0],n[1],null,0);idle();idleFor(400);shot(a,"send_find",false);Assert.assertNotNull(find(r,"أرسل إلى جوال خالد"));
+  List<Object> l=new ArrayList<>();l.add(item("Near$Thing","رحلة الشتاء إلى وادي رم","video/mp4",50331648,50331648));l.add(item("Near$Thing","شرح درس الكسور للصف الرابع","video/mp4",100663296,68451041));
+  set("Near","items",l);set("Near","other","جوال خالد");set("Near","speed",65011712L);set("Near","state",5);draw.invoke(a);idleFor(100);shot(a,"send_run",false);Assert.assertNotNull(find(r,"62"));
+  set("Near","took",2600L);set("Near","state",6);draw.invoke(a);idle();shot(a,"send_done",false);set("Near","state",7);set("Near","why","لم أصل إلى الجوال الآخر. تأكد أنه في صفحة «استلام» وأن الواي فاي مفتوح فيهما.");draw.invoke(a);idle();shot(a,"send_fail",false);set("Near","state",0);a.finish();
+  RuntimeEnvironment.setFontScale(1f);app.getSharedPreferences("local",0).edit().putInt("mode",2).commit();
+  a=Robolectric.buildActivity(W,new Intent(app,W).setAction("get")).setup().get();idle();Assert.assertEquals(2,get(null,"Near.state"));shot(a,"send_wait",false);
+  set("Near","items",l);set("Near","other","جوال أبي");set("Near","state",4);draw.invoke(a);idle();shot(a,"send_ask",false);set("Near","state",2);method("Near","end").invoke(null);a.finish();
+ }
  @Test public void reading()throws Exception{
   Application app=RuntimeEnvironment.getApplication();Robolectric.setupContentProvider(Fake.class,"fake");words(app);app.getSharedPreferences("local",0).edit().putInt("mode",1).putString("archive","[{\"uri\":\"content://fake/1\",\"name\":\"شرح\",\"url\":\"https://youtu.be/abcdefghijk\"}]").commit();
   Class<? extends Activity> R=(Class<? extends Activity>)Class.forName("app.sahab.video.Read");Intent i=watch(app,1,"video/mp4","شرح درس الكسور للصف الرابع",725000);
@@ -275,6 +332,7 @@ public class ShotTest{
   }
  }
  public static class Fake extends ContentProvider{
+  public ParcelFileDescriptor openFile(android.net.Uri u,String m)throws FileNotFoundException{try{File f=File.createTempFile("fake","");f.deleteOnExit();try(RandomAccessFile r=new RandomAccessFile(f,"rw")){r.setLength(u.toString().endsWith("2")?9678901:45678901);}return ParcelFileDescriptor.open(f,ParcelFileDescriptor.MODE_READ_ONLY);}catch(IOException e){throw new FileNotFoundException();}}
   public boolean onCreate(){return true;}public String getType(android.net.Uri u){return u.toString().endsWith("2")?"audio/mp4":"video/mp4";}
   public android.database.Cursor query(android.net.Uri u,String[] a,String b,String[] c,String d){return null;}
   public android.net.Uri insert(android.net.Uri u,ContentValues v){return null;}static int deleted;public int delete(android.net.Uri u,String a,String[] b){deleted++;return 1;}public int update(android.net.Uri u,ContentValues v,String a,String[] b){return 0;}

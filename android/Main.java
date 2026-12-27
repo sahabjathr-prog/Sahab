@@ -209,7 +209,7 @@ public class Main extends Look {
    BitmapFactory.Options opt=new BitmapFactory.Options();opt.inSampleSize=4;brand.setImageBitmap(BitmapFactory.decodeStream(in,null,opt));
   }catch(IOException ignored){}
   brand.setScaleType(ImageView.ScaleType.FIT_CENTER);brand.setPadding(dp(12),dp(6),dp(12),dp(6));card.addView(brand,-1,dp(90));
-  TextView news=label("5.1   مشغّل فيديو وصوت يتذكر مكانك، والنص يمشي مع الكلام. سحب للتقديم والصوت والإضاءة. نافذة صغيرة فوق التطبيقات، والصوت يكمل والشاشة مقفلة، وصورة مصغّرة عند تمرير الشريط، وطرق لعرض الفيديو، وعرضه على شاشة خارجية. وتضيف ملف ترجمة من جوالك وتضبط توقيته. وحفظ النص والترجمة وحدهما.\n\n5.0   قوائم التشغيل: الكل أو ما تختاره. صور وملفات. وترجمة داخل الفيديو، وبرق في السحابة ما دام التحميل يعمل.\n\n4.6   تحميل الصوت وحده. شريط تقدّم للتحديث ويكمل في الخلفية، وتقدّم لتجهيز المحرك والحفظ\n\n4.5   يبدأ التحميل فور المشاركة، وعدة روابط معًا، ويكمل ما انقطع. أرشيف بالصور مع حذف وتراجع. محرك يتحدّث وحده.\n\n4.3   يكمل التحميل بعد الخروج من سحاب، وزر للإلغاء\n\n4.2   محرك تحميل أحدث\n\n4.1   التحديث من داخل التطبيق",15,ink);
+  TextView news=label("5.2   إرسال من سحاب إلى سحاب مباشرة دون إنترنت. وتكرار مقطع، والتالي من القائمة وحده، وحفظ لقطة من الفيديو.\n\n5.1   مشغّل فيديو وصوت يتذكر مكانك، والنص يمشي مع الكلام. سحب للتقديم والصوت والإضاءة. نافذة صغيرة فوق التطبيقات، والصوت يكمل والشاشة مقفلة، وصورة مصغّرة عند تمرير الشريط، وطرق لعرض الفيديو، وعرضه على شاشة خارجية. وتضيف ملف ترجمة من جوالك وتضبط توقيته. وحفظ النص والترجمة وحدهما.\n\n5.0   قوائم التشغيل: الكل أو ما تختاره. صور وملفات. وترجمة داخل الفيديو، وبرق في السحابة ما دام التحميل يعمل.\n\n4.6   تحميل الصوت وحده. شريط تقدّم للتحديث ويكمل في الخلفية، وتقدّم لتجهيز المحرك والحفظ\n\n4.5   يبدأ التحميل فور المشاركة، وعدة روابط معًا، ويكمل ما انقطع. أرشيف بالصور مع حذف وتراجع. محرك يتحدّث وحده.\n\n4.3   يكمل التحميل بعد الخروج من سحاب، وزر للإلغاء\n\n4.2   محرك تحميل أحدث\n\n4.1   التحديث من داخل التطبيق",15,ink);
   news.setVisibility(8);news.setLineSpacing(dp(3),1);
   TextView more=button("ما الجديد   ▾",false,null);
   more.setOnClickListener(v->{boolean on=news.getVisibility()!=0;news.setVisibility(on?0:8);more.setText(on?"ما الجديد   ▴":"ما الجديد   ▾");});
@@ -250,7 +250,7 @@ public class Main extends Look {
     }
    }else if(j.state==Work.DONE){
     add(foot,button(j.words()?TEXT:PLAY,j.words()?"اقرأ":j.video()||j.type.startsWith("audio")?"تشغيل":"فتح",true,()->Main.this.view(j.uri,j.title,j.type,j.url,j.item,j.length)),1);
-    add(foot,button(SHARE,"مشاركة",false,()->open(j.uri,j.type,true)),1);
+    add(foot,button(SHARE,"مشاركة",false,()->share(j.uri,j.title,j.type)),1);
    }
    if(foot.getChildCount()>0)card.addView(foot);
    // shared out of a list: this one comes at once, the rest by a touch
@@ -367,9 +367,9 @@ public class Main extends Look {
   if(b.toString().equals(films)&&history.getChildCount()>0)return;
   films=b.toString();history.removeAllViews();
   if(n==0){
-   TextView t=label("ستظهر هنا ما تحمّله من فيديو وصوت وصور وملفات",15,ink);t.setGravity(Gravity.CENTER);t.setBackground(metal(false));t.setMinHeight(dp(92));add(history,t,0);return;
+   TextView t=label("ستظهر هنا ما تحمّله من فيديو وصوت وصور وملفات",15,ink);t.setGravity(Gravity.CENTER);t.setBackground(metal(false));t.setMinHeight(dp(92));add(history,t,0);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,dp(48));p.gravity=Gravity.CENTER_HORIZONTAL;p.topMargin=dp(8);history.addView(getButton(),p);return;
   }
-  TextView sum=label((mixed?n==1?"ملف واحد":n==2?"ملفان":n<=10?n+" ملفات":n+" ملف":count(n))+(size>0?"  ·  "+Engine.mb(size):""),14,night?0xffe4eefa:Color.WHITE);history.addView(sum);
+  TextView sum=label((mixed?n==1?"ملف واحد":n==2?"ملفان":n<=10?n+" ملفات":n+" ملف":count(n))+(size>0?"  ·  "+Engine.mb(size):""),14,night?0xffe4eefa:Color.WHITE);LinearLayout line=box(true);line.addView(sum,new LinearLayout.LayoutParams(0,-2,1));line.addView(getButton(),-2,dp(48));history.addView(line,-1,-2);
   for(Film f:all)if(!hidden.contains(f.uri.toString()))add(history,film(f),0);
  }
  View film(Film f){
@@ -387,7 +387,7 @@ public class Main extends Look {
   return new Swipe(card,()->remove(f));
  }
  void menu(Film f){
-  Sheet s=new Sheet(f.name).line(f.words()?TEXT:f.page()?PAGE:PLAY,f.words()?"قراءة":f.video()||f.sound()?"تشغيل":"فتح",ink,()->view(f)).line(SHARE,"مشاركة",ink,()->open(f.uri,f.type,true));
+  Sheet s=new Sheet(f.name).line(f.words()?TEXT:f.page()?PAGE:PLAY,f.words()?"قراءة":f.video()||f.sound()?"تشغيل":"فتح",ink,()->view(f)).line(SHARE,"مشاركة",ink,()->share(f.uri,f.name,f.type));
   if((f.video()||f.sound())&&!f.url.isEmpty()||Words.get(this,f.url.isEmpty()?f.uri.toString():f.url,f.item)!=null)s.line(TEXT,"الترجمة والنص",ink,()->{
    String key=f.url.isEmpty()?f.uri.toString():f.url;if(Words.get(this,key,f.item)!=null)startActivity(Read.of(this,f.uri,f.name,key,f.item));
    else{if(f.item==0)start(f.url,"text");else{Work.fetch(this,f.url,f.item,f.name);}select(0);}
@@ -466,6 +466,15 @@ public class Main extends Look {
    }
    return true;
   }
+ }
+ TextView getButton(){TextView t=button(GET,"استلام",false,()->startActivity(Send.get(this)));t.setContentDescription("استلام من جوال قريب");t.setPadding(dp(16),0,dp(16),0);return t;}
+ /** To a phone near by, or by any other app. */
+ void share(Uri uri,String name,String type){
+  Sheet s=new Sheet(name);LinearLayout l=box(true);
+  for(int k=0;k<2;k++){boolean near=k==0;LinearLayout b=box(false);b.setGravity(Gravity.CENTER);b.setBackground(metal(near));b.setPadding(dp(6),dp(14),dp(6),dp(14));b.setMinimumHeight(dp(128));int col=near?Color.WHITE:ink;
+   ImageView i=new ImageView(this);i.setImageDrawable(symbol(near?NEAR:SHARE,34,col));b.addView(i,dp(40),dp(40));TextView t=label(near?"جوال قريب":"تطبيق آخر",17,col);t.setTypeface(bold);t.setGravity(Gravity.CENTER);b.addView(t,-2,-2);TextView d=label(near?"فيه سحاب":"واتساب وغيره",13,near?0xffffffff:secondary());d.setGravity(Gravity.CENTER);d.setPadding(0,0,0,0);b.addView(d,-2,-2);
+   b.setContentDescription(near?"إرسال إلى جوال قريب فيه سحاب":"مشاركة بتطبيق آخر");b.setOnClickListener(v->{s.dismiss();if(near)startActivity(Send.of(this,uri));else open(uri,type,true);});add(l,b,1);}
+  s.view(l).show();
  }
  /** Where a saved thing opens: the player, the reader, or another app. */
  static Intent show(Context c,Uri uri,String name,String type,String url,int item,long length){
@@ -550,7 +559,7 @@ public class Main extends Look {
   LinearLayout look=group("المظهر والحركة");
   pick(look,"mode","المظهر",new Drawable[]{symbol(AUTO),symbol(SUN),symbol(MOON)},new String[]{"تلقائي","صباحي","مسائي"},0,()->clock.postDelayed(this::render,fx?320:0));
   toggle(look,"motion","حركة السحب");toggle(look,"fx","المؤثرات البصرية");
-  LinearLayout play=group("المشغّل");toggle(play,"behind","الفيديو يكمل صوتًا عند قفل الشاشة");toggle(play,"float","نافذة صغيرة عند الخروج من سحاب");
+  LinearLayout play=group("المشغّل");toggle(play,"behind","الفيديو يكمل صوتًا عند قفل الشاشة");toggle(play,"next","التالي من القائمة يبدأ وحده");toggle(play,"float","نافذة صغيرة عند الخروج من سحاب");
   LinearLayout up=group("تحديثات سحاب");
   toggle(up,"auto","فحص يومي عند فتح التطبيق");toggle(up,"wifi","تنزيل التحديث عبر Wi-Fi فقط");
   updateBox=box(false);updateShape="";up.addView(updateBox);

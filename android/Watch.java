@@ -54,6 +54,25 @@ public class Watch extends Look{
   try{t.show();}catch(RuntimeException e){snack("تعذّر العرض على هذه الشاشة.",null,null,null);return;}
   tv=t;if(full)full(false);controls();asked="";sync();
  }
+ /** The picture that stands there now, kept as a photograph. */
+ void shot(){
+  TextureView from=tv!=null&&tv.face!=null?tv.view:video;if(from==null||!Play.ready||!from.isAvailable()){snack("لم تظهر الصورة بعد.",null,null,null);return;}
+  Bitmap b=null;int w=Play.width>0?Play.width:from.getWidth(),h=Play.height>0?Play.height:from.getHeight();
+  try{b=from.getBitmap(w,h);}catch(RuntimeException|OutOfMemoryError e){}
+  if(b==null){snack("تعذّر حفظ اللقطة.",null,null,null);return;}
+  Bitmap pic=b;String name=track.name+" "+time(Play.at()/1000).replace(':','.');Play.Track t=track;
+  new Thread(()->{
+   android.net.Uri u=null;ContentResolver cr=getContentResolver();
+   try{
+    ContentValues v=new ContentValues();v.put("_display_name",Work.file(name)+".jpg");v.put("mime_type","image/jpeg");v.put("relative_path","Pictures/Sahab");v.put("is_pending",1);
+    u=cr.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,v);
+    try(java.io.OutputStream o=cr.openOutputStream(u)){if(!pic.compress(Bitmap.CompressFormat.JPEG,94,o))throw new java.io.IOException();}
+    v.clear();v.put("is_pending",0);cr.update(u,v,null,null);
+    Work.record(this,new org.json.JSONObject().put("uri",u.toString()).put("name",name).put("url","").put("time",System.currentTimeMillis()));
+    android.net.Uri at=u;runOnUiThread(()->{if(!isDestroyed())snack("حُفظت اللقطة.","مشاركة",()->startActivity(Work.send(at,"image/jpeg")),null);});
+   }catch(Exception e){if(u!=null)cr.delete(u,null,null);runOnUiThread(()->{if(!isDestroyed())snack("تعذّر حفظ اللقطة.",null,null,null);});}
+  }).start();
+ }
  /** To which of the two screens the picture goes. */
  void aim(){Play.show(tv!=null&&tv.face!=null?tv.face:face);}
  class Television extends android.app.Presentation{
@@ -277,8 +296,8 @@ public class Watch extends Look{
  void controls(){
   over.removeAllViews();while(panels.size()>1)panels.remove(1);if(small())return;
   if(!full){
-   int n=tv!=null?0:1;for(int i:tv!=null?new int[]{CAST}:new int[]{CAST,EAR,FLOAT}){if(i==FLOAT&&!floats())continue;
-    ImageView b=corner(i,i==CAST?tv!=null?"إيقاف العرض على الشاشة الخارجية":"العرض على شاشة خارجية":i==EAR?"متابعة الصوت فقط":"نافذة صغيرة",i==CAST?this::cast:i==EAR?this::heard:this::window);b.setImageDrawable(symbol(i,20,tv!=null?0xffff8a3c:Color.WHITE));b.setBackground(round(0x66000000,14));
+   int n=tv!=null?0:1;for(int i:tv!=null?new int[]{CAST}:new int[]{CAST,EAR,FLOAT,SHOT}){if(i==FLOAT&&!floats())continue;
+    ImageView b=corner(i,i==CAST?tv!=null?"إيقاف العرض على الشاشة الخارجية":"العرض على شاشة خارجية":i==EAR?"متابعة الصوت فقط":i==SHOT?"حفظ لقطة":"نافذة صغيرة",i==CAST?this::cast:i==EAR?this::heard:i==SHOT?this::shot:this::window);b.setImageDrawable(symbol(i,20,tv!=null?0xffff8a3c:Color.WHITE));b.setBackground(round(0x66000000,14));
     FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.LEFT);p.setMargins(dp(6+54*n++),dp(6),0,0);over.addView(b,p);}
    ImageView f=corner(FULL,"ملء الشاشة",()->full(true));f.setImageDrawable(symbol(FULL,20,Color.WHITE));f.setBackground(round(0x66000000,14));if(tv!=null){f.setVisibility(8);TextView t=label("يُعرض على "+tv.getDisplay().getName(),16,Color.WHITE);t.setTypeface(bold);t.setGravity(Gravity.CENTER);t.setMaxLines(2);t.setPadding(dp(20),dp(60),dp(20),dp(10));t.setBackgroundColor(0xff0b1626);over.addView(t,0,new FrameLayout.LayoutParams(-1,-1));}FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.LEFT);p.setMargins(dp(6),dp(6),0,0);over.addView(f,p);return;}
   if(locked){
@@ -289,7 +308,7 @@ public class Watch extends Look{
   LinearLayout head=top(track.name);
   boolean slim=stage.getWidth()<dp(600);LinearLayout tools=slim?box(true):head;
   if(floats())tools.addView(white(FLOAT,"نافذة صغيرة",this::window),dp(48),dp(48));tools.addView(white(CAST,"العرض على شاشة خارجية",this::cast),dp(48),dp(48));tools.addView(white(EAR,"متابعة الصوت فقط",this::heard),dp(48),dp(48));
-  tools.addView(white(SIZE,"طريقة العرض",()->{sizes=!sizes;show(true);}),dp(48),dp(48));
+  tools.addView(white(SHOT,"حفظ لقطة",this::shot),dp(48),dp(48));tools.addView(white(SIZE,"طريقة العرض",()->{sizes=!sizes;show(true);}),dp(48),dp(48));
   ImageView lock=corner(LOCK,"قفل اللمس",()->{locked=true;show(true);});lock.setImageDrawable(symbol(LOCK,22,Color.WHITE));head.addView(lock,dp(48),dp(48));l.addView(head,-1,-2);if(slim){tools.setGravity(Gravity.CENTER);l.addView(tools,-1,-2);}
   if(sizes){LinearLayout s=seg(SHAPES,SAY,shape,i->{shape=i;prefs.edit().putInt("shape",i).apply();zoom=1;panX=panY=0;place();show(shown);tip(SIZE,SAY[i],-1);});LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(Math.min(dp(430),stage.getWidth()>0?stage.getWidth()-dp(60):dp(430)),-2);q.gravity=Gravity.CENTER_HORIZONTAL;q.topMargin=dp(6);l.addView(s,q);}
   l.addView(new Space(this),new LinearLayout.LayoutParams(-1,0,1));Panel p=new Panel();p.dark=true;l.addView(p.view(false),-1,-2);
@@ -301,7 +320,7 @@ public class Watch extends Look{
 
  /** The bar of the time and the five buttons under it. */
  class Panel{
-  boolean dark;SeekBar bar;TextView from,to,rate;ImageView play,text;
+  boolean dark;SeekBar bar;TextView from,to,rate,loop;ImageView play,text;
   int color(){return dark?Color.WHITE:ink;}
   View view(boolean sound){
    LinearLayout l=box(false);bar=new SeekBar(Watch.this);bar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);bar.setMax(1000);bar.setContentDescription("مكان التشغيل");
@@ -315,7 +334,8 @@ public class Watch extends Look{
     public void onProgressChanged(SeekBar b,int v,boolean user){if(user){int at=(int)(v*(long)Play.length()/1000);from.setText(time(at/1000));if(dragging&&peek!=null)peek.at(b,at);else if(!dragging)Play.go(at);}}
    });
    l.addView(bar,-1,dp(46));
-   LinearLayout t=box(true);t.setPadding(dp(10),0,dp(10),0);from=label("0:00",13,dark?Color.WHITE:secondary());to=label("",13,dark?Color.WHITE:secondary());to.setGravity(Gravity.LEFT);for(TextView x:new TextView[]{from,to}){x.setPadding(0,0,0,0);t.addView(x,new LinearLayout.LayoutParams(0,-2,1));}l.addView(t,-1,-2);
+   LinearLayout t=box(true);t.setPadding(dp(10),0,dp(10),0);from=label("0:00",13,dark?Color.WHITE:secondary());to=label("",13,dark?Color.WHITE:secondary());to.setGravity(Gravity.LEFT);loop=label("",13,dark?Color.WHITE:secondary());loop.setGravity(Gravity.CENTER);loop.setPadding(dp(12),0,dp(12),0);loop.setCompoundDrawablePadding(dp(6));loop.setBackground(touch());loop.setOnClickListener(v->{part();if(full)show(true);});
+   for(TextView x:new TextView[]{from,loop,to}){if(x!=loop)x.setPadding(0,0,0,0);t.addView(x,x==loop?new LinearLayout.LayoutParams(-2,dp(48)):new LinearLayout.LayoutParams(0,-2,1));}l.addView(t,-1,-2);
    LinearLayout row=box(true);
    rate=word("","سرعة التشغيل",()->{float[] s={1,1.25f,1.5f,2,.75f};int k=0;for(int i=0;i<s.length;i++)if(Math.abs(s[i]-Play.speed)<.01f)k=i+1;Play.speed(s[k%s.length],true);});
    cell(row,rate,1);cell(row,word("-10","رجوع 10 ثوانٍ",()->Play.step(-10000)),1);
@@ -328,10 +348,32 @@ public class Watch extends Look{
   TextView word(String s,String name,Runnable run){TextView t=label(s,17,color());t.setTypeface(bold);t.setGravity(Gravity.CENTER);t.setPadding(0,0,0,0);t.setTextDirection(View.TEXT_DIRECTION_LTR);t.setMaxLines(1);t.setAutoSizeTextTypeUniformWithConfiguration(10,18,1,2);t.setContentDescription(name);t.setBackground(touch());t.setOnClickListener(v->{run.run();if(full)show(true);});return t;}
   void sync(int at,int all){
    if(!dragging){bar.setProgress(all>0?(int)(at*1000L/all):0);from.setText(time(at/1000));}
-   to.setText(all>0?time(all/1000):"");String r=(Play.speed+"").replaceAll("\\.0$","")+"×";if(!r.contentEquals(rate.getText())){rate.setText(r);rate.setContentDescription("سرعة التشغيل "+r);}
+   to.setText(all>0?time(all/1000):"");
+   boolean lit=Play.a>=0;String say=!lit?"":Play.b<=0?"من "+time(Play.a/1000)+"، المس عند النهاية":"يتكرر "+time(Play.a/1000)+" – "+time(Play.b/1000);
+   if(!say.equals(loop.getTag())){loop.setTag(say);loop.setText(say);int col=lit?dark?0xffff9a55:orange:dark?Color.WHITE:secondary();loop.setTextColor(col);loop.setCompoundDrawables(null,null,symbol(LOOP,20,col),null);loop.setContentDescription(!lit?"تكرار مقطع: المس عند بدايته":Play.b<=0?say:say+"، المس لإيقافه");}String r=(Play.speed+"").replaceAll("\\.0$","")+"×";if(!r.contentEquals(rate.getText())){rate.setText(r);rate.setContentDescription("سرعة التشغيل "+r);}
    boolean on=Play.playing();if(!Boolean.valueOf(on).equals(play.getTag())){play.setTag(on);play.setImageDrawable(symbol(on?PAUSE:PLAY,28,Color.WHITE));play.setContentDescription(on?"إيقاف":"تشغيل");}
    text.setImageDrawable(symbol(CC,24,cc?accent:dark?Color.WHITE:secondary()));text.setSelected(cc);if(words!=null&&!track.sound())text.setVisibility(0);
   }
+ }
+ /** First touch: here it begins. Second: here it ends, and it is repeated. Third: no more. */
+ void part(){
+  if(!Play.ready)return;
+  if(Play.a<0)Play.part(Play.at(),0);
+  else if(Play.b<=0){int at=Play.at();if(at<Play.a+700)Play.part(-1,0);else{Play.part(Play.a,at);if(!Play.playing())Play.play();}}
+  else Play.part(-1,0);
+ }
+ // ---- the one that follows
+ LinearLayout after;TextView soon;Play.Track shows;long due;
+ void after(){
+  Play.Track n=Play.next;
+  if(n==null||small()||track.sound()){if(after!=null){stage.removeView(after);after=null;shows=null;}return;}
+  if(shows!=n||after==null||after.getParent()!=stage){
+   if(after!=null)stage.removeView(after);if(shows!=n)due=SystemClock.uptimeMillis()+5000;shows=n;after=box(false);GradientDrawable g=round(0xf2203250,22);g.setStroke(dp(1),0x66d9ebff);after.setBackground(g);after.setElevation(dp(12));after.setPadding(dp(14),dp(10),dp(14),dp(12));after.setClickable(true);
+   soon=label("",14,0xffcfe0f4);after.addView(soon,-1,-2);TextView t=label(n.name,17,Color.WHITE);t.setTypeface(bold);t.setMaxLines(2);t.setEllipsize(android.text.TextUtils.TruncateAt.END);after.addView(t,-1,-2);
+   LinearLayout l=box(true);add(l,button(PLAY,"الآن",true,()->{Play.main.removeCallbacks(Play.on);Play.on.run();}),1);add(l,button("ابقَ هنا",false,Play::stay),1);after.addView(l,-1,-2);
+   FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(Math.min(dp(380),Math.max(dp(260),stage.getWidth()-dp(28))),-2,Gravity.CENTER);if(!full&&room!=null){p.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;p.topMargin=area.getPaddingTop()+room.getTop()+dp(16);}stage.addView(after,p);
+  }
+  soon.setText("التالي بعد "+Math.max(1,(due-SystemClock.uptimeMillis()+999)/1000)+" ث");
  }
  // ---- the words under it
  EditText find;List<Integer> rows=new ArrayList<>();
@@ -367,7 +409,8 @@ public class Watch extends Look{
     boolean on=k==line;b.setTypeface(on?bold:medium);b.setTextColor(on?ink:secondary());l.setBackground(on?round(0x33ff720d,14):touch());return l;
    }
   });
-  list.setOnItemClickListener((p,v,i,id)->{touched=0;Play.go(words.from[(int)id]);if(!Play.playing())Play.play();sync();});
+  list.setOnItemClickListener((p,v,i,id)->{touched=0;if(Play.a>=0)Play.part(-1,0);Play.go(words.from[(int)id]);if(!Play.playing())Play.play();sync();});
+  list.setOnItemLongClickListener((p,v,i,id)->{int k=(int)id;touched=0;Play.part(words.from[k],Math.max(words.to[k],words.from[k]+800));if(!Play.playing())Play.play();sync();return true;}); // held: this line again and again
   list.setOnTouchListener((v,e)->{touched=SystemClock.uptimeMillis();return false;});
   all.addView(list,new LinearLayout.LayoutParams(-1,0,1));
   find.addTextChangedListener(new android.text.TextWatcher(){
@@ -385,6 +428,11 @@ public class Watch extends Look{
    if(j==null&&"on".equals(wait.getTag())){wait.setTag(null);Words w=Words.get(this,key(),track.item);if(w!=null)fresh();else wait.setText("أحضر النص والترجمة");}
    else if(j!=null&&wait!=null){wait.setTag(j.state==Work.FAIL?null:"on");wait.setText(j.state==Work.FAIL?j.why+"  أعد المحاولة":"يحضر النص…");}
   }
+  if(!mine()&&Play.now!=null&&Play.follows==Play.now){ // the next of the list began by itself
+   Play.Track t=Play.now;boolean h=t.heard;setIntent(Main.show(this,t.uri,t.name,t.type,t.url,t.item,t.length));take(getIntent());Play.now.heard=h;lastW=0;asked="";
+   if(peek!=null){peek.end();peek=null;}if(small()){stage.post(this::place);}else render();return;
+  }
+  after();
   if(!mine()){if(small()){finishing=true;finish();return;}if(Play.now==null&&!isFinishing()&&track.sound())finish();return;}
   if(!Play.why.isEmpty()&&stage.getTag()==null){
    stage.setTag("x");String w=Play.why;snack(w,"تطبيق آخر",()->{try{startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(track.uri,track.type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));}catch(Exception e){}},null);
