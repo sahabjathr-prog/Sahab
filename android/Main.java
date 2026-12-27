@@ -470,7 +470,7 @@ public class Main extends Archive {
   settings=box(false);add(root,settings,0);
   LinearLayout speed=group("التحميل");
   pick(speed,"speed","السرعة",new Drawable[]{signs(BOLT,1,Color.WHITE),signs(BOLT,2,Color.WHITE),signs(BOLT,3,Color.WHITE)},new String[]{"عادية","سريعة","أسرع"},1,()->{});
-  pick(speed,"now","عند المشاركة",new Object[]{"يسألني","فورًا"},new String[]{"يسألني ماذا أريد","يبدأ التحميل فورًا"},1,()->{});toggle(speed,"subs","ترجمة داخل الفيديو إن وُجدت",0);
+  pick(speed,"now","عند المشاركة",new Object[]{"يسألني","فورًا"},new String[]{"يسألني ماذا أريد","يبدأ التحميل فورًا"},0,()->{});toggle(speed,"subs","ترجمة داخل الفيديو إن وُجدت",0);
   LinearLayout look=group("المظهر والحركة");
   pick(look,"mode","المظهر",new Drawable[]{symbol(AUTO),symbol(SUN),symbol(MOON)},new String[]{"تلقائي","صباحي","مسائي"},0,()->clock.postDelayed(this::render,fx?320:0));
   toggle(look,"motion","حركة السحب");toggle(look,"fx","المؤثرات البصرية");

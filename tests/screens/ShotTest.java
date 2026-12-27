@@ -78,7 +78,7 @@ public class ShotTest{
  }
  @Test public void queue()throws Exception{ // no engine here: the download must end with a reason, a notification, and stay to be tried again
   jobs().clear();Application app=RuntimeEnvironment.getApplication();set("visible",false);set("running",false);
-  app.getSharedPreferences("local",0).edit().putBoolean("asked",true).commit();
+  app.getSharedPreferences("local",0).edit().putBoolean("asked",true).putInt("now",1).commit();
   Intent in=new Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT,"شاهد هذا https://example.com/v/1، رائع");
   Activity sh=Robolectric.buildActivity((Class<? extends Activity>)Class.forName("app.sahab.video.Share"),in).create().get();
   Assert.assertTrue(sh.isFinishing());Assert.assertEquals(1,jobs().size());Assert.assertNotNull(Shadows.shadowOf(app).getNextStartedService());
@@ -370,7 +370,7 @@ public class ShotTest{
   find(r,"اختر").performClick();idle();shot(a,"want_choose_"+mode,true);org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss();}
   find(r,"حمّل 12").performClick();idle();Assert.assertEquals(12,jobs().size());for(Object x:jobs())Assert.assertEquals(true,get(x,"file"));
   // shared
-  jobs().clear();app.getSharedPreferences("local",0).edit().putInt("now",0).commit();Activity s=Robolectric.buildActivity((Class<? extends Activity>)Class.forName("app.sahab.video.Ask"),new Intent().putExtra("link","https://youtu.be/abcdefghijk")).setup().get();idle();shot(a,"want_share",true);
+  jobs().clear();app.getSharedPreferences("local",0).edit().remove("now").commit();Robolectric.buildActivity((Class<? extends Activity>)Class.forName("app.sahab.video.Share"),new Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT,"https://youtu.be/abcdefghijk")).create();Intent to=Shadows.shadowOf(app).getNextStartedActivity();while(to!=null&&!to.getComponent().getClassName().endsWith(".Ask"))to=Shadows.shadowOf(app).getNextStartedActivity();Assert.assertNotNull("asked by default",to);Assert.assertEquals(0,jobs().size());Activity s=Robolectric.buildActivity((Class<? extends Activity>)Class.forName("app.sahab.video.Ask"),new Intent().putExtra("link","https://youtu.be/abcdefghijk")).setup().get();idle();shot(a,"want_share",true);
   find(org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView(),"صوت").performClick();idle();Assert.assertEquals("audio",get(jobs().get(0),"q"));Assert.assertTrue(s.isFinishing());jobs().clear();app.getSharedPreferences("local",0).edit().putInt("now",1).putInt("kind",0).commit();
  }
  static void set0(Object o,String n,Object v)throws Exception{java.lang.reflect.Field f=field(o.getClass(),n);f.setAccessible(true);f.set(o,v);}

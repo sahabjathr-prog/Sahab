@@ -4,7 +4,7 @@ import android.content.*;
 import android.os.*;
 import android.widget.Toast;
 
-/** «مشاركة ← سحاب» in any app: the download starts at once and the person stays where they are, or `Ask` asks what is wanted. */
+/** «مشاركة ← سحاب» in any app: `Ask` asks what is wanted, or (as set) the download starts at once; the person stays where they are. */
 public class Share extends Activity {
  public void onCreate(Bundle b){
   super.onCreate(b);
@@ -12,7 +12,7 @@ public class Share extends Activity {
   java.util.List<String> all=Engine.links(getIntent().getStringExtra(Intent.EXTRA_TEXT));String link=all.isEmpty()?null:String.join(" ",all);
   boolean first=Build.VERSION.SDK_INT>=33&&!p.getBoolean("asked",false)&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0;
   if(link==null)Toast.makeText(this,"لم أجد رابطًا فيما شاركته.",Toast.LENGTH_LONG).show();
-  else if(p.getInt("now",1)==0)startActivity(new Intent(this,Ask.class).putExtra("link",link));
+  else if(p.getInt("now",0)==0)startActivity(new Intent(this,Ask.class).putExtra("link",link));
   else if(first) // the app opens once, to ask for notifications
    startActivity(new Intent(this,Main.class).setAction("add").putExtra("link",link).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP));
   else go(this,link,Main.quality(p));
