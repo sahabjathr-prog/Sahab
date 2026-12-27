@@ -21,7 +21,7 @@ public class Send extends Look{
  boolean sending(){return "send".equals(getIntent().getAction());}
  void first(boolean fresh){
   if(getIntent().getAction()==null||Near.busy())return;
-  if(sending()){picking=fresh||Near.state!=Near.FIND;String f=getIntent().getStringExtra("first");if(fresh){on.clear();if(f!=null)on.add(f);}load();}
+  if(sending()){picking=fresh||Near.state!=Near.FIND;String f=getIntent().getStringExtra("first");if(fresh){on.clear();if(f!=null)on.add(f);String[] more=getIntent().getStringArrayExtra("all");if(more!=null)on.addAll(Arrays.asList(more));}load();}
   else{picking=false;if(rights())Near.receive(this);}
  }
  /** True when nothing has to be asked first. */

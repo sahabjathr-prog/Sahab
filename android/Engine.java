@@ -43,6 +43,7 @@ class Engine {
    case "app":return "تعذّر تنزيل التحديث.";
    case "words":return "لا يوجد نص مكتوب لهذا الفيديو في موقعه.";
    case "mute":return "لا يوجد صوت في هذا الفيديو.";
+   case "files":return "لم أجد ملفات في هذه الصفحة. بعض الصفحات لا تُظهر ملفاتها إلا بعد الدخول.";
    case "link":return "لم أجد في هذا الرابط شيئًا يُحمَّل.";
    default:return "تعذّر جلب الفيديو من هذا الموقع.";
   }
@@ -290,14 +291,14 @@ class Engine {
   picture(job,j.optString("thumbnail"));
  }
  static void picture(Work.Job job,String pic){
-  if(!pic.startsWith("https://"))return;
-  new Thread(()->{
-   try{
-    byte[] b=get(pic,4<<20);BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
-    BitmapFactory.decodeByteArray(b,0,b.length,o);
-    o.inSampleSize=Math.max(1,Math.min(o.outWidth,o.outHeight)/240);o.inJustDecodeBounds=false;
-    job.pic=BitmapFactory.decodeByteArray(b,0,b.length,o);Work.changed();
-   }catch(Throwable ignored){}
-  }).start();
+  if(pic.startsWith("https://"))new Thread(()->{Bitmap b=small(pic);if(b!=null){job.pic=b;Work.changed();}}).start();
+ }
+ /** A picture from the net, no larger than a card needs. */
+ static Bitmap small(String pic){
+  try{
+   byte[] b=get(pic,4<<20);BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
+   BitmapFactory.decodeByteArray(b,0,b.length,o);
+   o.inSampleSize=Math.max(1,Math.min(o.outWidth,o.outHeight)/240);o.inJustDecodeBounds=false;return BitmapFactory.decodeByteArray(b,0,b.length,o);
+  }catch(Throwable e){return null;}
  }
 }

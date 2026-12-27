@@ -22,7 +22,7 @@ public class Work extends Service {
   /** For the words alone (q "text"): which language, and what to make of them: txt, srt, or nothing but keeping them for the player. */
   String lang="",form="";
   /** Which list it came from and its place there, so that the player can go on to the next. */
-  String list="";int place;
+  String list="",listed="";int place;/** Which of a short list are marked, while its card is on the page. */boolean[] on;
   volatile boolean cancelled;java.lang.Process process;
   void say(String s){line=s;changed();}
   /** The app's own update: it goes through the same list, but is shown in the settings. */
@@ -50,7 +50,7 @@ public class Work extends Service {
    for(int i=0;i<a.length();i++){
     JSONObject o=a.getJSONObject(i);Job j=new Job();
     j.id=o.getString("id");j.url=o.getString("url");j.q=o.getString("q");j.title=o.optString("title");
-    j.kind=o.optString("kind");j.item=o.optInt("item");j.file=o.optBoolean("file");j.choice=o.optJSONArray("choice");j.lang=o.optString("lang");j.form=o.optString("form");j.list=o.optString("list");j.place=o.optInt("place");j.length=o.optLong("length");
+    j.kind=o.optString("kind");j.item=o.optInt("item");j.file=o.optBoolean("file");j.choice=o.optJSONArray("choice");j.lang=o.optString("lang");j.form=o.optString("form");j.list=o.optString("list");j.listed=o.optString("listed");j.place=o.optInt("place");j.length=o.optLong("length");
     j.state=FAIL.equals(o.optString("state"))?FAIL:j.choice!=null?ASK:WAIT;j.why=Engine.why(j.kind);
     jobs.add(j);
    }
@@ -62,7 +62,7 @@ public class Work extends Service {
  }
  static synchronized void keep(Context c){
   JSONArray a=new JSONArray();
-  try{for(Job j:jobs)if(j.state!=DONE)a.put(new JSONObject().put("id",j.id).put("url",j.url).put("q",j.q).put("title",j.title).put("kind",j.kind).put("state",j.state).put("item",j.item).put("file",j.file).put("length",j.length).put("choice",j.choice).put("lang",j.lang).put("form",j.form).put("list",j.list).put("place",j.place));}catch(JSONException ignored){}
+  try{for(Job j:jobs)if(j.state!=DONE)a.put(new JSONObject().put("id",j.id).put("url",j.url).put("q",j.q).put("title",j.title).put("kind",j.kind).put("state",j.state).put("item",j.item).put("file",j.file).put("length",j.length).put("choice",j.choice).put("lang",j.lang).put("form",j.form).put("list",j.list).put("listed",j.listed).put("place",j.place));}catch(JSONException ignored){}
   c.getSharedPreferences("local",0).edit().putString("queue",a.toString()).commit();
  }
  static Job find(String id){for(Job j:jobs)if(j.id.equals(id))return j;return null;}
@@ -94,7 +94,7 @@ public class Work extends Service {
   for(JSONObject o:chosen){
    Job j=fresh();j.url=o.optString("url");j.item=o.optInt("item");j.file=o.optBoolean("file");j.q=list.q;if(j.words()){j.lang="best";j.form="txt";}j.length=o.optLong("length");
    j.title=o.optString("title");if(j.title.isEmpty())j.title=chosen.size()>1?list.title+" "+(all.size()+1):list.title;
-   if(list.choice!=null&&list.choice.length()>1){j.list=list.url;for(int k=0;k<list.choice.length();k++)if(list.choice.opt(k)==o)j.place=k;}
+   if(list.choice!=null&&list.choice.length()>1){j.list=list.url;j.listed=list.title;for(int k=0;k<list.choice.length();k++)if(list.choice.opt(k)==o)j.place=k;}
    boolean twice=false;for(Job x:jobs)twice|=x.url.equals(j.url)&&x.item==j.item&&x.q.equals(j.q)&&(x.state==WAIT||x.state==RUN);
    if(!twice)all.add(j);
   }
@@ -290,10 +290,15 @@ public class Work extends Service {
    v.clear();v.put("is_pending",0);cr.update(item,v,null,null);
    j.size=total;
   }catch(Throwable e){try{cr.delete(item,null,null);}catch(Exception ignored){}throw e;}
-  record(this,new JSONObject().put("uri",item.toString()).put("name",name).put("url",j.url).put("item",j.item).put("file",j.file).put("sound",j.sound()).put("time",System.currentTimeMillis()).put("size",j.size).put("length",j.length).put("list",j.list).put("place",j.place));
+  JSONObject entry=new JSONObject().put("uri",item.toString()).put("name",name).put("url",j.url).put("item",j.item).put("file",j.file).put("sound",j.sound()).put("time",System.currentTimeMillis()).put("size",j.size).put("length",j.length).put("list",j.list).put("listed",j.listed).put("place",j.place);group(this,entry);record(this,entry);
   Engine.wipe(dir);
   for(Job x:jobs)if(x.state==DONE)jobs.remove(x);
   j.percent=100;j.uri=item;j.title=name;j.state=DONE;
+ }
+ /** The rest of a list goes where the owner put its first ones. */
+ static void group(Context c,JSONObject e){
+  String l=e.optString("list");if(l.isEmpty())return;
+  try{JSONArray a=new JSONArray(c.getSharedPreferences("local",0).getString("archive","[]"));for(int i=a.length()-1;i>=0;i--){JSONObject o=a.getJSONObject(i);if(o.optString("list").equals(l)){if(o.has("group"))e.put("group",o.optString("group"));return;}}}catch(JSONException ignored){}
  }
  static void record(Context c,JSONObject entry){
   synchronized(Work.class){

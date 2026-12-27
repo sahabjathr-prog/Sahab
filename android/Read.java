@@ -45,6 +45,7 @@ public class Read extends Look{
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,0,1);p.setMargins(dp(3),dp(5),dp(3),dp(5));all.addView(card,p);
   Intent play=film();if(play!=null)add(all,button(PLAY,play.getStringExtra("type").startsWith("audio")?"شغّل الصوت مع النص":"شغّل الفيديو مع النص",true,()->startActivity(play)),0);
   setContentView(stage);
+  String w=i.getStringExtra("find");if(w!=null){i.removeExtra("find");finder.setVisibility(0);find.setText(w);page.post(()->look(false));}
  }
  /** The saved video or sound these words belong to. */
  Intent film(){
@@ -68,11 +69,11 @@ public class Read extends Look{
  void look(boolean next){
   Spannable s=(Spannable)page.getText();for(BackgroundColorSpan x:s.getSpans(0,s.length(),BackgroundColorSpan.class))s.removeSpan(x);
   String w=find.getText().toString().trim();if(w.isEmpty())return;
-  List<Integer> at=new ArrayList<>();String low=text.toLowerCase(Locale.ROOT),k=w.toLowerCase(Locale.ROOT);
-  for(int i=low.indexOf(k);i>=0&&at.size()<500;i=low.indexOf(k,i+k.length()))at.add(i);
+  List<Integer> at=new ArrayList<>();int[] map=new int[text.length()+1];String low=Words.fold(text,map),k=Words.fold(w,null);if(k.isEmpty())return;List<Integer> end=new ArrayList<>();
+  for(int i=low.indexOf(k);i>=0&&at.size()<500;i=low.indexOf(k,i+k.length())){at.add(map[i]);end.add(map[i+k.length()-1]+1);}
   if(at.isEmpty()){if(next)snack("لم أجد هذه الكلمة.",null,null,null);return;}
   if(next||found<0)found=(found+1)%at.size();
-  for(int i=0;i<at.size();i++)s.setSpan(new BackgroundColorSpan(i==found?0xaaff7a1c:0x44ff7a1c),at.get(i),at.get(i)+k.length(),0);
+  for(int i=0;i<at.size();i++)s.setSpan(new BackgroundColorSpan(i==found?0xaaff7a1c:0x44ff7a1c),at.get(i),end.get(i),0);
   Layout l=page.getLayout();if(l!=null)roll.smoothScrollTo(0,Math.max(0,l.getLineTop(l.getLineForOffset(at.get(found)))-dp(80)));
  }
  /** Two ways to keep the words as a file of their own. */

@@ -75,7 +75,7 @@ abstract class Look extends Activity {
  TextView label(String s,int size,int color){
   TextView t=new TextView(this);t.setTypeface(medium);t.setText(s);t.setTextColor(color);t.setTextSize(size);t.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);t.setPadding(dp(6),dp(5),dp(6),dp(5));return t;
  }
- static final int HOME=0,DOWN=1,BOX=2,TUNE=3,SUN=4,MOON=5,AUTO=6,BOLT=7,PLAY=8,SHARE=9,BIN=10,PEN=11,LINK=12,DOTS=13,CROSS=14,AGAIN=15,FLAG=16,OK=17,NOTE=18,PAGE=19,VOL=20,PAUSE=21,BACK=22,CC=23,TEXT=24,FULL=25,LOCK=26,FIND=27,COPY=28,FLOAT=29,EAR=30,SIZE=31,CAST=32,LOOP=33,SHOT=34,NEAR=35,PHONE=36,GET=37;
+ static final int HOME=0,DOWN=1,BOX=2,TUNE=3,SUN=4,MOON=5,AUTO=6,BOLT=7,PLAY=8,SHARE=9,BIN=10,PEN=11,LINK=12,DOTS=13,CROSS=14,AGAIN=15,FLAG=16,OK=17,NOTE=18,PAGE=19,VOL=20,PAUSE=21,BACK=22,CC=23,TEXT=24,FULL=25,LOCK=26,FIND=27,COPY=28,FLOAT=29,EAR=30,SIZE=31,CAST=32,LOOP=33,SHOT=34,NEAR=35,PHONE=36,GET=37,NEXT=38,ADD=39;
  Drawable symbol(int id){return symbol(id,id<4?24:21,Color.WHITE);}
  Drawable symbol(int id,int dps,int color){
   int size=dp(dps);
@@ -137,6 +137,8 @@ abstract class Look extends Activity {
     path.moveTo(3,8.5f);path.lineTo(3,7);path.quadTo(3,5,5,5);path.lineTo(19,5);path.quadTo(21,5,21,7);path.lineTo(21,17);path.quadTo(21,19,19,19);path.lineTo(14,19);c.drawArc(-6,10,12,28,-90,90,false,p);c.drawArc(-2,14,8,24,-90,90,false,p);c.drawCircle(3.4f,18.6f,.5f,p);break;
    case LOOP:
     path.moveTo(4,11);path.lineTo(4,9.5f);path.quadTo(4,6.5f,7,6.5f);path.lineTo(20,6.5f);path.moveTo(17,3.5f);path.lineTo(20,6.5f);path.lineTo(17,9.5f);path.moveTo(20,13);path.lineTo(20,14.5f);path.quadTo(20,17.5f,17,17.5f);path.lineTo(4,17.5f);path.moveTo(7,14.5f);path.lineTo(4,17.5f);path.lineTo(7,20.5f);break;
+   case NEXT:path.moveTo(15,5);path.lineTo(8,12);path.lineTo(15,19);break;
+   case ADD:path.moveTo(12,5);path.lineTo(12,19);path.moveTo(5,12);path.lineTo(19,12);break;
    case SHOT:
     path.moveTo(5,7);path.lineTo(8,7);path.lineTo(9.5f,4.8f);path.lineTo(14.5f,4.8f);path.lineTo(16,7);path.lineTo(19,7);path.quadTo(21.5f,7,21.5f,9.5f);path.lineTo(21.5f,17);path.quadTo(21.5f,19.5f,19,19.5f);path.lineTo(5,19.5f);path.quadTo(2.5f,19.5f,2.5f,17);path.lineTo(2.5f,9.5f);path.quadTo(2.5f,7,5,7);c.drawCircle(12,13,3.8f,p);break;
    case NEAR:
@@ -488,7 +490,7 @@ abstract class Look extends Activity {
   row.setOnClickListener(v->t.toggle());row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);row.addView(t);group.addView(row);
  }
  /** The name and what is chosen now, and the signs beside them. */
- void pick(LinearLayout group,String key,String name,Drawable[] signs,String[] names,int def,Runnable after){
+ void pick(LinearLayout group,String key,String name,Object[] signs,String[] names,int def,Runnable after){
   rule(group);
   LinearLayout row=box(true);row.setMinimumHeight(dp(66));LinearLayout words=box(false);
   TextView head=label(name,16,ink),value=label(names[prefs.getInt(key,def)],14,secondary());
@@ -506,12 +508,16 @@ abstract class Look extends Activity {
  }
  /** A button with its sign before the word. */
  TextView button(int icon,String s,boolean primary,Runnable r){
-  TextView t=button("",primary,r);Drawable d=symbol(icon,20,primary?Color.WHITE:ink);
+  TextView t=button("",primary,r);sign(t,icon,s);return t;
+ }
+ /** Another word on such a button. */
+ void sign(TextView t,int icon,String s){
+  Drawable d=symbol(icon,20,t.getCurrentTextColor());
   android.text.SpannableString text=new android.text.SpannableString("i  "+s);
   text.setSpan(new android.text.style.ImageSpan(d,android.text.style.ImageSpan.ALIGN_BOTTOM){
    public void draw(Canvas c,CharSequence q,int a,int b,float x,int top,int y,int bottom,Paint p){c.save();c.translate(x,(top+bottom-d.getBounds().height())/2f);d.draw(c);c.restore();}
   },0,1,0);
-  t.setText(text);t.setContentDescription(s);return t;
+  t.setText(text);t.setContentDescription(s);
  }
  ImageView corner(int icon,String name,Runnable r){
   ImageView v=new ImageView(this);v.setImageDrawable(symbol(icon,21,secondary()));v.setScaleType(ImageView.ScaleType.CENTER);v.setContentDescription(name);
@@ -523,7 +529,7 @@ abstract class Look extends Activity {
   return e;
  }
  // ---- a picture of a video, with its length
- static final ExecutorService loader=Executors.newSingleThreadExecutor();
+ static final ExecutorService loader=Executors.newSingleThreadExecutor(),nets=Executors.newFixedThreadPool(3);
  static final Map<String,Bitmap> pictures=new ConcurrentHashMap<>();
  class Thumb extends FrameLayout{
   final ImageView pic=new ImageView(Look.this);final TextView time=label("",12,Color.WHITE);
@@ -540,10 +546,15 @@ abstract class Look extends Activity {
    ((LayoutParams)time.getLayoutParams()).bottomMargin=dp(8);
   }
   void length(long sec){time.setVisibility(sec>0?0:8);time.setText(Main.time(sec));}
+  /** A small picture from the net, for one of a list. */
+  void web(String url){
+   if(!url.startsWith("https://"))return;Bitmap b=pictures.get(url);if(b!=null){pic.setScaleType(ImageView.ScaleType.CENTER_CROP);pic.setImageBitmap(b);return;}
+   nets.execute(()->{if(isDestroyed())return;Bitmap x=Engine.small(url);if(x==null)return;if(pictures.size()>250)pictures.clear();pictures.put(url,x);post(()->{pic.setScaleType(ImageView.ScaleType.CENTER_CROP);pic.setImageBitmap(x);});});
+  }
   void load(Uri uri){
    String key=uri.toString();Bitmap b=pictures.get(key);if(b!=null){pic.setImageBitmap(b);return;}
    loader.execute(()->{
-    try{Bitmap x=getContentResolver().loadThumbnail(uri,new android.util.Size(dp(120),dp(120)),null);if(pictures.size()>150)pictures.clear();pictures.put(key,x);post(()->pic.setImageBitmap(x));}catch(Exception|OutOfMemoryError ignored){}
+    try{Bitmap x=getContentResolver().loadThumbnail(uri,new android.util.Size(dp(120),dp(120)),null);if(pictures.size()>250)pictures.clear();pictures.put(key,x);post(()->pic.setImageBitmap(x));}catch(Exception|OutOfMemoryError ignored){}
    });
   }
  }

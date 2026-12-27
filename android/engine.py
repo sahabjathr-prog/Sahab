@@ -1,13 +1,13 @@
 import copy,glob,html,json,mimetypes,os,re,signal,sys
 from itertools import islice
-from urllib.parse import unquote,urljoin,urlparse
+from urllib.parse import quote,unquote,urljoin,urlparse
 from yt_dlp import YoutubeDL
 from yt_dlp.networking import Request
 from yt_dlp.postprocessor import FFmpegEmbedSubtitlePP
 from yt_dlp.utils import GeoRestrictedError,UnsupportedError,MEDIA_EXTENSIONS
 # Speaks with Engine.java. After changing this file raise REVISION in tools/fetch_engine.py; after changing the way
 # they speak raise "protocol" there and in Engine.java too.
-# url, quality (best, a number, audio), parts; item = which one of a page with several; file = save it as it is; subs = with subtitles
+# url, quality (best, a number, audio, text, files = what a page links to), parts; item = which one of a page with several; file = save it as it is; subs = with subtitles
 job=json.loads(sys.argv[1])
 bin,quality,url,item=job['bin'],job['quality'],job['url'],job.get('item') or 0
 workers=job.get('parts') or 4
@@ -52,7 +52,7 @@ def kind(e):
     return next((k for k,p in KINDS if re.search(p,text)),'other')
 # "res" is the short side, so 720 is also right for a video filmed upright: the best up to it, else the nearest above.
 sound=quality=='audio'
-res='res' if quality in ('best','text') else 'res:360' if sound else f'res:{int(quality)}'
+res='res' if quality in ('best','text','files') else 'res:360' if sound else f'res:{int(quality)}'
 opts=dict(concurrent_fragment_downloads=workers,skip_unavailable_fragments=False,noprogress=True,noplaylist=True,playlistend=1,quiet=True,no_warnings=True,socket_timeout=25,retries=3,fragment_retries=5,continuedl=True,
     js_runtimes={'quickjs':{'path':bin+'/libqjs.so'}},ffmpeg_location=bin+'/libffmpeg.so',
     format='bv*+ba/b/bv',format_sort=[res,'ext:mp4:m4a'],merge_output_format='mp4/mkv',
@@ -96,6 +96,56 @@ def save_file(y,u):
     os.replace('clip.unknown_video','clip.'+ext)
     say('RESULT',dict(title=root,file='clip.'+ext,mime=mime))
     return True
+PICS=('jpg','jpeg','png','webp','gif','bmp','svg','heic','avif','tif','tiff')
+DOCS=('pdf','doc','docx','docm','odt','rtf','pages','xls','xlsx','xlsm','xlsb','ods','csv','tsv','numbers','ppt','pptx','pptm','pps','ppsx','odp','key','epub','mobi','azw3','djvu','fb2',
+    'zip','rar','7z','tar','gz','tgz','bz2','xz','apk','xapk','exe','msi','dmg','iso','deb','jar','txt','md','json','xml','srt','vtt','ass','ics','vcf','torrent',
+    'ttf','otf','woff','woff2','psd','ai','eps','indd','cdr','dwg','dxf','skp','stl','obj','3mf','step','sb3','gsp','ggb','swf','notebook','flipchart','mbz')
+def ending(u):
+    m=re.search(r'\.([a-z0-9]{1,8})$',urlparse(u).path.lower())
+    return m[1] if m else ''
+def page_files(y):
+    """Every file a page links to, with the words of its link, and the pictures it shows."""
+    with y.urlopen(Request(url)) as h:raw,at,head=h.read(8000000),h.url,h.headers.get('Content-Type') or ''
+    m=re.search(r'charset=["\']?([\w-]+)',head+' '+raw[:4000].decode('latin-1'),re.I)
+    try:page=raw.decode(m[1] if m else 'utf-8','replace')
+    except LookupError:page=raw.decode('utf-8','replace')
+    page=re.sub(r'<!--.*?-->|<script\b(?![^>]*json).*?</script>|<style\b.*?</style>','',page,flags=re.S|re.I)
+    clean=lambda s:re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]*>',' ',s))).strip()
+    def attr(tag,name):
+        m=re.search(r'(?<![\w-])'+name+r'\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)',tag,re.I)
+        return html.unescape(m[1].strip('"\'')).strip() if m else None
+    base=next((attr(t,'href') for t in re.findall(r'<base\b[^>]*>',page,re.I)),None);base=urljoin(at,base) if base else at
+    media=tuple(MEDIA_EXTENSIONS.video)+tuple(MEDIA_EXTENSIONS.audio);found={}
+    def put(u,title,ext=None):
+        u=quote(urljoin(base,u).split('#')[0],safe="%/:=&?~+!$,;'@()*[]|")
+        if not u.startswith('http'):return
+        ext=ext or ending(u)
+        if ext not in DOCS and ext not in PICS and ext not in media:return
+        ext={'jpeg':'jpg','tiff':'tif'}.get(ext,ext);name=os.path.splitext(unquote(os.path.basename(urlparse(u).path)))[0].replace('_',' ').strip()
+        # «تحميل» says nothing: the file's own name is better
+        if len(title)<4 or re.fullmatch(r'(?:اضغط هنا|للتحميل|تحميل|تنزيل|حمل|من هنا|هنا|الملف|عرض|ملف|رابط|مباشر|download|click|here|view|open|file|link|pdf|docx?|pptx?|xlsx?|zip|[\W\d_]|\s)+',title,re.I):title=name or title
+        old=found.get(u)
+        if not old or old['title']==name and title!=name:found[u]=dict(url=u,item=0,title=title[:160],length=0,pic=u if ext in PICS and ext!='svg' else '',file=True,ext=ext)
+    for tag,inner in re.findall(r'(<a\b[^>]*>)(.*?)(?=</a>|<a\b|$)',page,re.S|re.I):
+        u=attr(tag,'href')
+        if not u or re.match(r'(?:javascript|mailto|tel|data):',u,re.I):continue
+        asked=attr(tag,'download');ext=ending(urljoin(base,u))
+        if ext not in DOCS+PICS+media:
+            # a script that hands the file out: its name is in the query, or in «download»
+            q=re.search(r'\.('+'|'.join(DOCS)+r')(?:$|[&;])',unquote(urlparse(u).query),re.I);ext=q[1].lower() if q else ending('http://x/'+asked) if asked else ''
+        if ext:put(u,clean(inner) or attr(tag,'title') or '',ext)
+    for tag in re.findall(r'<(?:iframe|embed|object|source|audio|video)\b[^>]*>',page,re.I):
+        u=attr(tag,'src') or attr(tag,'data')
+        if u and not u.startswith('data:'):
+            inside=re.search(r'[?&](?:file|url|src)=([^&]+)',u);put(unquote(inside[1]) if inside and ending(unquote(inside[1])) else u,attr(tag,'title') or '')
+    for tag in re.findall(r'<img\b[^>]*>',page,re.I):
+        u=next((x for x in (attr(tag,k) for k in ('data-src','data-original','data-lazy-src','src')) if x and not x.startswith('data:')),None)
+        try:tiny=any(0<int(re.sub(r'\D','',attr(tag,k) or '') or 0)<80 for k in ('width','height'))
+        except ValueError:tiny=False
+        if u and not tiny and ending(urljoin(base,u))!='svg':put(u,attr(tag,'alt') or '')
+    t=re.search(r'<title[^>]*>([^<]*)',page,re.I)
+    # what was put there to be taken first, the pictures of the page last
+    return html.unescape(t[1]).strip() if t else '',sorted(found.values(),key=lambda e:e['ext'] in PICS)[:300]
 def pictures(y):
     """The pictures a page itself shows when it is shared."""
     with y.urlopen(Request(url)) as h:page,at=h.read(1500000).decode('utf-8','replace'),h.url
@@ -171,6 +221,11 @@ def save(y,r,extra=None):
             for l in y._pps.values():l.clear()
     return y.process_ie_result(r,download=True,extra_info=extra),None
 def main(y):
+    if quality=='files' and not job.get('file'):
+        if save_file(y,url):return
+        title,found=page_files(y)
+        if not found:fail('files')
+        offer(title,found)
     if job.get('file'):
         if not save_file(y,url):fail('link')
         return
@@ -200,7 +255,13 @@ try:
             if quality=='text' or kind(e)!='link' or item or job.get('file'):raise
             if save_file(y,url):sys.exit(0)
             title,found=([],[]) if sound else pictures(y)
+            found=[dict(url=u,item=0,title='',length=0,pic=u,file=True,ext='jpg') for u in found]
+            if not sound:
+                name,more=page_files(y);title=title or name
+                # nothing to watch, but maybe something to read; the pictures only when the page has nothing else
+                docs=[e for e in more if e['ext'] not in PICS]
+                found=docs or found
             if not found:raise
-            offer(title,[dict(url=u,item=0,title='',length=0,pic=u,file=True) for u in found])
+            offer(title,found)
 except KeyboardInterrupt:sys.exit(130)
 except Exception as e:fail(kind(e))

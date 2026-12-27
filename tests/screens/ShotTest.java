@@ -101,7 +101,7 @@ public class ShotTest{
   f=j.getClass().getDeclaredField("percent");f.setAccessible(true);f.set(j,38);f=j.getClass().getDeclaredField("line");f.setAccessible(true);f.set(j,"22 من 58 م.ب");
   call(a,"sync",null,null);idle();shot(a,"up_run",false);
   Assert.assertNotNull(find(root,"38%"));
-  call(a,"select",int.class,0);idle();find(root,"صوت فقط").performClick();idle();Assert.assertNotNull(find(root,"سيُحفظ الصوت"));shot(a,"up_sound",false);call(a,"select",int.class,2);
+  call(a,"select",int.class,0);idle();find(root,"الصوت فقط").performClick();idle();Assert.assertNotNull(find(root,"الصوت وحده"));shot(a,"up_sound",false);call(a,"select",int.class,2);
   jobs().clear();java.io.File x=new java.io.File(app.getFilesDir(),"update/Sahab.apk");x.getParentFile().mkdirs();x.createNewFile();p.edit().putLong("ready",99).commit();
   call(a,"sync",null,null);idle();Assert.assertNotNull(find(root,"ثبّت الآن"));shot(a,"up_ready",false);
  }
@@ -157,7 +157,7 @@ public class ShotTest{
  }
  static Intent watch(Application app,int id,String type,String name,int ms)throws Exception{
   org.robolectric.shadows.ShadowMediaPlayer.addMediaInfo(org.robolectric.shadows.util.DataSource.toDataSource(app,android.net.Uri.parse("content://fake/"+id)),new org.robolectric.shadows.ShadowMediaPlayer.MediaInfo(ms,0));
-  java.lang.reflect.Method m=Main.class.getDeclaredMethod("show",android.content.Context.class,android.net.Uri.class,String.class,String.class,String.class,int.class,long.class);m.setAccessible(true);
+  java.lang.reflect.Method m=Class.forName("app.sahab.video.Archive").getDeclaredMethod("show",android.content.Context.class,android.net.Uri.class,String.class,String.class,String.class,int.class,long.class);m.setAccessible(true);
   return (Intent)m.invoke(null,app,android.net.Uri.parse("content://fake/"+id),name,type,"https://youtu.be/abcdefghijk",0,ms/1000L);
  }
  static void words(Application app)throws Exception{
@@ -290,9 +290,9 @@ public class ShotTest{
   Activity a=Robolectric.buildActivity(R,i).setup().get();idle();shot(a,"play_read",false);View r=a.getWindow().getDecorView();Assert.assertNotNull(find(r,"شغّل الفيديو مع النص"));
   find(r,"بحث في النص").performClick();idle();((android.widget.EditText)get(a,"find")).setText("ربعين");idle();shot(a,"play_find",false);
   jobs().clear();Object j=job("ASK","شرح درس الكسور للصف الرابع",0,"","");org.json.JSONArray l=new org.json.JSONArray();for(String[] x:new String[][]{{"ar","العربية",""},{"en","الإنجليزية",""},{"ar-orig","العربية","1"}})l.put(new org.json.JSONObject().put("words",true).put("lang",x[0]).put("title",x[1]).put("auto",!x[2].isEmpty()));
-  java.lang.reflect.Field f=j.getClass().getDeclaredField("choice");f.setAccessible(true);f.set(j,l);jobs().add(j);app.getSharedPreferences("local",0).edit().putInt("quality",5).putBoolean("asked",true).commit();
+  java.lang.reflect.Field f=j.getClass().getDeclaredField("choice");f.setAccessible(true);f.set(j,l);jobs().add(j);app.getSharedPreferences("local",0).edit().putInt("kind",2).putBoolean("asked",true).commit();
   Activity b=open(1,1f);shot(b,"play_ask",false);View q=b.getWindow().getDecorView();find(q,"الإنجليزية").performClick();find(q,"ملف ترجمة").performClick();idle();
-  f=j.getClass().getDeclaredField("lang");f.setAccessible(true);Assert.assertEquals("en",f.get(j));f=j.getClass().getDeclaredField("form");f.setAccessible(true);Assert.assertEquals("srt",f.get(j));jobs().clear();app.getSharedPreferences("local",0).edit().putInt("quality",0).commit();
+  f=j.getClass().getDeclaredField("lang");f.setAccessible(true);Assert.assertEquals("en",f.get(j));f=j.getClass().getDeclaredField("form");f.setAccessible(true);Assert.assertEquals("srt",f.get(j));jobs().clear();app.getSharedPreferences("local",0).edit().putInt("kind",0).commit();
  }
  @Test public void head()throws Exception{ // the word and the look button do not move between the pages
   Activity a=open(1,1f);View m=(View)get(a,"mark");int[] was=null,t=null;
@@ -318,11 +318,62 @@ public class ShotTest{
   Activity v=open(1,1f);View root=v.getWindow().getDecorView();shot(v,"up_list",false);Assert.assertNotNull(find(root,"الجديد  ·  11"));
   find(root,"اختر").performClick();idle();shot(v,"up_choose",true);
   View box=org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
-  Assert.assertNotNull(find(box,"حمّل 11 مقطعًا"));find(box,"1.  ").performClick();idle();find(box,"حمّل 10 مقاطع").performClick();idle();
+  Assert.assertNotNull(find(box,"حمّل 11 مقطعًا"));find(box,"1  ·  ").performClick();idle();find(box,"حمّل 10 مقاطع").performClick();idle();
   Assert.assertEquals(10,jobs().size());Assert.assertNotNull(find(root,"و8 مقاطع في الانتظار"));shot(v,"up_long",false);
   set("loaded",false);jobs().clear();Object ctx=v;java.lang.reflect.Method m=Class.forName("app.sahab.video.Work").getDeclaredMethod("load",android.content.Context.class);m.setAccessible(true);m.invoke(null,ctx);Assert.assertEquals(10,jobs().size());
   jobs().clear();
  }
+ static org.json.JSONObject saved(int id,String name,String more)throws Exception{org.json.JSONObject o=new org.json.JSONObject(more);return o.put("uri","content://fake/"+id).put("name",name).put("size",48000000L+id*9000000L).put("length",id==2?820:725).put("time",System.currentTimeMillis()-id*30*3600000L);}
+ static void shelf(Application app)throws Exception{
+  Robolectric.setupContentProvider(Fake.class,"fake");jobs().clear();play("close",new Class[0]);((Set<?>)get(null,"Archive.hidden")).clear();long now=System.currentTimeMillis();
+  org.json.JSONArray a=new org.json.JSONArray();
+  a.put(saved(14,"محاضرة الشتاء","{}")).put(saved(12,"سورة الكهف","{\"group\":\"تلاوات\"}")).put(saved(2,"سورة الملك","{\"group\":\"تلاوات\"}"));
+  String[] t={"ما الكسر؟","الكسور المتساوية","جمع الكسور","طرح الكسور"};for(int i=3;i>=0;i--)a.put(saved(4+i,t[i],"{\"list\":\"https://e.com/L\",\"listed\":\"دورة الكسور\",\"place\":"+i+",\"url\":\""+(i==0?"https://youtu.be/abcdefghijk":"https://e.com/"+i)+"\"}"));
+  a.put(saved(3,"وصفة خبز الطابون في البيت","{}")).put(saved(1,"رحلة الشتاء إلى وادي رم","{}"));words(app);
+  app.getSharedPreferences("local",0).edit().putInt("kind",0).putBoolean("asked",true).putString("archive",a.toString()).putString("places","{\"content://fake/4\":[725000,725000,"+now+",1],\"content://fake/5\":[720000,725000],\"content://fake/6\":[383000,725000,"+now+",0],\"content://fake/14\":[725000,725000,"+(now-12*86400000L)+",1]}").commit();
+ }
+ static org.json.JSONObject entry(Activity a,int id)throws Exception{org.json.JSONArray x=new org.json.JSONArray(a.getSharedPreferences("local",0).getString("archive","[]"));for(int i=0;i<x.length();i++)if(x.getJSONObject(i).getString("uri").endsWith("/"+id))return x.getJSONObject(i);return null;}
+ @Test public void library()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();for(int mode=2;mode>0;mode--){
+  String n=mode==2?"lib_n_":"lib_";shelf(app);Activity a=open(mode,1f);View r=a.getWindow().getDecorView();call(a,"select",int.class,1);wait(a,"رحلة");shot(a,n+"all",false);
+  // a list is a group by itself, in its own order, and says where to go on
+  find(r,"دورة الكسور").performClick();idle();Assert.assertNull(find(r,"رحلة"));Assert.assertNotNull(find(r,"4 مقاطع"));Assert.assertNotNull(find(r,"أكمل المقطع 3"));Assert.assertNotNull(find(r,"1  ·  ما الكسر"));shot(a,n+"group",false);
+  a.onBackPressed();idle();Assert.assertNotNull(find(r,"رحلة"));
+  // several at once: the card stays the same size
+  View c=(View)find(r,"تشغيل رحلة");int h=c.getHeight();c.performLongClick();idle();Assert.assertNotNull(find(r,"اخترت 1"));Assert.assertEquals(h,c.getHeight());
+  ((View)find(r,"وصفة")).performClick();idle();Assert.assertNotNull(find(r,"اخترت 2"));shot(a,n+"pick",false);
+  find(r,"مجموعة").performClick();idle();shot(a,n+"into",true);View d=org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();find(d,"تلاوات").performClick();idle();wait(a,"أُضيفت");
+  Assert.assertNull(find(r,"اخترت"));Assert.assertEquals("تلاوات",entry(a,1).getString("group"));find(r,"تراجع").performClick();idle();Assert.assertEquals("",entry(a,1).getString("group"));wait(a,"رحلة");
+  // search
+  find(r,"بحث في الأرشيف").performClick();idle();android.widget.EditText e=(android.widget.EditText)get(a,"find");e.setText("سوره");for(int i=0;i<20&&find(r,"في الأسماء")==null;i++){Thread.sleep(30);idle();}Assert.assertNotNull(find(r,"سورة الملك"));Assert.assertNull(find(r,"رحلة"));
+  e.setText("النّصف");for(int i=0;i<30&&find(r,"داخل الكلام")==null;i++){Thread.sleep(30);idle();}shot(a,n+"find",false);View hit=find(r,"ما الكسر؟،");Assert.assertNotNull(hit);
+  Shadows.shadowOf(a).clearNextStartedActivities();hit.performClick();Intent go=Shadows.shadowOf(a).getNextStartedActivity();Assert.assertEquals(14000,go.getIntExtra("at",0));
+  e.setText("لا شيء هنا");for(int i=0;i<30&&find(r,"لا شيء فيه")==null;i++){Thread.sleep(30);idle();}Assert.assertNotNull(find(r,"لا شيء فيه"));a.onBackPressed();idle();Assert.assertNotNull(find(r,"رحلة"));
+  // deleting two, and back
+  int was=Fake.deleted;find(r,"تشغيل رحلة").performLongClick();idle();((View)find(r,"وصفة")).performClick();find(r,"حذف").performClick();idle();Assert.assertNull(find(r,"رحلة"));Assert.assertNotNull(find(r,"حُذف ملفان"));find(r,"تراجع").performClick();idle();Assert.assertNotNull(find(r,"رحلة"));Assert.assertEquals(was,Fake.deleted);
+  // the page of space
+  Activity s=Robolectric.buildActivity((Class<? extends Activity>)Class.forName("app.sahab.video.Space")).setup().get();wait(s,"محاضرة");View q=s.getWindow().getDecorView();Assert.assertNotNull(find(q,"أنهيته ولم"));shot(s,n+"space0",false);find(q,"محاضرة").performClick();idle();shot(s,n+"space",false);
+  Assert.assertNotNull(find(q,"احذف ملفًا"));find(q,"احذف ملفًا").performClick();idle();Assert.assertNull(find(q,"محاضرة"));for(int i=0;i<40&&entry(a,14)!=null;i++){Thread.sleep(50);idleFor(2000);}Assert.assertNull(entry(a,14));Assert.assertEquals(was+1,Fake.deleted);s.finish();a.finish();}
+  shelf(app);Activity b=open(1,2f);call(b,"select",int.class,1);wait(b,"رحلة");shot(b,"lib_big",false);find(b.getWindow().getDecorView(),"تشغيل رحلة").performLongClick();idle();shot(b,"lib_big_pick",false);RuntimeEnvironment.setFontScale(1f);b.finish();
+ }
+ /** A short list opens in its own card; the files of a page are asked for by kind; a shared link asks what is wanted. */
+ @Test public void wanted()throws Exception{
+  jobs().clear();Application app=RuntimeEnvironment.getApplication();app.getSharedPreferences("local",0).edit().putBoolean("asked",true).putInt("kind",0).putString("archive","[]").commit();
+  Map<String,Bitmap> pics=(Map<String,Bitmap>)get(null,"Look.pictures");int[] col={0xff2f6b57,0xff3a5f8f,0xff8a5a34};Object j=job("ASK","ذاكر معي - Study with me",0,"","");org.json.JSONArray l=new org.json.JSONArray();
+  for(int i=0;i<3;i++){Bitmap b=Bitmap.createBitmap(160,90,Bitmap.Config.ARGB_8888);b.eraseColor(col[i]);pics.put("https://p/"+i,b);l.put(new org.json.JSONObject().put("url","https://e.com/"+i).put("title","ذاكر معي ساعتين "+(i+1)).put("length",7200).put("pic","https://p/"+i));}
+  java.lang.reflect.Field f=field(j.getClass(),"choice");f.setAccessible(true);f.set(j,l);jobs().add(j);Activity a=open(2,1f);View r=a.getWindow().getDecorView();shot(a,"want_short",false);
+  find(r,"2  ·  ").performClick();idle();Assert.assertNotNull(find(r,"حمّل مقطعين"));call(a,"sync",null,null);Assert.assertNotNull(find(r,"حمّل مقطعين"));find(r,"حمّل مقطعين").performClick();idle();Assert.assertEquals(2,jobs().size());Assert.assertEquals("ذاكر معي - Study with me",get(jobs().get(0),"listed"));
+  for(int mode=2;mode>0;mode--){jobs().clear();j=job("ASK","أوراق عمل الصف الرابع",0,"","");set0(j,"q","files");l=new org.json.JSONArray();String[] t={"كتاب الطالب","دليل المعلم","ورقة عمل: الكسور"};
+  for(int i=0;i<25;i++)l.put(new org.json.JSONObject().put("url","https://e.com/f"+i).put("title",i<12?t[i%3]+" "+(i/3+1):i<17?"خطة الأسبوع "+(i-11):i<19?"كشف العلامات":"صورة").put("file",true).put("ext",i<12?"pdf":i<17?"docx":i<19?"xlsx":"png").put("pic",""));
+  f.set(j,l);jobs().add(j);app.getSharedPreferences("local",0).edit().putInt("kind",3).commit();a=open(mode,1f);r=a.getWindow().getDecorView();shot(a,"want_files_"+mode,false);Assert.assertNotNull(find(r,"حمّل 19 ملفًا"));
+  find(r,"Word").performClick();find(r,"Excel").performClick();idle();Assert.assertNotNull(find(r,"حمّل 12 ملفًا"));shot(a,"want_pdf_"+mode,false);
+  find(r,"اختر").performClick();idle();shot(a,"want_choose_"+mode,true);org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss();}
+  find(r,"حمّل 12").performClick();idle();Assert.assertEquals(12,jobs().size());for(Object x:jobs())Assert.assertEquals(true,get(x,"file"));
+  // shared
+  jobs().clear();app.getSharedPreferences("local",0).edit().putInt("now",0).commit();Activity s=Robolectric.buildActivity((Class<? extends Activity>)Class.forName("app.sahab.video.Ask"),new Intent().putExtra("link","https://youtu.be/abcdefghijk")).setup().get();idle();shot(a,"want_share",true);
+  find(org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView(),"صوت").performClick();idle();Assert.assertEquals("audio",get(jobs().get(0),"q"));Assert.assertTrue(s.isFinishing());jobs().clear();app.getSharedPreferences("local",0).edit().putInt("now",1).putInt("kind",0).commit();
+ }
+ static void set0(Object o,String n,Object v)throws Exception{java.lang.reflect.Field f=field(o.getClass(),n);f.setAccessible(true);f.set(o,v);}
  @Test public void signature()throws Exception{
   java.lang.reflect.Method m=Class.forName("app.sahab.video.Engine").getDeclaredMethod("signed",byte[].class,byte[].class,java.security.PublicKey.class);m.setAccessible(true);
   for(String k:new String[]{"RSA","EC"}){

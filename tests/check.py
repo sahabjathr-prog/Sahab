@@ -87,6 +87,12 @@ w1,d,f,_=run(base+'/feed.xml');assert w1=='LIST' and [e['title'] for e in d['ent
 w1,d,f,_=run(base+'/two.html');assert w1=='LIST' and [e['item'] for e in d['entries']]==[1,2],d
 w1,d,f,_=run(base+'/two.html',item=2);assert w1=='RESULT' and f==['clip.mp4'],d
 w1,d,f,_=run(base+'/book%20one.pdf');assert (d['title'],d['file'],d['mime'],f)==('book one','clip.pdf','application/pdf',['clip.pdf']),d
+w('files.html','<html><head><meta charset="utf-8"><title>أوراق العمل</title></head><body><!-- <a href="old.pdf">x</a> --><a href="book one.pdf"><b>كتاب  الطالب</b></a><a href="/book%20one.pdf#page=2">تحميل</a><a href="get.php?f=ورقة.docx">ورقة عمل</a><a href="sheet_2.xlsx">تحميل</a><a href="two.html">صفحة</a><a href="mailto:a@b.c">m</a><iframe src="https://docs.google.com/viewer?url=http%3A%2F%2Fe.com%2Fplan.pdf"></iframe><img src="a.png" alt="غلاف"><img src="i.png" width="16"></body></html>')
+w1,d,f,_=run(base+'/files.html',quality='files');assert w1=='LIST' and d['title']=='أوراق العمل' and [(e['title'],e['ext']) for e in d['entries']]==[('كتاب الطالب','pdf'),('ورقة عمل','docx'),('sheet 2','xlsx'),('plan','pdf'),('غلاف','png')],d
+w1,g,f,_=run(d['entries'][0]['url'],quality='files',file=True);assert f==['clip.pdf'] and g['mime']=='application/pdf',g
+w1,d,f,_=run(base+'/files.html');assert w1=='LIST' and len(d['entries'])==4,d
+w1,d,f,_=run(base+'/book%20one.pdf',quality='files');assert f==['clip.pdf'],d
+w('empty.html','<html><title>x</title><p>hello</p></html>');run(base+'/empty.html',want=1,quality='files')
 w1,d,f,_=run(base+'/photo.html');assert w1=='LIST' and d['title']=='Photo & me' and d['entries'][0]['url'].endswith('a.png?x=1&y=2') and d['entries'][0]['file'],d
 w1,d,f,_=run(d['entries'][0]['url'],file=True);assert d['mime']=='image/png' and f==['clip.png'],d
 w1,d,f,t=run(base+'/subs.html',subs=True);assert d['subs']=='ar' and any('ara' in x for x in t) and 'clip.mp4' in f,(d,f,t)

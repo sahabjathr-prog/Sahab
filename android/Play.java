@@ -12,7 +12,7 @@ import org.json.*;
 
 /** The one player of the app. The pages only show it and give it orders; for a sound the service keeps it going with the screen off. */
 public class Play extends Service{
- static class Track{Uri uri;String name="",type="",url="";int item;long length;/** A video that is only heard now. */boolean heard;boolean sound(){return type.startsWith("audio");}}
+ static class Track{Uri uri;String name="",type="",url="";int item;/** Where to begin, when it was found by a word: ms. */int from;long length;/** A video that is only heard now. */boolean heard;boolean sound(){return type.startsWith("audio");}}
  static Track now;static MediaPlayer mp;static boolean ready,wants;static String why="";
  static int width,height;static float speed=1;
  /** Who shows it. Called on the main thread. */
@@ -23,7 +23,7 @@ public class Play extends Service{
  static void tell(){for(Runnable r:ears)r.run();}
 
  static void open(Context c,Track t){
-  if(now!=null&&now.uri.equals(t.uri)&&mp!=null&&why.isEmpty())return;
+  if(now!=null&&now.uri.equals(t.uri)&&mp!=null&&why.isEmpty()){if(t.from>0){now.from=t.from;if(ready){go(t.from);if(!wants)play();}}return;}
   drop();app=c.getApplicationContext();now=t;why="";ready=false;wants=true;width=height=0;
   speed=app.getSharedPreferences("local",0).getFloat("rate",1);
   mp=new MediaPlayer();MediaPlayer me=mp;
@@ -34,7 +34,7 @@ public class Play extends Service{
    mp.setOnVideoSizeChangedListener((m,w,h)->{if(m==mp){width=w;height=h;tell();}});
    mp.setOnPreparedListener(m->{
     if(m!=mp)return;ready=true;if(m.getDuration()>0)now.length=m.getDuration()/1000;
-    int at=place(app,now.uri.toString());if(at>3000&&at<m.getDuration()-5000)go(at);
+    int at=place(app,now.uri.toString());if(now.from>0)go(now.from);else if(at>3000&&at<m.getDuration()-5000)go(at);
     if(wants)play();else tell();
    });
    mp.setOnSeekCompleteListener(m->{if(m!=mp)return;seeking=false;if(aim>=0){int a=aim;aim=-1;go(a);}else{state();tell();}});
@@ -133,15 +133,17 @@ public class Play extends Service{
   JSONObject o=places(app);String key=now.uri.toString();
   try{
    if(!o.has(key)&&o.length()>=300){Iterator<String> i=o.keys();if(i.hasNext()){i.next();i.remove();}}
-   o.put(key,new JSONArray().put(at).put(all));
+   JSONArray was=o.optJSONArray(key);boolean done=at>=all*.95f||was!=null&&finished(was);
+   o.remove(key);o.put(key,new JSONArray().put(at).put(all).put(System.currentTimeMillis()).put(done?1:0));
   }catch(JSONException ignored){}
   app.getSharedPreferences("local",0).edit().putString("places",o.toString()).apply();
  }
  static int place(Context c,String uri){JSONArray a=places(c).optJSONArray(uri);return a==null?0:a.optInt(0);}
- /** Parts of a hundred that were seen, 0 when it was never opened. */
- static Map<String,int[]> seen(Context c){
-  Map<String,int[]> m=new HashMap<>();JSONObject o=places(c);
-  for(Iterator<String> i=o.keys();i.hasNext();){String k=i.next();JSONArray a=o.optJSONArray(k);if(a!=null&&a.optInt(1)>0)m.put(k,new int[]{a.optInt(0),a.optInt(1)});}
+ private static boolean finished(JSONArray a){return a.optInt(3)==1||a.optInt(1)>0&&a.optInt(0)>=a.optInt(1)*.95f;}
+ /** Of each file: where it was left, its length, when it was opened last (0 = before 5.3), and 1 when it was once seen to its end. */
+ static Map<String,long[]> seen(Context c){
+  Map<String,long[]> m=new HashMap<>();JSONObject o=places(c);
+  for(Iterator<String> i=o.keys();i.hasNext();){String k=i.next();JSONArray a=o.optJSONArray(k);if(a!=null&&a.optInt(1)>0)m.put(k,new long[]{a.optInt(0),a.optInt(1),a.optLong(2),finished(a)?1:0});}
   return m;
  }
  // ---- the sleep timer: minutes, -1 = at the end of this one, 0 = none

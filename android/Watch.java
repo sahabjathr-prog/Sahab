@@ -21,7 +21,7 @@ public class Watch extends Look{
  public void onCreate(Bundle b){super.onCreate(b);look();take(getIntent());render();Play.ears.add(ear);Work.second=ear;screens=getSystemService(android.hardware.display.DisplayManager.class);screens.registerDisplayListener(plug,clock);}
  protected void onNewIntent(Intent i){super.onNewIntent(i);if(mine()&&Play.now.uri.equals(i.getData())&&!finishing){Play.now.heard=false;return;}setIntent(i);finishing=false;kept=null;take(i);render();}
  void take(Intent i){
-  Play.Track t=new Play.Track();t.uri=i.getData();t.name=String.valueOf(i.getStringExtra("name"));t.type=String.valueOf(i.getStringExtra("type"));t.url=String.valueOf(i.getStringExtra("url"));t.item=i.getIntExtra("item",0);t.length=i.getLongExtra("length",0);
+  Play.Track t=new Play.Track();t.uri=i.getData();t.name=String.valueOf(i.getStringExtra("name"));t.type=String.valueOf(i.getStringExtra("type"));t.url=String.valueOf(i.getStringExtra("url"));t.item=i.getIntExtra("item",0);t.length=i.getLongExtra("length",0);t.from=i.getIntExtra("at",0);i.removeExtra("at");
   track=t;words=Words.get(this,key(),t.item);cc=prefs.getInt("cc",1)==1;Play.open(this,t);if(Play.now!=null)Play.now.heard=false;line=-2;
  }
  boolean mine(){return Play.now!=null&&Play.now.uri.equals(track.uri);}
@@ -186,7 +186,7 @@ public class Watch extends Look{
  /** The room of the video in the page; the video itself lies over it, so that it can grow to the whole screen without a break. */
  View room;
  void picture(LinearLayout all){
-  room=new Space(this);all.addView(room,-1,dp(200));
+  room=new android.widget.Space(this);all.addView(room,-1,dp(200));
   room.addOnLayoutChangeListener((v,a,b,c,d,e,f,g,h)->{if(!full)place();});
   screen=new FrameLayout(this);screen.setBackground(round(0xff000000,R));screen.setClipToOutline(true);
   video=new TextureView(this);
@@ -311,7 +311,7 @@ public class Watch extends Look{
   tools.addView(white(SHOT,"حفظ لقطة",this::shot),dp(48),dp(48));tools.addView(white(SIZE,"طريقة العرض",()->{sizes=!sizes;show(true);}),dp(48),dp(48));
   ImageView lock=corner(LOCK,"قفل اللمس",()->{locked=true;show(true);});lock.setImageDrawable(symbol(LOCK,22,Color.WHITE));head.addView(lock,dp(48),dp(48));l.addView(head,-1,-2);if(slim){tools.setGravity(Gravity.CENTER);l.addView(tools,-1,-2);}
   if(sizes){LinearLayout s=seg(SHAPES,SAY,shape,i->{shape=i;prefs.edit().putInt("shape",i).apply();zoom=1;panX=panY=0;place();show(shown);tip(SIZE,SAY[i],-1);});LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(Math.min(dp(430),stage.getWidth()>0?stage.getWidth()-dp(60):dp(430)),-2);q.gravity=Gravity.CENTER_HORIZONTAL;q.topMargin=dp(6);l.addView(s,q);}
-  l.addView(new Space(this),new LinearLayout.LayoutParams(-1,0,1));Panel p=new Panel();p.dark=true;l.addView(p.view(false),-1,-2);
+  l.addView(new android.widget.Space(this),new LinearLayout.LayoutParams(-1,0,1));Panel p=new Panel();p.dark=true;l.addView(p.view(false),-1,-2);
   over.addView(l,-1,-1);over.setVisibility(shown?0:4);
  }
  ImageView white(int icon,String name,Runnable run){ImageView v=corner(icon,name,run);v.setImageDrawable(symbol(icon,22,Color.WHITE));return v;}

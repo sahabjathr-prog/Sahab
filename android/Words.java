@@ -15,6 +15,16 @@ final class Words{
   from=new int[n];to=new int[n];said=new String[n];
   for(int i=0;i<n;i++){JSONArray l=a.getJSONArray(i);from[i]=Math.max(0,l.getInt(0)+shift);to[i]=Math.max(0,l.getInt(1)+shift);said[i]=l.getString(2);}
  }
+ /** Letters made alike for a search: no marks, one alif, one yeh. map[i] = where the i-th letter stood. */
+ static String fold(String s,int[] map){
+  StringBuilder b=new StringBuilder();
+  for(int i=0;i<s.length();i++){
+   char c=Character.toLowerCase(s.charAt(i));if(c==0x640||Character.getType(c)==Character.NON_SPACING_MARK||c>=0x200b&&c<=0x200f)continue;
+   c=c=='أ'||c=='إ'||c=='آ'||c=='ٱ'?'ا':c=='ى'||c=='ئ'?'ي':c=='ؤ'?'و':c=='ة'?'ه':c>=0x660&&c<=0x669?(char)(c-0x660+'0'):Character.isWhitespace(c)?' ':c;
+   if(map!=null&&b.length()<map.length)map[b.length()]=i;b.append(c);
+  }
+  return b.toString();
+ }
  static File file(Context c,String url,int item){
   try{
    byte[] d=java.security.MessageDigest.getInstance("SHA-256").digest((Engine.same(url)+" "+item).getBytes("UTF-8"));
