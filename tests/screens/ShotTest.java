@@ -373,6 +373,67 @@ public class ShotTest{
   jobs().clear();app.getSharedPreferences("local",0).edit().remove("now").commit();Robolectric.buildActivity((Class<? extends Activity>)Class.forName("app.sahab.video.Share"),new Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT,"https://youtu.be/abcdefghijk")).create();Intent to=Shadows.shadowOf(app).getNextStartedActivity();while(to!=null&&!to.getComponent().getClassName().endsWith(".Ask"))to=Shadows.shadowOf(app).getNextStartedActivity();Assert.assertNotNull("asked by default",to);Assert.assertEquals(0,jobs().size());Activity s=Robolectric.buildActivity((Class<? extends Activity>)Class.forName("app.sahab.video.Ask"),new Intent().putExtra("link","https://youtu.be/abcdefghijk")).setup().get();idle();shot(a,"want_share",true);
   find(org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView(),"صوت").performClick();idle();Assert.assertEquals("audio",get(jobs().get(0),"q"));Assert.assertTrue(s.isFinishing());jobs().clear();app.getSharedPreferences("local",0).edit().putInt("now",1).putInt("kind",0).commit();
  }
+ /** The new files are really made, by the FFmpeg of this machine: how long, how large, how high, and that the words go along. */
+ @Test(timeout=100000) public void smaller()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();File dir=java.nio.file.Files.createTempDirectory("edit").toFile(),bin=new File(dir,"bin"),in=new File(dir,"a b:c.mp4"),up=new File(dir,"up.mp4"),mp3=new File(dir,"s.mp3");bin.mkdirs();
+  String tool=null;for(String p:System.getenv("PATH").split(":"))if(tool==null&&new File(p,"ffmpeg").exists())tool=new File(p,"ffmpeg").getPath();if(tool==null)return;java.nio.file.Files.createSymbolicLink(new File(bin,"libffmpeg.so").toPath(),java.nio.file.Paths.get(tool));
+  exec(tool,"-y","-f","lavfi","-i","testsrc2=d=40:s=1280x720:r=50,noise=alls=12:allf=t","-f","lavfi","-i","sine=d=40","-c:v","libx264","-preset","ultrafast","-b:v","4M","-c:a","aac","-shortest",in.getPath());
+  exec(tool,"-y","-f","lavfi","-i","testsrc2=d=5:s=360x640","-c:v","libx264","-preset","ultrafast",up.getPath());exec(tool,"-y","-f","lavfi","-i","sine=d=60","-b:a","192k",mp3.getPath());words(app);
+  Object[][] all={ // file, from, to, limit, seconds, short side, kind
+   {in,0,0,2500000L,40.0,480,"mp4"},{in,0,0,900000L,40.0,240,"mp4"},{in,10300,17800,0L,7.5,720,"mp4"},{in,10300,17800,1000000L,7.5,720,"mp4"},{up,0,0,300000L,5.0,360,"mp4"},{up,1000,3000,0L,2.0,360,"mp4"},{mp3,0,0,500000L,60.0,0,"m4a"},{mp3,5000,25000,0L,20.0,0,"mp3"}};
+  java.lang.reflect.Method run=null;for(java.lang.reflect.Method m:Class.forName("app.sahab.video.Edit").getDeclaredMethods())if(m.getName().equals("run")&&m.getParameterCount()==5)run=m;run.setAccessible(true);java.lang.reflect.Method read=method("Edit","read");
+  for(Object[] x:all){
+   File f=(File)x[0];Robolectric.setupContentProvider(Real.class,"real");Real.file=f;Object j=job("RUN","x",0,"","");set0(j,"src",android.net.Uri.parse("content://real/1"));set0(j,"from",x[1]);set0(j,"to",x[2]);set0(j,"limit",x[3]);
+   long t=System.nanoTime();File out;try{out=(File)run.invoke(null,app,j,new File(dir,"work"),dir,bin.getPath());}catch(java.lang.reflect.InvocationTargetException e){throw new AssertionError(Arrays.toString(x),e.getCause());}
+   Object i=read.invoke(null,exec(tool,"-i",out.getPath()));System.out.println("== edit "+f.getName()+" "+x[1]+"-"+x[2]+" limit "+x[3]+" -> "+out.getName()+" "+out.length()+" "+get(i,"seconds")+"s "+get(i,"w")+"x"+get(i,"h")+" "+get(i,"rate")+" "+(System.nanoTime()-t)/1000000+"ms "+get(j,"type"));
+   Assert.assertTrue(out.getName().endsWith((String)x[6]));if((Long)x[3]>0){Assert.assertTrue(out.length()<=(Long)x[3]);Assert.assertTrue("room is used",out.length()>(Long)x[3]*.45||(Integer)x[2]>0||f==up);}
+   Assert.assertEquals((Double)x[4],(Double)get(i,"seconds"),.2);Assert.assertEquals((int)(Integer)x[5],Math.min((Integer)get(i,"w"),(Integer)get(i,"h")));if(f==up)Assert.assertTrue((Integer)get(i,"h")>(Integer)get(i,"w"));
+  }
+  Object j=job("RUN","x",0,"","");Real.file=in;set0(j,"src",android.net.Uri.parse("content://real/1"));set0(j,"limit",200000L);try{run.invoke(null,app,j,new File(dir,"work"),dir,bin.getPath());Assert.fail();}catch(java.lang.reflect.InvocationTargetException e){Assert.assertEquals("Fail",e.getCause().getClass().getSimpleName());}
+  method("Words","part").invoke(null,app,"https://youtu.be/abcdefghijk",0,"content://real/9",10000,20000);Object w=method("Words","get").invoke(null,app,"content://real/9",0);int[] at=(int[])get(w,"from"),to=(int[])get(w,"to");Assert.assertEquals(500,at[0]);Assert.assertEquals(4000,at[1]);Assert.assertTrue(to[to.length-1]<=10000);
+  for(File x:new File[]{in,up,mp3})x.delete();
+ }
+ /** A file that its site refuses to the engine is asked for by Android itself: the cookies go along, but not to another site. */
+ @Test(timeout=60000) public void straight()throws Exception{
+  java.net.ServerSocket s=new java.net.ServerSocket(0,9,java.net.InetAddress.getByName("127.0.0.1"));String at="http://127.0.0.1:"+s.getLocalPort(),other="http://localhost:"+s.getLocalPort();List<String> seen=Collections.synchronizedList(new ArrayList<>());
+  Thread serve=new Thread(()->{while(true)try(java.net.Socket x=s.accept()){
+   BufferedReader r=new BufferedReader(new InputStreamReader(x.getInputStream()));String p=r.readLine().split(" ")[1],k=null,f=null,l;while((l=r.readLine())!=null&&!l.isEmpty()){if(l.startsWith("Cookie: "))k=l.substring(8);if(l.startsWith("Referer: "))f=l.substring(9);}seen.add(p+" "+k+" "+f);
+   int n=p.equals("/film")?400000:p.equals("/page")?2:0;String h=p.equals("/go")?"302 Found\r\nLocation: "+other+"/film":p.equals("/film")?"200 OK\r\nContent-Type: video/mp4":p.equals("/page")?"200 OK\r\nContent-Type: text/html":"403 No";
+   OutputStream o=x.getOutputStream();o.write(("HTTP/1.1 "+h+"\r\nConnection: close\r\nContent-Length: "+n+"\r\n\r\n").getBytes());o.write(new byte[n]);o.flush();
+  }catch(IOException e){if(s.isClosed())return;}});serve.setDaemon(true);serve.start();
+  File dir=java.nio.file.Files.createTempDirectory("direct").toFile();java.lang.reflect.Method run=method("Engine","direct");
+  for(String p:new String[]{"/go","/film","/page","/no"}){
+   Object j=job("RUN","x",0,"","");org.json.JSONObject d=new org.json.JSONObject().put("url",at+p).put("ext","mp4").put("title","T").put("headers",new org.json.JSONObject().put("Cookie","a=1").put("Referer","https://x.example/"));
+   try{Object r=run.invoke(null,j,dir,d,dir,"");Assert.assertTrue(p,p.equals("/go")||p.equals("/film"));Assert.assertEquals("{\"title\":\"T\"}",r.toString());Assert.assertEquals(400000,new File(dir,"clip.mp4").length());Assert.assertEquals(90,get(j,"percent"));}
+   catch(java.lang.reflect.InvocationTargetException e){Assert.assertTrue(p+e.getCause(),p.equals("/page")||p.equals("/no"));Assert.assertEquals("other",e.getCause().getMessage());System.out.println("== straight "+p+" "+get(e.getCause(),"said"));}
+  }
+  s.close();System.out.println("== straight "+seen);Assert.assertEquals("/film null https://x.example/",seen.get(1));Assert.assertEquals("/film a=1 https://x.example/",seen.get(2));
+ }
+ static String exec(String... a)throws Exception{java.lang.Process p=new ProcessBuilder(a).redirectErrorStream(true).redirectInput(new File("/dev/null")).start();String s=new String(p.getInputStream().readAllBytes(),"UTF-8");p.waitFor();return s;}
+ public static class Real extends ContentProvider{
+  static File file;public boolean onCreate(){return true;}public String getType(android.net.Uri u){return "video/mp4";}
+  public android.database.Cursor query(android.net.Uri u,String[] a,String b,String[] c,String d){android.database.MatrixCursor m=new android.database.MatrixCursor(a);m.addRow(new Object[]{file.getPath()});return m;}
+  public android.net.Uri insert(android.net.Uri u,ContentValues v){return null;}public int delete(android.net.Uri u,String a,String[] b){return 0;}public int update(android.net.Uri u,ContentValues v,String a,String[] b){return 0;}
+ }
+ @Test public void cutting()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();for(int mode=2;mode>0;mode--){shelf(app);Activity a=open(mode,1f);View r=a.getWindow().getDecorView();call(a,"select",int.class,1);wait(a,"محاضرة");String n="cut"+mode+"_";
+  find(r,"خيارات محاضرة").performClick();idle();View d=dialog();Assert.assertNotNull(find(d,"تصغير للإرسال"));find(d,"مشاركة").performClick();idle();shot(a,n+"share",true);find(dialog(),"تصغير للإرسال").performClick();idle();shot(a,n+"shrink",true);
+  find(dialog(),"50 م.ب").performClick();idle();Assert.assertNotNull(find(dialog(),"الصورة جيدة"));find(dialog(),"16 م.ب").performClick();idle();find(dialog(),"صغّره ثم شاركه").performClick();idle();Assert.assertEquals(1,jobs().size());Object j=jobs().get(0);Assert.assertEquals(16000000L,get(j,"limit"));Assert.assertEquals(true,get(j,"send"));
+  set0(j,"state",get(null,"Work.RUN"));set0(j,"percent",46);set0(j,"line","يصغّر الملف  ·  بقي نحو 3 دقائق");call(a,"sync",null,null);idle();shot(a,n+"run",false);
+  // kept over a restart
+  set0(j,"state",get(null,"Work.WAIT"));method("Work","keep").invoke(null,app);jobs().clear();set("loaded",false);method("Work","load").invoke(null,app);j=jobs().get(0);Assert.assertEquals("content://fake/14",get(j,"src").toString());Assert.assertEquals(16000000L,get(j,"limit"));
+  set0(j,"state",get(null,"Work.DONE"));set0(j,"size",15300000L);set0(j,"uri",android.net.Uri.parse("content://fake/14"));call(a,"sync",null,null);idle();shot(a,n+"done",a.hasWindowFocus());a.finish();jobs().clear();
+  Class<? extends Activity> W=(Class<? extends Activity>)Class.forName("app.sahab.video.Watch");org.robolectric.android.controller.ActivityController<? extends Activity> c=Robolectric.buildActivity(W,watch(app,4,"video/mp4","ما الكسر؟",725000)).setup();Activity v=c.get();idleFor(600);View q=v.getWindow().getDecorView();
+  play("go",new Class[]{int.class},256000);idleFor(300);find(q,"قص مقطع").performClick();idleFor(400);Assert.assertNotNull(find(q,"من\n4:16"));Object cut=get(v,"cutter");int b=(Integer)get(cut,"b");Assert.assertEquals(286,b/1000);
+  for(int i=0;i<40;i++){idleFor(1000);int at=(Integer)play("at",new Class[0]);Assert.assertTrue("inside "+at,at>=(Integer)get(cut,"a")-100&&at<b+1300);}
+  View bar=(View)get(cut,"bar");Object x0=bar.getClass().getDeclaredMethod("x",int.class);((java.lang.reflect.Method)x0).setAccessible(true);float xb=(Float)((java.lang.reflect.Method)x0).invoke(bar,b);touch(bar,0,xb,30);for(int i=1;i<6;i++)touch(bar,2,xb+i*8,30);shot(v,n+"pull",false);touch(bar,1,xb+40,30);idleFor(200);Assert.assertTrue((Integer)get(cut,"b")<b-1000);
+  int was=(Integer)get(cut,"a");find(q,"البداية أبعد").performClick();idleFor(100);Assert.assertEquals(was+500,get(cut,"a"));shot(v,n+"page",false);
+  find(q,"احفظ المقطع").performClick();idleFor(200);Assert.assertNull(get(v,"cutter"));Assert.assertEquals(1,jobs().size());j=jobs().get(0);Assert.assertEquals(was+500,get(j,"from"));Assert.assertEquals("https://youtu.be/abcdefghijk",get(j,"key"));
+  set0(j,"state",get(null,"Work.DONE"));set0(j,"uri",android.net.Uri.parse("content://fake/9"));method("Watch","sync").invoke(v);idleFor(100);Assert.assertNotNull(find(q,"حُفظ المقطع"));shot(v,n+"kept",false);jobs().clear();v.finish();play("close",new Class[0]);
+  c=Robolectric.buildActivity(W,watch(app,2,"audio/mp4","سورة الملك",3600000).putExtra("url","")).setup();v=c.get();idleFor(600);q=v.getWindow().getDecorView();find(q,"قص مقطع").performClick();idleFor(300);shot(v,n+"sound",false);v.onBackPressed();idleFor(50);Assert.assertFalse(v.isFinishing());v.finish();play("close",new Class[0]);}
+  RuntimeEnvironment.setFontScale(2f);Activity v=Robolectric.buildActivity((Class<? extends Activity>)Class.forName("app.sahab.video.Watch"),watch(app,4,"video/mp4","ما الكسر؟",725000)).setup().get();idleFor(600);find(v.getWindow().getDecorView(),"قص مقطع").performClick();idleFor(300);shot(v,"cut_big",false);RuntimeEnvironment.setFontScale(1f);v.finish();play("close",new Class[0]);
+ }
+ static View dialog(){return org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();}
  static void set0(Object o,String n,Object v)throws Exception{java.lang.reflect.Field f=field(o.getClass(),n);f.setAccessible(true);f.set(o,v);}
  @Test public void signature()throws Exception{
   java.lang.reflect.Method m=Class.forName("app.sahab.video.Engine").getDeclaredMethod("signed",byte[].class,byte[].class,java.security.PublicKey.class);m.setAccessible(true);

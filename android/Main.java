@@ -184,7 +184,7 @@ public class Main extends Archive {
   }
   upLine=label("",14,j.state==Work.FAIL?red():secondary());updateBox.addView(upLine);
   LinearLayout foot=box(true);
-  if(j.state==Work.FAIL)add(foot,button(AGAIN,"أعد المحاولة",true,()->Work.retry(this,j)),1);
+  if(j.state==Work.FAIL){boolean mute=j.words()&&"words".equals(j.kind);add(foot,button(mute?DOWN:AGAIN,mute?"حمّل الفيديو":"أعد المحاولة",true,()->{if(mute){j.q=video(prefs);j.lang="";j.form="";}Work.retry(this,j);}),1);}
   else{
    upBar=bar();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(8));p.setMargins(dp(6),dp(8),dp(6),dp(4));updateBox.addView(upBar,p);
    upPercent=label("",22,ink);upPercent.setTypeface(bold);foot.addView(upPercent,new LinearLayout.LayoutParams(0,-2,1));
@@ -212,7 +212,7 @@ public class Main extends Archive {
    BitmapFactory.Options opt=new BitmapFactory.Options();opt.inSampleSize=4;brand.setImageBitmap(BitmapFactory.decodeStream(in,null,opt));
   }catch(IOException ignored){}
   brand.setScaleType(ImageView.ScaleType.FIT_CENTER);brand.setPadding(dp(12),dp(6),dp(12),dp(6));card.addView(brand,-1,dp(90));
-  TextView news=label("5.3   مكتبة مرتبة: كل قائمة تحمّلها مجموعة وحدها وتكمل من حيث وقفت، ومجموعات تصنعها أنت. بحث في الأسماء وداخل الكلام. ضغط مطوّل يختار أكثر من ملف. وصفحة للمساحة. وتحميل كل ملفات PDF أو Word أو غيرها من صفحة واحدة. واختيار واضح: فيديو أو صوت أو نص أو ملفات. والقوائم تعرض صور مقاطعها.\n\n5.2   إرسال من سحاب إلى سحاب مباشرة دون إنترنت. وتكرار مقطع، والتالي من القائمة وحده، وحفظ لقطة من الفيديو.\n\n5.1   مشغّل فيديو وصوت يتذكر مكانك، والنص يمشي مع الكلام. سحب للتقديم والصوت والإضاءة. نافذة صغيرة فوق التطبيقات، والصوت يكمل والشاشة مقفلة، وصورة مصغّرة عند تمرير الشريط، وطرق لعرض الفيديو، وعرضه على شاشة خارجية. وتضيف ملف ترجمة من جوالك وتضبط توقيته. وحفظ النص والترجمة وحدهما.\n\n5.0   قوائم التشغيل: الكل أو ما تختاره. صور وملفات. وترجمة داخل الفيديو، وبرق في السحابة ما دام التحميل يعمل.\n\n4.6   تحميل الصوت وحده. شريط تقدّم للتحديث ويكمل في الخلفية، وتقدّم لتجهيز المحرك والحفظ\n\n4.5   يبدأ التحميل فور المشاركة، وعدة روابط معًا، ويكمل ما انقطع. أرشيف بالصور مع حذف وتراجع. محرك يتحدّث وحده.\n\n4.3   يكمل التحميل بعد الخروج من سحاب، وزر للإلغاء\n\n4.2   محرك تحميل أحدث\n\n4.1   التحديث من داخل التطبيق",15,ink);
+  TextView news=label("5.4   إصلاح فيديوهات تيك توك ومواقع أخرى كانت ترفض التحميل: إن رفض الموقع، يجرّب سحاب نسخة أخرى من الفيديو، ثم يفتح الصفحة بمتصفح الجوال.\nقص مقطع من فيديو أو صوت وحفظه وحده. وتصغير الملف للإرسال إلى 16 أو 50 م.ب أو نصف الحجم.\n\n5.3   مكتبة مرتبة: كل قائمة تحمّلها مجموعة وحدها وتكمل من حيث وقفت، ومجموعات تصنعها أنت. بحث في الأسماء وداخل الكلام. ضغط مطوّل يختار أكثر من ملف. وصفحة للمساحة. وتحميل كل ملفات PDF أو Word أو غيرها من صفحة واحدة. واختيار واضح: فيديو أو صوت أو نص أو ملفات. والقوائم تعرض صور مقاطعها.\n\n5.2   إرسال من سحاب إلى سحاب مباشرة دون إنترنت. وتكرار مقطع، والتالي من القائمة وحده، وحفظ لقطة من الفيديو.\n\n5.1   مشغّل فيديو وصوت يتذكر مكانك، والنص يمشي مع الكلام. سحب للتقديم والصوت والإضاءة. نافذة صغيرة فوق التطبيقات، والصوت يكمل والشاشة مقفلة، وصورة مصغّرة عند تمرير الشريط، وطرق لعرض الفيديو، وعرضه على شاشة خارجية. وتضيف ملف ترجمة من جوالك وتضبط توقيته. وحفظ النص والترجمة وحدهما.\n\n5.0   قوائم التشغيل: الكل أو ما تختاره. صور وملفات. وترجمة داخل الفيديو، وبرق في السحابة ما دام التحميل يعمل.\n\n4.6   تحميل الصوت وحده. شريط تقدّم للتحديث ويكمل في الخلفية، وتقدّم لتجهيز المحرك والحفظ\n\n4.5   يبدأ التحميل فور المشاركة، وعدة روابط معًا، ويكمل ما انقطع. أرشيف بالصور مع حذف وتراجع. محرك يتحدّث وحده.\n\n4.3   يكمل التحميل بعد الخروج من سحاب، وزر للإلغاء\n\n4.2   محرك تحميل أحدث\n\n4.1   التحديث من داخل التطبيق",15,ink);
   news.setVisibility(8);news.setLineSpacing(dp(3),1);
   TextView more=button("ما الجديد   ▾",false,null);
   more.setOnClickListener(v->{boolean on=news.getVisibility()!=0;news.setVisibility(on?0:8);more.setText(on?"ما الجديد   ▴":"ما الجديد   ▾");});
@@ -238,8 +238,8 @@ public class Main extends Archive {
     percent=label("",22,ink);percent.setTypeface(bold);foot.addView(percent,new LinearLayout.LayoutParams(0,-2,1));
     add(foot,button(CROSS,"إلغاء",false,()->Work.cancel(Main.this,j)),1);
    }else if(j.state==Work.FAIL){
-    add(foot,button(AGAIN,"أعد المحاولة",true,()->Work.retry(Main.this,j)),1);
-    add(foot,button(FLAG,"أبلغنا",false,()->report(j)),1);
+    {boolean mute=j.words()&&"words".equals(j.kind);add(foot,button(mute?DOWN:AGAIN,mute?"حمّل الفيديو":"أعد المحاولة",true,()->{if(mute){j.q=video(prefs);j.lang="";j.form="";}Work.retry(Main.this,j);}),1);}
+    if(!j.edit())add(foot,button(FLAG,"أبلغنا",false,()->report(j)),1);
    }else if(j.state==Work.ASK){
     List<JSONObject> left=Work.news(Main.this,j);int all=j.choice.length();
     if(words(j)){languages(card,j);
@@ -265,9 +265,9 @@ public class Main extends Archive {
   }
   void show(){
    name.setText(job.name());
-   line.setText(job.state==Work.FAIL?job.why:job.state==Work.ASK?(words(job)?job.choice.length()==1?"وجدت نصًا واحدًا":"وجدت "+job.choice.length()+" نصوص، اختر":files(job)?"في الصفحة "+Archive.files(job.choice.length()):pictures(job)?job.choice.length()==1?"لا فيديو هنا، وفيه صورة":"لا فيديو هنا، وفيه "+job.choice.length()+" صور":"قائمة  ·  "+(job.choice.length()==200?"أول ":"")+clips(job.choice.length())):job.state==Work.WAIT?(job.line.isEmpty()?"في الانتظار":job.line):job.state==Work.DONE?(job.words()?"✓ حُفظ النص  ·  ":job.type.startsWith("audio")?"✓ حُفظ الصوت في الأرشيف  ·  ":!job.subs.isEmpty()?"✓ حُفظ مع الترجمة  ·  ":"✓ حُفظ في الأرشيف  ·  ")+Engine.mb(job.size):job.line);
+   line.setText(job.state==Work.FAIL?job.why:job.state==Work.ASK?(words(job)?job.choice.length()==1?"وجدت نصًا واحدًا":"وجدت "+job.choice.length()+" نصوص، اختر":files(job)?"في الصفحة "+Archive.files(job.choice.length()):pictures(job)?job.choice.length()==1?"لا فيديو هنا، وفيه صورة":"لا فيديو هنا، وفيه "+job.choice.length()+" صور":"قائمة  ·  "+(job.choice.length()==200?"أول ":"")+clips(job.choice.length())):job.state==Work.WAIT?(job.line.isEmpty()?"في الانتظار":job.line):job.state==Work.DONE?(job.edit()?job.limit>0?"✓ صار أصغر  ·  ":"✓ حُفظ المقطع  ·  ":job.words()?"✓ حُفظ النص  ·  ":job.type.startsWith("audio")?"✓ حُفظ الصوت في الأرشيف  ·  ":!job.subs.isEmpty()?"✓ حُفظ مع الترجمة  ·  ":"✓ حُفظ في الأرشيف  ·  ")+Engine.mb(job.size):job.line);
    if(bar!=null){bar.setProgress(job.percent,fx);percent.setText(job.percent>0?job.percent+"%":"");}
-   if(job.pic!=null)pic.pic.setImageBitmap(job.pic);else if(job.uri!=null)pic.load(job.uri);
+   if(job.pic!=null)pic.pic.setImageBitmap(job.pic);else if(job.uri!=null)pic.load(job.uri);else if(job.src!=null&&!job.type.startsWith("audio"))pic.load(job.src);
    pic.length(job.length);
   }
  }
@@ -383,6 +383,7 @@ public class Main extends Archive {
    if(done>0){refresh();for(Work.Job j:order)if(j.state==Work.DONE&&!j.id.equals(lit)){if(lit!=null)mark.calm();lit=j.id;}}
    if(lit==null)lit="";
    rest();
+   for(Work.Job j:order)if(j.state==Work.DONE&&j.send){j.send=false;if(page==0&&Work.visible&&hasWindowFocus())share(null,j.title,()->startActivity(Send.of(this,j.uri)),()->open(j.uri,j.type,true));}
   }else for(Card c:works.values())c.show();
   int p=-1;for(Work.Job j:Work.jobs)if(j.state==Work.RUN&&!j.app())p=j.percent;
   mark.now(p);
@@ -391,7 +392,7 @@ public class Main extends Archive {
  }
  static boolean waitsFiles(){for(Work.Job j:Work.jobs)if(j.state==Work.WAIT&&!j.file)return false;return true;}
  void report(Work.Job j){
-  String text="الرابط: "+j.url+"\nالسبب: "+j.why+" ("+j.kind+")\nسحاب "+version+" · المحرك "+Engine.versionName(this)+" · أندرويد "+Build.VERSION.RELEASE+"\n";
+  String text="الرابط: "+j.url+"\nالسبب: "+j.why+" ("+j.kind+")"+(j.detail.isEmpty()?"":"\nالتفصيل: "+j.detail)+"\nسحاب "+version+" · المحرك "+Engine.versionName(this)+" · أندرويد "+Build.VERSION.RELEASE+"\n";
   try{startActivity(new Intent(Intent.ACTION_SENDTO,Uri.parse("mailto:support@jathr.studio?subject="+Uri.encode("سحاب: رابط لا يعمل")+"&body="+Uri.encode(text))));}
   catch(Exception e){snack("لا يوجد تطبيق بريد في الجوال.",null,null,null);}
  }
@@ -416,7 +417,8 @@ public class Main extends Archive {
   mini.setOnClickListener(v->{Play.Track t=Play.now;if(t!=null)view(t.uri,t.name,t.type,t.url,t.item,t.length);});
   FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);p.setMargins(dp(14),0,dp(14),dp(82));area.addView(mini,p);mini.setVisibility(8);foot=84;mini();
  }
-  void again(Film f){start(f.url,f.sound()?"audio":f.words()?"text":video(prefs));select(0);}
+  void home(){select(0);}
+ void again(Film f){start(f.url,f.sound()?"audio":f.words()?"text":video(prefs));select(0);}
  void words(Film f){if(f.item==0)start(f.url,"text");else Work.fetch(this,f.url,f.item,f.name);select(0);}
  void sound(Film f){start(f.url,"audio");select(0);}
  void bars(boolean on){nav.setVisibility(on?0:4);head.setVisibility(on?0:4);if(mini!=null)mini.setAlpha(on?1:0);}

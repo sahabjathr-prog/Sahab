@@ -133,8 +133,8 @@ abstract class Archive extends Look{
   Set<String> k=new HashSet<>();for(Film f:l){k.add(f.uri.toString());f.group=g;}
   edit(o->{if(k.contains(o.optString("uri")))o.put("group",g);return true;});
  }
- interface Edit{boolean keep(JSONObject o)throws JSONException;}
- void edit(Edit e){
+ interface Change{boolean keep(JSONObject o)throws JSONException;}
+ void edit(Change e){
   synchronized(Work.class){
    JSONArray a=archive(),b=new JSONArray();
    for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o==null)continue;try{if(!e.keep(o))continue;}catch(JSONException ignored){}b.put(o);}
@@ -229,7 +229,7 @@ abstract class Archive extends Look{
   every.setOnClickListener(v->{Set<String> s=new LinkedHashSet<>();for(Film f:query!=null?picked():shown())s.add(f.uri.toString());if(chosen.containsAll(s)&&query==null){stop();return;}chosen.addAll(s);paint();});above.addView(every);
   FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(-1,-2,Gravity.TOP);p.setMargins(dp(14),dp(10),dp(14),0);area.addView(above,p);
   below=box(true);below.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);GradientDrawable h=(GradientDrawable)g.getConstantState().newDrawable().mutate();h.setCornerRadius(dp(28));below.setBackground(h);below.setElevation(dp(9));below.setPadding(dp(6),dp(4),dp(6),dp(4));below.setClickable(true);below.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-  tool(SHARE,"مشاركة",ink,()->share(picked()));tool(BOX,"مجموعة",ink,()->into(picked()));tool(BIN,"حذف",red(),()->{List<Film> l=picked();stop();remove(l);});
+  tool(SHARE,"مشاركة",ink,()->share(picked()));tool(BOX,"مجموعة",ink,()->into(picked()));tool(SMALL,"تصغير",ink,()->{List<Film> l=new ArrayList<>();for(Film f:picked())if(shrinks(f))l.add(f);if(l.isEmpty())snack("التصغير للفيديو والصوت الأكبر من 3 م.ب.",null,null,null);else shrink(l);});tool(BIN,"حذف",red(),()->{List<Film> l=picked();stop();remove(l);});
   p=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);p.setMargins(dp(14),0,dp(14),dp(12));area.addView(below,p);bars(false);
   if(fx)for(View v:new View[]{above,below}){v.setAlpha(0);v.setTranslationY(dp(v==above?-16:16));v.animate().alpha(1).translationY(0).setDuration(180).start();}
   above.announceForAccessibility("وضع الاختيار");
@@ -279,6 +279,7 @@ abstract class Archive extends Look{
    String key=f.url.isEmpty()?f.uri.toString():f.url;if(Words.get(this,key,f.item)!=null)startActivity(Read.of(this,f.uri,f.name,key,f.item));
    else{words(f);}
   });
+  if(shrinks(f))s.line(SMALL,"تصغير للإرسال",ink,()->shrink(Collections.singletonList(f)));
   if(f.video()&&!f.url.isEmpty()&&f.item==0&&!f.file)s.line(NOTE,"حفظ الصوت وحده",ink,()->sound(f));
   if(!f.words())s.line(BOX,"فتح بتطبيق آخر",ink,()->open(f.uri,f.type,false));
   s.line(PEN,"تغيير الاسم",ink,()->rename(f)).line(BOX,f.group.isEmpty()?"إلى مجموعة":"نقل إلى مجموعة أخرى",ink,()->into(Collections.singletonList(f)));
@@ -367,18 +368,20 @@ abstract class Archive extends Look{
   ArrayList<Uri> u=new ArrayList<>();String[] all=new String[l.size()];String type=l.get(0).type;
   for(Film f:l){all[u.size()]=f.uri.toString();u.add(f.uri);if(!type.equals(f.type))type=type.split("/")[0].equals(f.type.split("/")[0])?type.split("/")[0]+"/*":"*/*";}
   String t=type;
-  share(files(l.size()),()->startActivity(Send.of(this,l.get(0).uri).putExtra("all",all)),()->{
+  share(null,files(l.size()),()->startActivity(Send.of(this,l.get(0).uri).putExtra("all",all)),()->{
    Intent i=new Intent(Intent.ACTION_SEND_MULTIPLE).setType(t).putParcelableArrayListExtra(Intent.EXTRA_STREAM,u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
    ClipData c=ClipData.newRawUri("files",u.get(0));for(int k=1;k<u.size();k++)c.addItem(new ClipData.Item(u.get(k)));i.setClipData(c);
    try{startActivity(Intent.createChooser(i,"مشاركة"));}catch(Exception e){snack("لا يوجد تطبيق يستقبل هذه الملفات.",null,null,null);}
   });
  }
- void share(Uri uri,String name,String type){share(name,()->startActivity(Send.of(this,uri)),()->open(uri,type,true));}
- void share(String name,Runnable close,Runnable far){
+ void share(Uri uri,String name,String type){Film f=null;for(Film x:all)if(x.uri.equals(uri)&&shrinks(x)&&x.size>LIMITS[0])f=x;share(f,name,()->startActivity(Send.of(this,uri)),()->open(uri,type,true));}
+ /** big = one that many apps refuse: it is offered smaller. */
+ void share(Film big,String name,Runnable close,Runnable far){
   Sheet s=new Sheet(name);LinearLayout l=box(true);
-  for(int k=0;k<2;k++){boolean near=k==0;LinearLayout b=box(false);b.setGravity(Gravity.CENTER);b.setBackground(metal(near));b.setPadding(dp(6),dp(14),dp(6),dp(14));b.setMinimumHeight(dp(128));int col=near?Color.WHITE:ink;
-   ImageView i=new ImageView(this);i.setImageDrawable(symbol(near?NEAR:SHARE,34,col));b.addView(i,dp(40),dp(40));TextView t=label(near?"جوال قريب":"تطبيق آخر",17,col);t.setTypeface(bold);t.setGravity(Gravity.CENTER);b.addView(t,-2,-2);TextView d=label(near?"فيه سحاب":"واتساب وغيره",13,near?0xffffffff:secondary());d.setGravity(Gravity.CENTER);d.setPadding(0,0,0,0);b.addView(d,-2,-2);
-   b.setContentDescription(near?"إرسال إلى جوال قريب فيه سحاب":"مشاركة بتطبيق آخر");b.setOnClickListener(v->{s.dismiss();(near?close:far).run();});add(l,b,1);}
+  int[] icon={NEAR,SHARE,SMALL};String[] word={"جوال قريب","تطبيق آخر","أصغر أولًا"},more={"فيه سحاب","واتساب وغيره",big==null?"":Engine.mb(big.size)+" الآن"},full={"إرسال إلى جوال قريب فيه سحاب","مشاركة بتطبيق آخر","تصغير للإرسال"};
+  for(int k=0;k<(big==null?2:3);k++){int n=k;boolean hot=k==0;LinearLayout b=box(false);b.setGravity(Gravity.CENTER);b.setBackground(metal(hot));b.setPadding(dp(4),dp(14),dp(4),dp(14));b.setMinimumHeight(dp(128));int col=hot?Color.WHITE:ink;
+   ImageView i=new ImageView(this);i.setImageDrawable(symbol(icon[k],34,col));b.addView(i,dp(40),dp(40));TextView t=label(word[k],17,col);t.setTypeface(bold);t.setGravity(Gravity.CENTER);b.addView(t,-2,-2);TextView d=label(more[k],13,hot?0xffffffff:secondary());d.setGravity(Gravity.CENTER);d.setPadding(0,0,0,0);b.addView(d,-2,-2);
+   b.setContentDescription(full[k]);b.setOnClickListener(v->{s.dismiss();if(n==2)shrink(Collections.singletonList(big));else (n==0?close:far).run();});add(l,b,1);}
   s.view(l).show();
  }
  /** Where a saved thing opens: the player, the reader, or another app. */
@@ -395,6 +398,30 @@ abstract class Archive extends Look{
   try{startActivity(share?Work.send(uri,type):new Intent(Intent.ACTION_VIEW).setDataAndType(uri,type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));}
   catch(Exception e){snack("لا يوجد تطبيق يفتح هذا الملف.",null,null,null);}
  }
+ // ---- smaller, for sending
+ static boolean shrinks(Film f){return (f.video()||f.sound())&&f.size>3L<<20;}
+ static final long[] LIMITS={16000000,50000000,0};
+ /** Which size; the smallest that still looks good is lit. What it will look like is said before it begins. */
+ void shrink(List<Film> l){
+  long big=0;for(Film f:l)big=Math.max(big,f.size);List<Long> sizes=new ArrayList<>();List<String> names=new ArrayList<>();
+  for(long x:LIMITS)if(x==0||x<big*.9){sizes.add(x);names.add(x==0?"نصف الحجم":x/1000000+" م.ب");}
+  int[] grade=new int[sizes.size()],side=new int[sizes.size()];int at=-1;boolean sound=l.get(0).sound();
+  for(int i=0;i<grade.length;i++){grade[i]=3;side[i]=9999;for(Film f:l){long x=sizes.get(i)==0?f.size/2:sizes.get(i);if(x>=f.size)continue;Edit.Plan p=Edit.plan(x,Math.max(1,f.length),f.video(),true,0);grade[i]=Math.min(grade[i],p.grade);if(f.video())side[i]=Math.min(side[i],p.side);}}
+  for(int i=0;i<grade.length;i++)if(at<0&&grade[i]>=2)at=i;if(at<0){at=0;for(int i=0;i<grade.length;i++)if(grade[i]>grade[at])at=i;}
+  Sheet s=new Sheet("تصغير للإرسال");s.view(label(l.size()==1?l.get(0).name+"  ·  "+Engine.mb(l.get(0).size):files(l.size()),15,secondary()));
+  int[] now={at};TextView say=label("",15,ink);say.setGravity(Gravity.CENTER);say.setMinLines(2);TextView[] go={null};
+  Runnable tell=()->{int k=now[0],g=grade[k];String what=sound?"الصوت":"الصورة";
+   say.setText((g==0?"لا يكفي لهذا الطول. اختر حجمًا أكبر أو قص منه مقطعًا.":g==1?what+(sound?" أقل صفاءً.":" ضبابية قليلًا."):g==2?what+(sound?" جيد.":" جيدة، أقل وضوحًا من الأصل."):what+(sound?" كما هو تقريبًا.":" واضحة."))+(g==0?"":"\nقد يأخذ دقائق، والأصل يبقى كما هو."));go[0].setEnabled(g>0);go[0].setAlpha(g>0?1:.5f);};
+  if(sizes.size()>1){LinearLayout row=box(true);row.addView(seg(names.toArray(),names.toArray(new String[0]),at,i->{now[0]=i;tell.run();}),new LinearLayout.LayoutParams(-1,-2));s.view(row);}
+  s.view(say);LinearLayout line=box(true);
+  go[0]=button(SMALL,sizes.size()==1?"صغّره إلى النصف":l.size()==1?"صغّره ثم شاركه":"صغّرها",true,()->{
+   s.dismiss();stop();long x=sizes.get(now[0]);int n=0;
+   for(Film f:l){long y=x==0?f.size/2:x;if(y<f.size&&Work.edit(this,f.uri,Work.file(f.name).trim()+" (مصغّر)",f.type,f.key(),f.item,0,0,y,l.size()==1)!=null)n++;}
+   home();if(n==0)snack("هذا الملف في القائمة.",null,null,null);});
+  add(line,go[0],2);add(line,button("إلغاء",false,s::dismiss),1);s.view(line);tell.run();s.show();
+ }
+ /** The page where the work is seen. */
+ void home(){}
  // ---- the phone's own room
  static long room(){try{StatFs s=new StatFs(Environment.getExternalStorageDirectory().getPath());return s.getTotalBytes()>0?s.getAvailableBytes():-1;}catch(RuntimeException e){return -1;}}
  /** Said in the archive only when it is close to its end. */

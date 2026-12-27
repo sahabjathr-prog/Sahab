@@ -31,7 +31,7 @@ base=f'http://127.0.0.1:{server.server_port}'
 for url,want in ((base+'/none.mp4','gone'),(base+'/','link'),('http://127.0.0.1:1/a.mp4','net')):
  p=engine(url);out=p.communicate(timeout=60)[0]
  print(want,repr(out.splitlines()[-1]),flush=True)
- assert p.returncode==1 and out.splitlines()[-1]=='FAIL '+want,out
+ assert p.returncode==1 and out.splitlines()[-1].split()[:2]==['FAIL',want],out
 # Stopped half way, then continued in the same folder: the same video, and the percentage never goes back.
 whole=None
 with tempfile.TemporaryDirectory() as folder:
@@ -62,7 +62,7 @@ subprocess.run(make+['-c:v','mpeg4','-c:a','mp3','parallel/mp3.mp4'],check=True)
 subprocess.run(make+['-map','0:v','-c:v','mpeg4','parallel/mute.mp4'],check=True)
 for name in ('aac','mp3'):
  r=sound(base+f'/{name}.mp4');assert r[0]==0 and r[2][0]=='aac',r
-r=sound(base+'/mute.mp4');assert r[:2]==(1,'FAIL mute'),r
+r=sound(base+'/mute.mp4');assert r[0]==1 and r[1].startswith('FAIL mute'),r
 # Several in one link, one of them, a document, the picture of a page, and subtitles inside the video.
 w=lambda n,t:open('parallel/'+n,'w').write(t)
 w('feed.xml','<rss version="2.0"><channel><title>Series</title>'+''.join(f'<item><title>Part {i}</title><enclosure url="{base}/{n}.mp4" type="video/mp4"/><link>{base}/{n}.mp4</link></item>' for i,n in ((1,'aac'),(2,'mp3')))+'</channel></rss>')
@@ -107,5 +107,33 @@ w('roll.html','<html><head><title>Roll</title></head><body><video><source src="a
 for lang in ('ar','best'):
  w1,d,f,_=run(base+'/roll.html',quality='text',lang=lang,show='words.json');assert w1=='RESULT' and d['lang']=='ar' and 'words.json' in f and d['shown']['lines']==[[0,2010,'first one'],[2010,4000,'second & two']],(d,f)
 w1,d,f,_=run(base+'/bad.html',quality='text',lang='ar',want=1)
-w1,d,f,_=run(base+'/two.html',quality='text',item=1,want=1);assert d=='words',d
+w1,d,f,_=run(base+'/two.html',quality='text',item=1,want=1);assert d.split()[0]=='words',d
 w1,d,f,t=run(base+'/roll.html',subs=True);assert d['words']=='words.json' and 'words.json' in f and 'clip.mp4' in f,(d,f)
+# A site that refuses: the next form of the same video; a file kept for real browsers; a page that only a browser was given.
+class Shy(Handler):
+ asked=[]
+ def do_GET(self):
+  p=self.path.split('?')[0];Shy.asked.append(p)
+  if p in ('/no.mp4','/never.mp4') or p=='/shy.html' or p=='/@me/video/7123456789012345678':return self.send_error(403)
+  if p=='/need.mp4' and 'pass=1' not in (self.headers.get('Cookie') or ''):return self.send_error(403)
+  self.path={'/need.mp4':'/aac.mp4','/yes.mp4':'/aac.mp4'}.get(p,self.path);return super().do_GET()
+shy=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Shy,directory='parallel'));threading.Thread(target=shy.serve_forever,daemon=True).start();here=f'http://127.0.0.1:{shy.server_port}'
+w('forms.html','<html><head><title>Forms</title></head><body><video><source src="/no.mp4" type="video/mp4" label="720p" res="720"><source src="/yes.mp4" type="video/mp4" label="360p" res="360"></video></body></html>')
+w1,d,f,_=run(here+'/forms.html');assert w1=='RESULT' and 'clip.mp4' in f and '/no.mp4' in Shy.asked,(d,f,Shy.asked)
+w('never.html','<html><head><title>Never</title></head><body><video src="/never.mp4"></video></body></html>')
+w1,d,f,_=run(here+'/never.html');assert w1=='DIRECT' and d['url']==here+'/never.mp4' and d['title'].startswith('Never'),d
+w1,d,f,_=run(here+'/shy.html',want=1);assert d.startswith('other') and '403' in d,d
+def browser(url,text,media=(),cookies='pass=1',want=0,**more):
+ with tempfile.TemporaryDirectory() as folder:
+  open(folder+'/page.html','w').write(text);a=job(more.pop('ask',url),more.pop('quality','best'),4,page=dict(url=url,cookies=cookies,agent='Mozilla/5.0 Chrome/140',media=list(media)),**more)
+  p=subprocess.run([sys.executable,'-S',os.path.abspath('engine.py'),a],cwd=folder,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=60);out=p.stdout.splitlines();print('browser',url[-30:],p.returncode,out[-1][:200],sorted(os.listdir(folder)),flush=True)
+  assert p.returncode==want,out[-8:]
+  word,_,d=out[-1].partition(' ');return word,json.loads(d) if d[:1]=='{' else d,os.listdir(folder)
+w1,d,f=browser(here+'/shy.html','<html><head><title>Seen</title></head><body><video src="/need.mp4"></video></body></html>');assert w1=='RESULT' and d['title'].startswith('Seen') and 'clip.mp4' in f,d
+w1,d,f=browser(here+'/shy.html','<html><head><title>Asked</title></head><body><div id="player"></div></body></html>',[here+'/need.mp4']);assert w1=='RESULT' and d['title']=='Asked' and 'clip.mp4' in f,d
+w1,d,f=browser(here+'/shy.html','<html><title>Files</title><a href="book one.pdf">كتاب الطالب</a></html>',quality='files');assert w1=='LIST' and d['entries'][0]['title']=='كتاب الطالب',d
+# TikTok's own page as it is given to a browser, and under the name it has on a phone
+for name in ('webapp.video-detail','webapp.reflow.video.detail'):
+ store={'__DEFAULT_SCOPE__':{name:{'statusCode':0,'itemInfo':{'itemStruct':{'id':'7123456789012345678','desc':'صلاة','createTime':'1700000000','author':{'uniqueId':'me','nickname':'Me'},'video':{'duration':3,'width':576,'height':1024,'playAddr':here+'/need.mp4','cover':here+'/a.png'}}}}}}
+ w1,d,f=browser('https://www.tiktok.com/@me/video/7123456789012345678','<html><script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">'+json.dumps(store)+'</script></html>',cookies='',want=0,ask='https://vt.tiktok.com/x/')
+ assert w1=='DIRECT' and d['title']=='صلاة' and d['url']==here+'/need.mp4' and 'tiktok.com' in d['headers']['Referer'],d

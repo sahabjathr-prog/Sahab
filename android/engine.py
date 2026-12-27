@@ -1,8 +1,9 @@
-import copy,glob,html,json,mimetypes,os,re,signal,sys
+import copy,glob,html,io,json,mimetypes,os,re,signal,sys,time
 from itertools import islice
 from urllib.parse import quote,unquote,urljoin,urlparse
 from yt_dlp import YoutubeDL
-from yt_dlp.networking import Request
+from yt_dlp.extractor.common import InfoExtractor
+from yt_dlp.networking import Request,Response
 from yt_dlp.postprocessor import FFmpegEmbedSubtitlePP
 from yt_dlp.utils import GeoRestrictedError,UnsupportedError,MEDIA_EXTENSIONS
 # Speaks with Engine.java. After changing this file raise REVISION in tools/fetch_engine.py; after changing the way
@@ -11,6 +12,8 @@ from yt_dlp.utils import GeoRestrictedError,UnsupportedError,MEDIA_EXTENSIONS
 job=json.loads(sys.argv[1])
 bin,quality,url,item=job['bin'],job['quality'],job['url'],job.get('item') or 0
 workers=job.get('parts') or 4
+# page = what the phone's own browser was given, for a site that did not answer us: its address, cookies, the films it asked for; its text is in page.html
+page=job.get('page') or {}
 # "Cancel" in the app: yt-dlp then closes its connections and FFmpeg by itself.
 def stop(*_):
     signal.signal(signal.SIGTERM,signal.SIG_IGN)
@@ -58,12 +61,44 @@ opts=dict(concurrent_fragment_downloads=workers,skip_unavailable_fragments=False
     format='bv*+ba/b/bv',format_sort=[res,'ext:mp4:m4a'],merge_output_format='mp4/mkv',
     match_filter=lambda d,**kw:'live' if d.get('is_live') else None,
     outtmpl='clip.%(ext)s',progress_hooks=[progress],postprocessor_hooks=[after])
-def fail(k):
-    print('FAIL '+k,flush=True);sys.exit(1)
+def fail(k,e=None):
+    """The kind, then the engine's own words, for the report to the studio."""
+    said=re.sub(r'\s+',' ',re.sub(r'\x1b\[[0-9;]*m','',str(e or ''))).replace('ERROR: ','').split('; please report')[0].strip()[:300]
+    print(('FAIL '+k+' '+said).strip(),flush=True);sys.exit(1)
 # Only the sound: AAC as it is when the site has it (nothing lost, no work for the phone), else turned into it.
 if sound:
     opts.update(format='ba[acodec^=mp4a]/ba/b',postprocessors=[dict(key='FFmpegExtractAudio',preferredcodec='m4a',preferredquality='160')])
     opts.pop('merge_output_format')
+plain=lambda u:re.sub(r'^https?://(www\.)?','',re.split(r'[?#]',u)[0]).rstrip('/')
+def seen_page():
+    text=open('page.html',encoding='utf-8',errors='replace').read() if os.path.exists('page.html') else ''
+    # the same data under the name it has on a phone
+    return text if '"webapp.video-detail"' in text else text.replace('"webapp.reflow.video.detail"','"webapp.video-detail"')
+def use_page(y):
+    """What the browser was given is read instead of asking the site again."""
+    global url
+    text=seen_page();url=page['url']
+    y.params.setdefault('http_headers',{}).update({'User-Agent':page.get('agent') or '','Referer':page['url']})
+    host=re.sub(r'^(?:www|m|mobile|web)\.','',urlparse(page['url']).hostname);dot='' if re.fullmatch(r'[\d.]+',host) else '.'
+    from http.cookiejar import Cookie
+    for part in (page.get('cookies') or '').split(';'):
+        k,s,v=part.strip().partition('=')
+        if s:y.cookiejar.set_cookie(Cookie(0,k,v,None,False,dot+host,True,bool(dot),'/',True,page['url'].startswith('https'),None,False,None,None,{}))
+    if not text:return
+    ask=InfoExtractor._request_webpage
+    def request(self,u,*a,**kw):
+        at=u if isinstance(u,str) else u.url
+        if plain(at)!=plain(page['url']) or kw.get('data') or isinstance(u,Request) and u.method=='HEAD':return ask(self,u,*a,**kw)
+        return Response(io.BytesIO(text.encode()),page['url'],{'Content-Type':'text/html; charset=utf-8'})
+    InfoExtractor._request_webpage=request
+def direct(y,d,e):
+    """The site gave the address but refuses the file to Python: the phone itself may ask for it."""
+    d=(d.get('entries') or [d])[0] if d else None
+    if not d or not refused(e) or d.get('requested_formats') or not str(d.get('protocol') or '').startswith('http') or not d.get('url'):raise e
+    h=dict(d.get('http_headers') or {});c=y.cookiejar.get_cookie_header(d['url'])
+    if c:h['Cookie']=c
+    say('INFO',dict(title=d.get('title') or '',duration=d.get('duration') or 0,thumbnail=d.get('thumbnail') or ''))
+    say('DIRECT',dict(url=d['url'],headers=h,ext=d.get('ext') or 'mp4',title=d.get('title') or ''));sys.exit(0)
 def open_page(y,u):
     r=y.extract_info(u,download=False,process=False)
     while r and r.get('_type')=='url':r=y.extract_info(r['url'],ie_key=r.get('ie_key'),download=False,process=False)
@@ -105,16 +140,18 @@ def ending(u):
     return m[1] if m else ''
 def page_files(y):
     """Every file a page links to, with the words of its link, and the pictures it shows."""
-    with y.urlopen(Request(url)) as h:raw,at,head=h.read(8000000),h.url,h.headers.get('Content-Type') or ''
+    if page:raw,at,head=seen_page().encode(),page['url'],'charset=utf-8'
+    else:
+        with y.urlopen(Request(url)) as h:raw,at,head=h.read(8000000),h.url,h.headers.get('Content-Type') or ''
     m=re.search(r'charset=["\']?([\w-]+)',head+' '+raw[:4000].decode('latin-1'),re.I)
-    try:page=raw.decode(m[1] if m else 'utf-8','replace')
-    except LookupError:page=raw.decode('utf-8','replace')
-    page=re.sub(r'<!--.*?-->|<script\b(?![^>]*json).*?</script>|<style\b.*?</style>','',page,flags=re.S|re.I)
+    try:text=raw.decode(m[1] if m else 'utf-8','replace')
+    except LookupError:text=raw.decode('utf-8','replace')
+    text=re.sub(r'<!--.*?-->|<script\b(?![^>]*json).*?</script>|<style\b.*?</style>','',text,flags=re.S|re.I)
     clean=lambda s:re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]*>',' ',s))).strip()
     def attr(tag,name):
         m=re.search(r'(?<![\w-])'+name+r'\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)',tag,re.I)
         return html.unescape(m[1].strip('"\'')).strip() if m else None
-    base=next((attr(t,'href') for t in re.findall(r'<base\b[^>]*>',page,re.I)),None);base=urljoin(at,base) if base else at
+    base=next((attr(t,'href') for t in re.findall(r'<base\b[^>]*>',text,re.I)),None);base=urljoin(at,base) if base else at
     media=tuple(MEDIA_EXTENSIONS.video)+tuple(MEDIA_EXTENSIONS.audio);found={}
     def put(u,title,ext=None):
         u=quote(urljoin(base,u).split('#')[0],safe="%/:=&?~+!$,;'@()*[]|")
@@ -126,7 +163,7 @@ def page_files(y):
         if len(title)<4 or re.fullmatch(r'(?:اضغط هنا|للتحميل|تحميل|تنزيل|حمل|من هنا|هنا|الملف|عرض|ملف|رابط|مباشر|download|click|here|view|open|file|link|pdf|docx?|pptx?|xlsx?|zip|[\W\d_]|\s)+',title,re.I):title=name or title
         old=found.get(u)
         if not old or old['title']==name and title!=name:found[u]=dict(url=u,item=0,title=title[:160],length=0,pic=u if ext in PICS and ext!='svg' else '',file=True,ext=ext)
-    for tag,inner in re.findall(r'(<a\b[^>]*>)(.*?)(?=</a>|<a\b|$)',page,re.S|re.I):
+    for tag,inner in re.findall(r'(<a\b[^>]*>)(.*?)(?=</a>|<a\b|$)',text,re.S|re.I):
         u=attr(tag,'href')
         if not u or re.match(r'(?:javascript|mailto|tel|data):',u,re.I):continue
         asked=attr(tag,'download');ext=ending(urljoin(base,u))
@@ -134,16 +171,16 @@ def page_files(y):
             # a script that hands the file out: its name is in the query, or in «download»
             q=re.search(r'\.('+'|'.join(DOCS)+r')(?:$|[&;])',unquote(urlparse(u).query),re.I);ext=q[1].lower() if q else ending('http://x/'+asked) if asked else ''
         if ext:put(u,clean(inner) or attr(tag,'title') or '',ext)
-    for tag in re.findall(r'<(?:iframe|embed|object|source|audio|video)\b[^>]*>',page,re.I):
+    for tag in re.findall(r'<(?:iframe|embed|object|source|audio|video)\b[^>]*>',text,re.I):
         u=attr(tag,'src') or attr(tag,'data')
         if u and not u.startswith('data:'):
             inside=re.search(r'[?&](?:file|url|src)=([^&]+)',u);put(unquote(inside[1]) if inside and ending(unquote(inside[1])) else u,attr(tag,'title') or '')
-    for tag in re.findall(r'<img\b[^>]*>',page,re.I):
+    for tag in re.findall(r'<img\b[^>]*>',text,re.I):
         u=next((x for x in (attr(tag,k) for k in ('data-src','data-original','data-lazy-src','src')) if x and not x.startswith('data:')),None)
         try:tiny=any(0<int(re.sub(r'\D','',attr(tag,k) or '') or 0)<80 for k in ('width','height'))
         except ValueError:tiny=False
         if u and not tiny and ending(urljoin(base,u))!='svg':put(u,attr(tag,'alt') or '')
-    t=re.search(r'<title[^>]*>([^<]*)',page,re.I)
+    t=re.search(r'<title[^>]*>([^<]*)',text,re.I)
     # what was put there to be taken first, the pictures of the page last
     return html.unescape(t[1]).strip() if t else '',sorted(found.values(),key=lambda e:e['ext'] in PICS)[:300]
 def pictures(y):
@@ -220,9 +257,38 @@ def save(y,r,extra=None):
             y.params.update(writesubtitles=False,writeautomaticsub=False);files.clear()
             for l in y._pps.values():l.clear()
     return y.process_ie_result(r,download=True,extra_info=extra),None
+refused=lambda e:re.search(r'http error 40[34]',str(e),re.I)
+last=reached=False
+def fetch(y,r,extra=None):
+    """The best form of it; when the site refuses that one, the next. In the end the phone itself may ask."""
+    global reached
+    reached=True;error=None;whole=r
+    for turn in range(3):
+        try:return save(y,copy.deepcopy(r),extra)
+        except Exception as e:
+            if not refused(e):raise error or e
+            error=error or e
+        for l in y._pps.values():
+            l[:]=[p for p in l if type(p).__name__=='FFmpegExtractAudioPP']
+        files.clear()
+        for f in glob.glob('clip.*'):os.remove(f)
+        if not r.get('formats'):break
+        try:d=y.process_ie_result(copy.deepcopy(r),download=False,extra_info=extra)
+        except Exception:break
+        used={f.get('url') for f in d.get('requested_formats') or [d]};left=[f for f in r['formats'] if f.get('url') not in used]
+        if not left:break
+        if turn<2:r=dict(r,formats=left)
+    if last or page:
+        old=y.format_selector
+        y.format_selector=y.build_format_selector('ba[protocol^=http]/b[protocol^=http]' if sound else 'b[protocol^=http]')
+        try:d=y.process_ie_result(copy.deepcopy(whole),download=False,extra_info=extra)
+        except Exception:raise error
+        finally:y.format_selector=old
+        direct(y,d,error)
+    raise error
 def main(y):
     if quality=='files' and not job.get('file'):
-        if save_file(y,url):return
+        if not page and save_file(y,url):return
         title,found=page_files(y)
         if not found:fail('files')
         offer(title,found)
@@ -243,25 +309,48 @@ def main(y):
     if r.get('is_live'):fail('live')
     if quality=='text':return words(y,r,extra)
     if r.get('direct') and r.get('url') and r.get('ext') not in MEDIA_EXTENSIONS.video+MEDIA_EXTENSIONS.audio and save_file(y,r['url']):return
-    d,lang=save(y,r,extra)
+    d,lang=fetch(y,r,extra)
     if d and 'entries' in d:d=next(iter(d['entries']),None)
     if not d:fail('link')
     if d.get('is_live'):fail('live')
     say('RESULT',dict(title=d.get('title') or '',subs=lang or '',words=keep_words(d,lang) if lang else ''))
-try:
-    with YoutubeDL(opts) as y:
-        try:main(y)
+def attempt():
+    global url
+    files.clear()
+    with YoutubeDL(copy.copy(opts)) as y:
+        if page:use_page(y)
+        try:return main(y)
         except Exception as e:
-            if quality=='text' or kind(e)!='link' or item or job.get('file'):raise
-            if save_file(y,url):sys.exit(0)
-            title,found=([],[]) if sound else pictures(y)
-            found=[dict(url=u,item=0,title='',length=0,pic=u,file=True,ext='jpg') for u in found]
-            if not sound:
-                name,more=page_files(y);title=title or name
-                # nothing to watch, but maybe something to read; the pictures only when the page has nothing else
-                docs=[e for e in more if e['ext'] not in PICS]
-                found=docs or found
-            if not found:raise
-            offer(title,found)
-except KeyboardInterrupt:sys.exit(130)
-except Exception as e:fail(kind(e))
+            error=e
+        # the films the browser itself asked for, when the page is not known to the engine
+        if page and quality not in ('text','files') and not item:
+            media=sorted(page.get('media') or [],key=lambda u:not re.search(r'\.m3u8|\.mpd',u))
+            for u in media[:4]:
+                try:
+                    r=open_page(y,u);t=re.search(r'<title[^>]*>([^<]*)',seen_page(),re.I)
+                    if t and t[1].strip():r['title']=html.unescape(t[1]).strip()
+                    if r.get('is_live'):fail('live')
+                    d,_=fetch(y,r)
+                    return say('RESULT',dict(title=(d or {}).get('title') or '',subs='',words=''))
+                except Exception:files.clear()
+        if quality=='text' or kind(error)!='link' or item or job.get('file'):raise error
+        if not page and save_file(y,url):sys.exit(0)
+        title,found=([],[]) if sound or page else pictures(y)
+        found=[dict(url=u,item=0,title='',length=0,pic=u,file=True,ext='jpg') for u in found]
+        if not sound:
+            name,more=page_files(y);title=title or name
+            # nothing to watch, but maybe something to read; the pictures only when the page has nothing else
+            docs=[e for e in more if e['ext'] not in PICS]
+            found=docs or found
+        if not found:raise error
+        offer(title,found)
+for last in (False,True):
+    try:attempt();break
+    except KeyboardInterrupt:sys.exit(130)
+    except Exception as e:
+        # a file that is refused is not a video that was deleted
+        k=kind(e)
+        if reached and k=='gone' and refused(e):k='other'
+        # sites that answer oddly once often answer rightly the second time
+        if not last and k=='other' and not page:time.sleep(1.5);continue
+        fail(k,e)

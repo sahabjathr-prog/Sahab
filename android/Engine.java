@@ -12,10 +12,11 @@ import org.json.*;
 /** yt-dlp on the phone: unpacking it, running it, renewing it by itself, and the causes of a failure in plain words. */
 class Engine {
  /** What engine.py and this class say to each other. A renewed engine of another number is refused. */
- static final int protocol=3;
+ static final int protocol=4;
  static final String feed="https://github.com/sahabjathr-prog/Sahab/releases/download/engine/";
 
- static class Fail extends IOException{Fail(String s){super(s);}}
+ /** A cause by its short name; "said" = the engine's own words, only for the report. */
+ static class Fail extends IOException{final String said;Fail(String s){super(s.split(" ",2)[0]);said=s.contains(" ")?s.split(" ",2)[1]:"";}}
  static class Cancelled extends IOException{}
 
  // ---- causes
@@ -44,6 +45,9 @@ class Engine {
    case "words":return "لا يوجد نص مكتوب لهذا الفيديو في موقعه.";
    case "mute":return "لا يوجد صوت في هذا الفيديو.";
    case "files":return "لم أجد ملفات في هذه الصفحة. بعض الصفحات لا تُظهر ملفاتها إلا بعد الدخول.";
+   case "edit":return "تعذّر تجهيز هذا الملف.";
+   case "small":return "هذا الحجم لا يكفي لطوله. اختر حجمًا أكبر أو قص منه مقطعًا.";
+   case "lost":return "الملف لم يعد في الجوال.";
    case "link":return "لم أجد في هذا الرابط شيئًا يُحمَّل.";
    default:return "تعذّر جلب الفيديو من هذا الموقع.";
   }
@@ -243,14 +247,40 @@ class Engine {
 
  // ---- running
  static String mb(long n){return n>=1L<<30?String.format(java.util.Locale.ROOT,"%.1f ج.ب",n/1073741824f):n<1048576&&n>0?Math.max(1,n>>10)+" ك.ب":Math.max(1,Math.round(n/1048576f))+" م.ب";}
+ /** A file its site gives only to a phone: Android's own connection asks for it. */
+ static JSONObject direct(Work.Job job,File dir,JSONObject d,File home,String bin)throws Exception{
+  JSONObject h=d.getJSONObject("headers");String at=d.getString("url"),ext=d.optString("ext","mp4").replaceAll("[^a-z0-9]","");File out=new File(dir,"clip."+ext);HttpURLConnection c=null;
+  try{
+   for(int turn=0;;turn++){
+    c=(HttpURLConnection)new URL(at).openConnection();c.setConnectTimeout(20000);c.setReadTimeout(25000);c.setInstanceFollowRedirects(false);
+    for(java.util.Iterator<String> i=h.keys();i.hasNext();){String k=i.next();if(!k.equalsIgnoreCase("Accept-Encoding"))c.setRequestProperty(k,h.getString(k));}
+    c.setRequestProperty("Accept-Encoding","identity");int code=c.getResponseCode();
+    if(code/100==3&&turn<5&&c.getHeaderField("Location")!=null){URL to=new URL(new URL(at),c.getHeaderField("Location"));if(!to.getHost().equals(new URL(at).getHost()))h.remove("Cookie");at=to.toString();c.disconnect();continue;}
+    if(code/100!=2||String.valueOf(c.getContentType()).startsWith("text/"))throw new Fail("other direct "+code+" "+c.getContentType());
+    break;
+   }
+   long all=c.getContentLengthLong(),done=0;
+   try(InputStream i=c.getInputStream();OutputStream o=new FileOutputStream(out)){
+    byte[] b=new byte[1<<16];int n;while((n=i.read(b))>0){if(job.cancelled)throw new Cancelled();o.write(b,0,n);done+=n;if(all>0)job.percent=Math.max(job.percent,(int)(done*90/all));job.say(all>0?mb(done)+" من "+mb(all):mb(done));}
+   }
+   if(done==0||all>0&&done<all)throw new Fail("net");
+  }finally{if(c!=null)c.disconnect();}
+  if(job.sound()&&!ext.matches("m4a|mp3|aac|opus|ogg|oga|flac|wav")){
+   job.say("يجهّز ملف الصوت…");File m=new File(dir,"clip.m4a");
+   int code=Edit.ffmpeg(home,bin,dir,job,java.util.Arrays.asList("-y","-i",out.getPath(),"-vn","-c:a","aac","-b:a","160k",m.getPath()),l->{});out.delete();if(code!=0||!m.exists())throw new Fail("mute");
+  }
+  return new JSONObject().put("title",d.optString("title"));
+ }
  /** Downloads job.url into dir. What was fetched before an interruption is kept and continued. */
  static JSONObject run(Context c,Work.Job job,File dir,int parts)throws Exception{
   File home=runtime(c,job),script=home;long v=version(c);
   if(v>bundled(c))script=new File(c.getFilesDir(),"engine-"+v);
   String bin=c.getApplicationInfo().nativeLibraryDir,py=home+"/python/usr";
   dir.mkdirs();
+  JSONObject page=job.page==null?null:job.page.json();
+  if(page!=null)java.nio.file.Files.write(new File(dir,"page.html").toPath(),job.page.html.getBytes("UTF-8"));
   ProcessBuilder pb=new ProcessBuilder(bin+"/libpython.so",script+"/engine.py",new JSONObject().put("bin",bin).put("quality",job.q).put("url",job.url).put("parts",parts).put("item",job.item).put("file",job.file).put("lang",job.lang)
-   .put("subs",c.getSharedPreferences("local",0).getInt("subs",0)==1).toString());
+   .put("page",page).put("subs",c.getSharedPreferences("local",0).getInt("subs",0)==1).toString());
   pb.directory(dir);pb.redirectErrorStream(true);
   Map<String,String> env=pb.environment();
   env.put("LD_LIBRARY_PATH",py+"/lib:"+home+"/ffmpeg/usr/lib:"+bin);
@@ -259,7 +289,7 @@ class Engine {
   File certs=new File(script,"certifi/cacert.pem");env.put("SSL_CERT_FILE",(certs.exists()?certs:new File(home,"certifi/cacert.pem")).getPath());
   env.put("PYTHONUTF8","1");env.put("PATH",bin+":"+env.get("PATH"));
   job.say("يفحص الرابط…");
-  JSONObject result=null;String fail="other";
+  JSONObject result=null,direct=null;String fail="other";
   java.lang.Process p;
   synchronized(job){if(job.cancelled)throw new Cancelled();p=job.process=pb.start();}
   try(BufferedReader r=new BufferedReader(new InputStreamReader(p.getInputStream(),"UTF-8"))){
@@ -267,6 +297,7 @@ class Engine {
     int at=l.lastIndexOf("PROGRESS ");
     if(l.startsWith("RESULT "))result=new JSONObject(l.substring(7));
     else if(l.startsWith("LIST "))result=new JSONObject(l.substring(5));
+    else if(l.startsWith("DIRECT "))direct=new JSONObject(l.substring(7));
     else if(l.startsWith("FAIL "))fail=l.substring(5).trim();
     else if(l.startsWith("INFO "))info(job,new JSONObject(l.substring(5)));
     else if(at>=0&&!job.cancelled){
@@ -282,6 +313,7 @@ class Engine {
    }
    int code=p.waitFor();
    if(job.cancelled)throw new Cancelled();
+   if(code==0&&direct!=null)return direct(job,dir,direct,home,bin);
    if(code!=0||result==null)throw new Fail(fail);
    return result;
   }finally{synchronized(job){job.process=null;}if(p.isAlive())p.destroy();}

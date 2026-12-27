@@ -84,6 +84,15 @@ final class Words{
   for(int i=0;i<said.length;i++)b.append(i+1).append('\n').append(clock(from[i],',')).append(" --> ").append(clock(to[i],',')).append('\n').append(said[i]).append("\n\n");
   return b.toString();
  }
+ /** The words of a part go with it, counted from its beginning. */
+ static void part(Context c,String url,int item,String to,int a,int b){
+  Words w=get(c,url,item);if(w==null)return;
+  try{
+   JSONArray l=new JSONArray();for(int i=0;i<w.said.length;i++)if(b<=0||w.to[i]>a+200&&w.from[i]<b-200)l.put(new JSONArray().put(Math.max(0,w.from[i]-a)).put((b>0?Math.min(b,w.to[i]):w.to[i])-a).put(w.said[i]));
+   if(l.length()==0)return;File f=File.createTempFile("words","",c.getCacheDir());
+   java.nio.file.Files.write(f.toPath(),new JSONObject().put("title",w.title).put("lang",w.lang).put("auto",w.auto).put("lines",l).toString().getBytes("UTF-8"));put(c,to,0,f);
+  }catch(Exception ignored){}
+ }
  /** Into Download/Sahab and the archive. */
  static Uri save(Context c,String title,String form,byte[] bytes,String url,int item)throws Exception{
   ContentResolver cr=c.getContentResolver();ContentValues v=new ContentValues();String type=form.equals("srt")?"application/x-subrip":"text/plain";
