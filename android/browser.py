@@ -39,7 +39,7 @@ class Lines:
     """One after another over the connections of this thread."""
     def __init__(self):self.multi=C.curl_multi_init()
     def __del__(self):
-        if self.multi:C.curl_multi_cleanup(self.multi)
+        if self.multi and C:C.curl_multi_cleanup(self.multi)
 class Wire(io.RawIOBase):
     """One answer, taken from the net only as fast as it is read."""
     def __init__(self,url,method,headers,data,browser,timeout,verify,proxy,no,face):
@@ -47,8 +47,17 @@ class Wire(io.RawIOBase):
         if not hasattr(mine,'lines'):mine.lines=Lines()
         self.lines=mine.lines;e=self.easy=C.curl_easy_init()
         if C.curl_easy_impersonate(e,browser.encode(),1):raise TransportError(f'{browser} is not known')
-        def body(p,a,n,_):self.told=True;self.data+=ctypes.string_at(p,a*n);return a*n
-        def head(p,a,n,_):
+        # «cancel» may come while curl is calling us, where Python would swallow it: it is kept and goes on in step()
+        self.raised=None
+        def safe(f):
+            def g(p,a,n,_):
+                try:return f(p,a,n)
+                except BaseException as e:self.raised=e;return 0
+            return g
+        @safe
+        def body(p,a,n):self.told=True;self.data+=ctypes.string_at(p,a*n);return a*n
+        @safe
+        def head(p,a,n):
             l=ctypes.string_at(p,a*n).decode('iso-8859-1').strip('\r\n')
             if re.match(r'HTTP/[\d.]+ \d',l):self.head=[];self.reason=l.split(' ',2)[2] if l.count(' ')>1 else ''
             elif ':' in l and not l.startswith(' '):k,_,v=l.partition(':');self.head.append((k.strip(),v.strip()))
@@ -87,7 +96,13 @@ class Wire(io.RawIOBase):
         while m:=C.curl_multi_info_read(self.lines.multi,ctypes.byref(n)):
             w=OPEN.get(m.contents.easy)
             if w and m.contents.msg==1:w.end((m.contents.result or 0)&0xffffffff)
-    def end(self,code):self.done=self.told=True;self.error=code or None
+        if self.raised:raise self.raised
+        if self.error==23:self.fail()
+    def end(self,code):
+        self.done=self.told=True;names={k.lower() for k,_ in self.head}
+        # an old server that says no length just hangs up when it has said all
+        if code==56 and self.head and not names&{'content-length','transfer-encoding'}:code=0
+        self.error=code or None
     def begin(self):
         """Until the answer begins."""
         OPEN[self.easy]=self;first=True
@@ -95,7 +110,9 @@ class Wire(io.RawIOBase):
         self.status=self.code()
         if self.error and not self.status:self.fail()
     def fail(self):
-        n=self.error;said=(C.curl_easy_strerror(n) or b'').decode();e={60:CertificateVerifyError,35:SSLError,5:ProxyError,97:ProxyError}.get(n,TransportError)
+        n=self.error
+        if n==23:raise KeyboardInterrupt # only we can have broken it off: «cancel» fell between two of Python's steps
+        said=(C.curl_easy_strerror(n) or b'').decode();e={60:CertificateVerifyError,35:SSLError,5:ProxyError,97:ProxyError}.get(n,TransportError)
         # the words by which the app knows that it is the network and not the site
         raise e({6:'could not resolve host',7:'connection refused',28:'timed out',56:'connection reset',52:'remote end closed connection'}.get(n,said)+f' (curl {n})')
     def readable(self):return True

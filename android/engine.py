@@ -1,4 +1,4 @@
-import copy,glob,html,io,json,mimetypes,os,re,signal,subprocess,sys,time
+import copy,glob,html,io,json,mimetypes,os,re,signal,subprocess,sys,threading,time
 from itertools import islice
 from urllib.parse import quote,unquote,urljoin,urlparse
 from yt_dlp import YoutubeDL
@@ -23,6 +23,8 @@ page=job.get('page') or {}
 # "Cancel" in the app: yt-dlp then closes its connections and FFmpeg by itself.
 def stop(*_):
     signal.signal(signal.SIGTERM,signal.SIG_IGN)
+    # where Python may not pass it on (a call from curl, the end of an object) it would be lost: then it ends all the same
+    end=threading.Timer(6,os._exit,(143,));end.daemon=True;end.start()
     raise KeyboardInterrupt
 signal.signal(signal.SIGTERM,stop)
 files=[]

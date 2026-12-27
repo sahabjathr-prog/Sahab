@@ -31,6 +31,14 @@ class H(http.server.BaseHTTPRequestHandler):
         elif p=='/wall.mp4':
             if 'Chrome/' in self.headers['User-Agent'] and 'sec-ch-ua' in self.headers:self.give(200,FILM,Content_Type='video/mp4')
             else:self.give(403,b'no')
+        elif p=='/hang':self.wfile.write(b'HTTP/1.1 200 OK\r\n\r\nall of it');self.close_connection=True
+        elif p=='/drip.mp4':
+            if 'sec-ch-ua' not in self.headers:return self.give(403,b'no')
+            self.send_response(200);self.send_header('Content-Type','video/mp4');self.send_header('Content-Length',str(1<<33));self.end_headers()
+            try:
+                while self.command!='HEAD':self.wfile.write(BIG[:1<<18]);time.sleep(.002)
+            except OSError:pass
+            self.close_connection=True
         elif p=='/slow':time.sleep(3);self.give(200,b'late')
         else:self.give(404,b'nothing here')
     do_POST=do_HEAD=do_PUT=do_GET
@@ -57,6 +65,7 @@ with YoutubeDL(dict(quiet=True,proxy='',socket_timeout=2,http_headers={'Referer'
     for u,e in (('/no',HTTPError),('/loop',HTTPError),('/slow',TransportError)):
         try:ask(u);raise SystemExit(u+' did not fail')
         except e as x:print(u,repr(x));assert u!='/no' or x.status==404 and x.response.read()==b'nothing here'
+    assert ask('/hang').read()==b'all of it'
     try:ask('/short').read();raise SystemExit('short')
     except IncompleteRead as x:print('/short',x)
     try:y.urlopen(Request('http://127.0.0.1:1/',extensions={'impersonate':t}));raise SystemExit('closed')
@@ -72,4 +81,13 @@ import subprocess
 for lib,want in ((browser.PATH,'RESULT'),('/none','FAIL')):
     d=__import__('tempfile').mkdtemp();e=dict(os.environ,SAHAB_CURL=lib);o=subprocess.run([sys.executable,os.path.join(sys.path[0],'engine.py'),json.dumps(dict(bin='/x',url=at+'/wall.mp4',quality='best',parts=1))],cwd=d,env=e,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True).stdout.splitlines()
     print("wall",[l[:200] for l in o if not l.startswith("PROG")],os.listdir(d));assert o[-1].startswith(want) and (want=='FAIL' or open(d+'/clip.mp4','rb').read()==FILM)
+# «cancel» comes at any moment and always ends the work
+import signal,concurrent.futures as cf
+def cancel(ms):
+    d=__import__('tempfile').mkdtemp();p=subprocess.Popen([sys.executable,os.path.join(sys.path[0],'engine.py'),json.dumps(dict(bin='/x',url=at+'/drip.mp4',quality='best',parts=1))],cwd=d,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+    for l in p.stdout:
+        if l.startswith('PROGRESS'):break
+    time.sleep(ms/1000);p.send_signal(signal.SIGTERM);a=time.time();o=p.communicate(timeout=20)[0];return time.time()-a,p.returncode,'RESULT' in o
+with cf.ThreadPoolExecutor(4) as x:l=list(x.map(cancel,range(0,240,10)))
+print('cancel',max(l),{c for _,c,_ in l});assert all(not r and c not in (0,1) for _,c,r in l) and max(l)[0]<12
 assert not browser.OPEN or all(w.closed for w in browser.OPEN.values());print('A browser speaks right')
