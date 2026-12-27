@@ -361,7 +361,15 @@ abstract class Archive extends Look{
    return true;
   }
  }
- TextView getButton(){TextView t=button(GET,"استلام",false,()->startActivity(Send.get(this)));t.setContentDescription("استلام من جوال قريب");t.setPadding(dp(16),0,dp(16),0);return t;}
+ /** To another phone, or from it. */
+ void move(){
+  Sheet s=new Sheet("نقل بين جوالين");LinearLayout l=box(true);int[] icon={SHARE,GET};String[] word={"إرسال","استلام"},more={"أي شيء من جوالك","من جوال قريب"};
+  for(int k=0;k<2;k++){boolean out=k==0;LinearLayout b=box(false);b.setGravity(Gravity.CENTER);b.setBackground(metal(out));b.setPadding(dp(4),dp(14),dp(4),dp(14));b.setMinimumHeight(dp(128));int col=out?Color.WHITE:ink;
+   ImageView i=new ImageView(this);i.setImageDrawable(symbol(icon[k],34,col));b.addView(i,dp(40),dp(40));TextView t=label(word[k],17,col);t.setTypeface(bold);t.setGravity(Gravity.CENTER);b.addView(t,-2,-2);TextView d=label(more[k],13,out?0xffffffff:secondary());d.setGravity(Gravity.CENTER);d.setPadding(0,0,0,0);b.addView(d,-1,-2);
+   b.setContentDescription(word[k]+"، "+more[k]);b.setOnClickListener(v->{s.dismiss();startActivity(out?Send.of(this,null):Send.get(this));});add(l,b,1);}
+  s.view(l).show();
+ }
+ TextView getButton(){TextView t=button(NEAR,"نقل",false,this::move);t.setContentDescription("نقل بين جوالين فيهما سحاب");t.setPadding(dp(16),0,dp(16),0);return t;}
  /** To a phone near by, or by any other app. */
  void share(List<Film> l){
   if(l.isEmpty())return;if(l.size()==1){share(l.get(0).uri,l.get(0).name,l.get(0).type);return;}
@@ -387,7 +395,8 @@ abstract class Archive extends Look{
  /** Where a saved thing opens: the player, the reader, or another app. */
  static Intent show(Context c,Uri uri,String name,String type,String url,int item,long length){
   if(type.startsWith("video")||type.startsWith("audio"))return new Intent(c,Watch.class).setData(uri).putExtra("name",name).putExtra("type",type).putExtra("url",url).putExtra("item",item).putExtra("length",length);
-  if(type.equals("text/plain")||type.equals("application/x-subrip"))return Read.of(c,uri,name,url,item);
+  if(Apps.is(name,type))return Apps.of(c,uri,name);
+  if((type.equals("text/plain")||type.equals("application/x-subrip"))&&Words.get(c,url.isEmpty()?uri.toString():url,item)!=null)return Read.of(c,uri,name,url,item);
   return new Intent(Intent.ACTION_VIEW).setDataAndType(uri,type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
  }
  void view(Film f){if(Play.now!=null&&Play.now.uri.equals(f.uri)&&!Play.playing())Play.play();view(f.uri,f.name,f.type,f.url,f.item,f.length);}

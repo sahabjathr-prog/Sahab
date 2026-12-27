@@ -14,14 +14,14 @@ import org.json.*;
 public class Send extends Look{
  static Intent of(Context c,Uri first){return new Intent(c,Send.class).setAction("send").putExtra("first",first==null?null:first.toString());}
  static Intent get(Context c){return new Intent(c,Send.class).setAction("get");}
- LinearLayout page;String drawn="";boolean picking,asked;List<Near.Thing> all;final Set<String> on=new LinkedHashSet<>();
+ LinearLayout page;String drawn="";boolean picking,asked,apps,brief;/** From elsewhere in the phone. */final List<Near.Thing> out=new ArrayList<>();List<Near.Thing> own;List<Near.Thing> all;final Set<String> on=new LinkedHashSet<>();
  final Runnable ear=this::draw;
  public void onCreate(Bundle b){super.onCreate(b);look();foot=16;first(b==null);Near.ears.add(ear);render();}
  protected void onNewIntent(Intent i){super.onNewIntent(i);if(i.getAction()==null)return;setIntent(i);first(true);drawn="";draw();}
- boolean sending(){return "send".equals(getIntent().getAction());}
+ boolean sending(){String a=getIntent().getAction();return a==null?Near.sends:!a.equals("get");}
  void first(boolean fresh){
   if(getIntent().getAction()==null||Near.busy())return;
-  if(sending()){picking=fresh||Near.state!=Near.FIND;String f=getIntent().getStringExtra("first");if(fresh){on.clear();if(f!=null)on.add(f);String[] more=getIntent().getStringArrayExtra("all");if(more!=null)on.addAll(Arrays.asList(more));}load();}
+  if(sending()){picking=fresh||Near.state!=Near.FIND;String f=getIntent().getStringExtra("first");if(fresh){on.clear();out.clear();apps=brief=false;Apps.wipe(this);letGo();if(f!=null)on.add(f);String[] more=getIntent().getStringArrayExtra("all");if(more!=null)on.addAll(Arrays.asList(more));shared();}load();}
   else{picking=false;if(rights())Near.receive(this);}
  }
  /** True when nothing has to be asked first. */
@@ -37,9 +37,13 @@ public class Send extends Look{
   tick.run();draw();}
  boolean ready=true;
  protected void onPause(){super.onPause();Work.visible=false;clock.removeCallbacks(tick);}
- protected void onDestroy(){Near.ears.remove(ear);if(isFinishing()&&!Near.busy())Near.end();super.onDestroy();}
+ protected void onDestroy(){Near.ears.remove(ear);if(isFinishing()&&!Near.busy()){Near.end();Apps.wipe(this);}super.onDestroy();}
  public void onConfigurationChanged(android.content.res.Configuration c){super.onConfigurationChanged(c);render();}
- public void onBackPressed(){if(sending()&&!picking&&!Near.busy()&&Near.state!=Near.DONE){Near.end();picking=true;drawn="";draw();}else super.onBackPressed();}
+ public void onBackPressed(){
+  if(picking&&apps){apps=false;drawn="";draw();return;}
+  // what another app lent stays ours only while this page lives
+  if(brief&&sending()&&Near.busy()){moveTaskToBack(true);return;}
+  if(sending()&&!picking&&!Near.busy()&&Near.state!=Near.DONE){Near.end();picking=true;drawn="";draw();}else super.onBackPressed();}
  final Runnable tick=new Runnable(){public void run(){if(Near.state==Near.FIND)Near.forget();clock.removeCallbacks(this);clock.postDelayed(this,3000);}};
  void load(){
   new Thread(()->{
@@ -53,10 +57,11 @@ public class Send extends Look{
      if(t.size>0)l.add(t);
     }
    }catch(JSONException ignored){}
-   runOnUiThread(()->{if(isDestroyed())return;all=l;Set<String> have=new HashSet<>();for(Near.Thing t:l)have.add(t.uri.toString());on.retainAll(have);drawn="";draw();});
+   runOnUiThread(()->{if(isDestroyed())return;all=l;Set<String> have=new HashSet<>();for(Near.Thing t:l)have.add(t.uri.toString());for(Near.Thing t:out)have.add(key(t));on.retainAll(have);drawn="";draw();});
   }).start();
  }
- List<Near.Thing> chosen(){List<Near.Thing> l=new ArrayList<>();if(all!=null)for(Near.Thing t:all)if(on.contains(t.uri.toString()))l.add(t);return l;}
+ List<Near.Thing> chosen(){List<Near.Thing> l=new ArrayList<>();for(Near.Thing t:out)if(on.contains(key(t)))l.add(t);if(all!=null)for(Near.Thing t:all)if(on.contains(key(t)))l.add(t);return l;}
+ static String key(Near.Thing t){return t.pack.isEmpty()?t.uri.toString():"app:"+t.pack;}
  static String files(int n){return n==1?"ملف واحد":n==2?"ملفان":n<=10?n+" ملفات":n+" ملفًا";}
 
  void render(){
@@ -67,10 +72,10 @@ public class Send extends Look{
  /** Builds the page when it changes; while files move only the numbers change. */
  void draw(){
   if(page==null)return;
-  String k=picking?"pick"+on+(all==null):Near.state+Near.why+Near.code+Near.peers.keySet()+Near.own+Near.wifi(this)+Near.tooth(this)+Near.place(this);if(!picking)for(Near.Peer p:Near.peers.values())k+=p.name;
+  String k=picking?"pick"+on+(all==null)+out.size()+apps+(own==null):Near.state+Near.why+Near.code+Near.peers.keySet()+Near.own+Near.wifi(this)+Near.tooth(this)+Near.place(this);if(!picking)for(Near.Peer p:Near.peers.values())k+=p.name;
   if(k.equals(drawn)){numbers();return;}
-  drawn=k;page.removeAllViews();whole=null;rows.clear();
-  if(picking)pick();
+  drawn=k;foot=picking?84:16;page.removeAllViews();whole=null;rows.clear();
+  if(picking&&apps)apps();else if(picking)pick();
   else switch(Near.state){
    case Near.FIND:find();break;case Near.WAIT:waiting();break;case Near.LINK:link();break;case Near.ASKED:ask();break;case Near.RUN:run();break;case Near.DONE:done();break;case Near.FAIL:fail();break;
    default:page.addView(top(sending()?"إلى من؟":"استلام"),-1,-2);
@@ -80,27 +85,100 @@ public class Send extends Look{
  LinearLayout scroll(){ScrollView v=new ScrollView(this);v.setClipToPadding(false);LinearLayout l=box(false);v.addView(l,-1,-2);page.addView(v,new LinearLayout.LayoutParams(-1,0,1));return l;}
  TextView quiet(String s){TextView t=label(s,15,secondary());t.setLineSpacing(0,1.25f);t.setGravity(Gravity.CENTER);return t;}
  TextView big(String s,int size){TextView t=label(s,size,ink);t.setLineSpacing(0,1.2f);t.setTypeface(bold);t.setGravity(Gravity.CENTER);return t;}
- View sign(Near.Thing t,int w,int h){return thumb(t.uri,t.type,t.length,w,h);}
+ View sign(Near.Thing t,int w,int h){if(!t.pack.isEmpty())return icon(t,w,h);return thumb(t.uri,t.type,t.length,w,h);}
  View thumb(Uri u,String type,long length,int w,int h){
   boolean v=type.startsWith("video"),a=type.startsWith("audio"),i=type.startsWith("image");Thumb x=new Thumb(false);if(w>80)x.length(length);
   if(u==null||!v&&!i){x.pic.setImageDrawable(symbol(a?NOTE:v?PLAY:i?SHOT:type.equals("text/plain")||type.equals("application/x-subrip")?TEXT:PAGE,24,Color.WHITE));x.pic.setScaleType(ImageView.ScaleType.CENTER);}else x.load(u);
   x.setLayoutParams(new LinearLayout.LayoutParams(dp(w),dp(h)));return x;
  }
+ /** The app's own picture. */
+ View icon(Near.Thing t,int w,int h){
+  FrameLayout f=new FrameLayout(this);ImageView i=new ImageView(this);f.addView(i,new FrameLayout.LayoutParams(dp(h-8),dp(h-8),Gravity.CENTER));f.setLayoutParams(new LinearLayout.LayoutParams(dp(w),dp(h)));
+  loader.execute(()->{if(isDestroyed())return;try{Drawable d=getPackageManager().getApplicationIcon(t.pack);f.post(()->i.setImageDrawable(d));}catch(Exception e){}});return f;
+ }
+ void row(LinearLayout l,Near.Thing t,Runnable say){
+  LinearLayout c=box(true);panel(c);c.setPadding(dp(8),dp(9),dp(12),dp(9));c.setMinimumHeight(dp(76));ImageView tick=new ImageView(this);tick.setScaleType(ImageView.ScaleType.CENTER);c.addView(tick,dp(30),dp(48));
+  View s=sign(t,t.pack.isEmpty()?92:58,58);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(dp(t.pack.isEmpty()?92:58),dp(58));sp.setMargins(dp(8),0,dp(8),0);c.addView(s,sp);
+  String name=t.name.replaceFirst("\\.apks$","");LinearLayout w=box(false);TextView n=label(name,16,ink);n.setTypeface(bold);n.setMaxLines(2);n.setEllipsize(android.text.TextUtils.TruncateAt.END);w.addView(n,-1,-2);w.addView(label(Engine.mb(t.size),14,secondary()),-1,-2);c.addView(w,new LinearLayout.LayoutParams(0,-2,1));
+  String key=key(t);Runnable paint=()->{boolean x=on.contains(key);tick.setImageDrawable(tick(x));c.setSelected(x);c.setContentDescription(name+(x?"، مختار":"، غير مختار"));};paint.run();
+  c.setOnClickListener(v->{if(!on.remove(key))on.add(key);paint.run();say.run();});add(l,c,0);
+ }
  void pick(){
-  page.addView(top("ماذا ترسل؟"),-1,-2);LinearLayout l=scroll();if(all==null)return;
-  if(all.isEmpty()){TextView t=quiet("لا يوجد شيء في الأرشيف بعد.");t.setMinHeight(dp(92));t.setBackground(metal(false));add(l,t,0);return;}
+  page.addView(top("ماذا ترسل؟"),-1,-2);LinearLayout l=scroll();
+  LinearLayout more=box(true);int[] icon={SHOT,GRID,PAGE};String[] name={"صور وفيديو","تطبيقات","ملفات"};
+  for(int i=0;i<3;i++){int k=i;TextView t=label(name[i],16,ink);t.setTypeface(bold);t.setGravity(Gravity.CENTER);t.setBackground(metal(false));t.setElevation(dp(3));t.setCompoundDrawables(null,symbol(icon[i],28,orange),null,null);t.setCompoundDrawablePadding(dp(6));t.setPadding(dp(4),dp(16),dp(4),dp(10));t.setMinHeight(dp(92));t.setMaxLines(1);t.setAutoSizeTextTypeUniformWithConfiguration(11,16,1,2);t.setContentDescription("إضافة "+name[i]);
+   t.setOnClickListener(v->{if(k==1){apps=true;drawn="";own();draw();}else choose(k==0);});add(more,t,1);}
+  l.addView(more,-1,-2);
   TextView go=button("",true,()->{if(on.isEmpty())return;picking=false;drawn="";if(rights())Near.seek(this);draw();});
-  Runnable say=()->{List<Near.Thing> c=chosen();long n=0;for(Near.Thing t:c)n+=t.size;String s=c.isEmpty()?"اختر ما ترسله":"أرسل "+(c.size()==1?"ملفًا واحدًا":c.size()==2?"ملفين":files(c.size()))+"  ·  "+Engine.mb(n);go.setText(s);go.setContentDescription(s);go.setAlpha(c.isEmpty()?.5f:1);drawn="pick"+on+false;};
-  // the one it began from stands first
-  List<Near.Thing> order=new ArrayList<>(all);String f=getIntent().getStringExtra("first");order.sort((x,y)->Boolean.compare(y.uri.toString().equals(f),x.uri.toString().equals(f)));
-  for(Near.Thing t:order){
-   LinearLayout c=box(true);panel(c);c.setPadding(dp(8),dp(9),dp(12),dp(9));c.setMinimumHeight(dp(76));ImageView tick=new ImageView(this);tick.setScaleType(ImageView.ScaleType.CENTER);c.addView(tick,dp(30),dp(48));
-   View s=sign(t,92,58);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(dp(92),dp(58));sp.setMargins(dp(8),0,dp(8),0);c.addView(s,sp);
-   LinearLayout w=box(false);TextView n=label(t.name,16,ink);n.setTypeface(bold);n.setMaxLines(2);n.setEllipsize(android.text.TextUtils.TruncateAt.END);w.addView(n,-1,-2);w.addView(label(Engine.mb(t.size),14,secondary()),-1,-2);c.addView(w,new LinearLayout.LayoutParams(0,-2,1));
-   String key=t.uri.toString();Runnable paint=()->{boolean x=on.contains(key);tick.setImageDrawable(tick(x));c.setSelected(x);c.setContentDescription(t.name+(x?"، مختار":"، غير مختار"));};paint.run();
-   c.setOnClickListener(v->{if(!on.remove(key))on.add(key);paint.run();say.run();});add(l,c,0);
+  Runnable say=()->{List<Near.Thing> c=chosen();long n=0;for(Near.Thing t:c)n+=t.size;String s=c.isEmpty()?"اختر ما ترسله":"أرسل "+(c.size()==1?"ملفًا واحدًا":c.size()==2?"ملفين":files(c.size()))+"  ·  "+Engine.mb(n);go.setText(s);go.setContentDescription(s);go.setAlpha(c.isEmpty()?.5f:1);drawn="pick"+on+(all==null)+out.size()+apps+(own==null);};
+  int shown=0;for(Near.Thing t:out)if(shown++<60)row(l,t,say);if(out.size()>60)l.addView(quiet("و"+files(out.size()-60)+" أخرى"),-1,-2);
+  if(all!=null&&!all.isEmpty()){
+   TextView h=label("من أرشيف سحاب",15,secondary());h.setTypeface(bold);h.setPadding(dp(6),dp(10),dp(6),dp(2));l.addView(h,-1,-2);
+   // the one it began from stands first
+   List<Near.Thing> order=new ArrayList<>(all);String f=getIntent().getStringExtra("first");order.sort((x,y)->Boolean.compare(y.uri.toString().equals(f),x.uri.toString().equals(f)));for(Near.Thing t:order)row(l,t,say);
   }
   add(page,go,0);say.run();
+ }
+ // ---- from elsewhere in the phone; Android's own pages show it, so Sahab needs no right to look into it
+ void choose(boolean pictures){
+  Intent i=null;if(pictures&&Build.VERSION.SDK_INT>=33)i=new Intent("android.provider.action.PICK_IMAGES").putExtra("android.provider.extra.PICK_IMAGES_MAX",android.provider.MediaStore.getPickImagesMaxLimit());
+  Intent files=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);if(pictures)files.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","video/*"});
+  for(Intent x:new Intent[]{i,files})if(x!=null)try{startActivityForResult(x,21);return;}catch(RuntimeException e){}
+  snack("لا يوجد في الجوال ما يعرض الملفات.",null,null,null);
+ }
+ protected void onActivityResult(int q,int r,Intent d){super.onActivityResult(q,r,d);if(q==21&&r==RESULT_OK&&d!=null)take(uris(d),true);}
+ static List<Uri> uris(Intent d){
+  Set<Uri> l=new LinkedHashSet<>();if(d.getData()!=null)l.add(d.getData());ClipData c=d.getClipData();if(c!=null)for(int i=0;i<c.getItemCount();i++)if(c.getItemAt(i).getUri()!=null)l.add(c.getItemAt(i).getUri());return new ArrayList<>(l);
+ }
+ /** Another app's «share». */
+ @SuppressWarnings("deprecation") void shared(){
+  Intent i=getIntent();String a=String.valueOf(i.getAction());if(!a.startsWith("android.intent.action.SEND"))return;Set<Uri> l=new LinkedHashSet<>();
+  try{if(a.endsWith("MULTIPLE")){ArrayList<Uri> m=i.getParcelableArrayListExtra(Intent.EXTRA_STREAM);if(m!=null)l.addAll(m);}else{Uri u=i.getParcelableExtra(Intent.EXTRA_STREAM);if(u!=null)l.add(u);}}catch(RuntimeException e){}
+  l.addAll(uris(i));l.remove(null);brief=true;take(new ArrayList<>(l),false);
+ }
+ /** Gives back what was lent for the last time. */
+ void letGo(){for(UriPermission p:new ArrayList<>(getContentResolver().getPersistedUriPermissions()))try{getContentResolver().releasePersistableUriPermission(p.getUri(),1);}catch(RuntimeException e){}}
+ void take(List<Uri> l,boolean keep){
+  new Thread(()->{
+   List<Near.Thing> found=new ArrayList<>();int lost=0;
+   for(Uri u:l){Near.Thing t=null;try{if(keep)try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(RuntimeException e){}t=thing(u);}catch(Exception e){}if(t==null)lost++;else found.add(t);}
+   int n=lost;runOnUiThread(()->{if(isDestroyed())return;Set<String> have=new HashSet<>();for(Near.Thing t:out)have.add(key(t));for(Near.Thing t:found){if(have.add(key(t)))out.add(t);on.add(key(t));}drawn="";draw();if(n>0)snack(n==1?"تعذّر فتح أحد الملفات.":"تعذّر فتح "+files(n)+".",null,null,null);});
+  }).start();
+ }
+ Near.Thing thing(Uri u)throws java.io.IOException{
+  // never a file of Sahab's own, whoever asks
+  if(!"content".equals(u.getScheme())||String.valueOf(u.getAuthority()).startsWith(getPackageName()))return null;
+  Near.Thing t=new Near.Thing();t.uri=u;t.type=getContentResolver().getType(u);
+  try(android.database.Cursor c=getContentResolver().query(u,null,null,null,null)){if(c!=null&&c.moveToFirst()){int n=c.getColumnIndex("_display_name"),d=c.getColumnIndex("duration");if(n>=0&&c.getString(n)!=null)t.name=c.getString(n);if(d>=0)t.length=c.getLong(d)/1000;}}catch(RuntimeException e){}
+  named(t);
+  try(ParcelFileDescriptor f=getContentResolver().openFileDescriptor(u,"r")){if(f==null)return null;t.size=f.getStatSize();}
+  if(t.size<=0){ // it comes as a stream: kept here for the way
+   java.io.File dir=Apps.shelf(this);dir.mkdirs();java.io.File f=java.io.File.createTempFile("in","",dir);
+   try(java.io.InputStream i=getContentResolver().openInputStream(u);java.io.OutputStream o=new java.io.FileOutputStream(f)){Apps.copy(i,o);}t.size=f.length();t.uri=Uri.fromFile(f);if(t.size==0){f.delete();return null;}
+  }
+  return t;
+ }
+ /** The name without its ending when the kind says it already; what Android does not know keeps it. */
+ static void named(Near.Thing t){
+  android.webkit.MimeTypeMap m=android.webkit.MimeTypeMap.getSingleton();int d=t.name.lastIndexOf('.');String ext=d>0?t.name.substring(d+1).toLowerCase(Locale.ROOT):"";if(!ext.matches("[a-z0-9]{1,8}"))ext="";
+  String by=ext.equals("apk")?Apps.APK:ext.isEmpty()?null:m.getMimeTypeFromExtension(ext),plain="application/octet-stream";
+  if(t.type==null||t.type.isEmpty()||t.type.equals(plain)||t.type.endsWith("/*"))t.type=by==null?plain:by;
+  if(t.name.isEmpty())t.name=t.type.startsWith("image")?"صورة":t.type.startsWith("video")?"فيديو":"ملف";
+  if(t.type.equals(plain))return;
+  if(t.type.equals(by))t.name=t.name.substring(0,d);
+  else if(!ext.isEmpty()&&(m.getExtensionFromMimeType(t.type)==null||by==null))t.type=plain;
+ }
+ // ---- the apps
+ void own(){if(own==null)new Thread(()->{List<Near.Thing> l=Apps.all(this);runOnUiThread(()->{if(isDestroyed())return;own=l;drawn="";draw();});}).start();}
+ void apps(){
+  page.addView(top("تطبيقات جوالك"),-1,-2);
+  if(own==null){ProgressBar b=new ProgressBar(this);b.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(accent));page.addView(b,-1,dp(120));return;}
+  EditText find=field("ابحث عن تطبيق");find.setInputType(1);find.setCompoundDrawables(null,null,symbol(FIND,21,secondary()),null);LinearLayout f=box(true);panel(f);f.addView(find,-1,dp(50));add(page,f,0);
+  LinearLayout l=scroll();TextView go=button("",true,()->{for(Near.Thing t:own){boolean in=out.contains(t);if(on.contains(key(t))&&!in)out.add(t);if(!on.contains(key(t))&&in)out.remove(t);}apps=false;drawn="";draw();});
+  Runnable say=()->{int n=0;long m=0;for(Near.Thing t:own)if(on.contains(key(t))){n++;m+=t.size;}String s=n==0?"عودة":(n==1?"أضف تطبيقًا واحدًا":n==2?"أضف تطبيقين":"أضف "+n+(n<=10?" تطبيقات":" تطبيقًا"))+"  ·  "+Engine.mb(m);go.setText(s);go.setContentDescription(s);drawn="pick"+on+(all==null)+out.size()+apps+(own==null);};
+  Runnable fill=()->{l.removeAllViews();String q=find.getText().toString().trim().toLowerCase(Locale.ROOT);int n=0;for(Near.Thing t:own)if(q.isEmpty()||t.name.toLowerCase(Locale.ROOT).contains(q)){row(l,t,say);n++;}if(n==0)l.addView(quiet(own.isEmpty()?"لا توجد تطبيقات أضفتها.":"لا يوجد تطبيق بهذا الاسم."),-1,-2);};
+  find.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int b,int c){}public void onTextChanged(CharSequence s,int a,int b,int c){}public void afterTextChanged(android.text.Editable e){fill.run();}});
+  fill.run();add(page,go,0);say.run();
  }
  /** What the phone still has to switch on. */
  void needs(LinearLayout l){
@@ -112,7 +190,7 @@ public class Send extends Look{
  void open(Intent i){ready=false;try{startActivity(i);}catch(RuntimeException e){try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}catch(RuntimeException x){}}}
  void find(){
   page.addView(top("إلى من؟"),-1,-2);Air a=new Air();page.addView(a,new LinearLayout.LayoutParams(-1,0,1));
-  page.addView(quiet("في الجوال الآخر: الأرشيف ثم «استلام»"),-1,-2);needs(page);
+  page.addView(quiet("في الجوال الآخر: الأرشيف ثم «نقل» ثم «استلام»"),-1,-2);needs(page);
   add(page,button(PHONE,"أو اكتب رقمه",false,this::type),0);
  }
  void type(){
@@ -124,7 +202,10 @@ public class Send extends Look{
  void send(Near.Peer p){
   List<Near.Thing> l=chosen();if(l.isEmpty()){picking=true;drawn="";draw();return;}
   for(Near.Thing t:l){java.io.File f=Words.file(this,t.url.isEmpty()?t.uri.toString():t.url,t.item);t.words="";if((t.type.startsWith("video")||t.type.startsWith("audio"))&&f.length()>0&&f.length()<3000000)try{t.words=new String(java.nio.file.Files.readAllBytes(f.toPath()),"UTF-8");}catch(java.io.IOException e){}}
-  Near.send(p,new ArrayList<>(l));
+  boolean parts=false;for(Near.Thing t:l)parts|=t.parts.size()>1;if(!parts){Near.send(p,new ArrayList<>(l));return;}
+  Sheet s=new Sheet("يجهّز التطبيقات…");ProgressBar b=new ProgressBar(this);b.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(accent));s.view(b);s.setCancelable(false);s.show();
+  new Thread(()->{String no=null;try{for(Near.Thing t:l)Apps.join(this,t);}catch(java.io.IOException e){no=String.valueOf(e).contains("ENOSPC")?"لا تكفي ذاكرة جوالك لتجهيز هذه التطبيقات.":"تعذّر تجهيز أحد التطبيقات.";}
+   String w=no;runOnUiThread(()->{if(isDestroyed())return;s.dismiss();if(w!=null)snack(w,null,null,null);else if(!Near.busy())Near.send(p,new ArrayList<>(l));});}).start();
  }
  /** The cloud with the phones around it. */
  class Air extends FrameLayout{
@@ -196,12 +277,13 @@ public class Send extends Look{
   for(Object[] r:rows){Carry.Item i=(Carry.Item)r[0];int p=(int)(i.done.get()*100/Math.max(1,i.size));((ProgressBar)r[1]).setProgress(p);((TextView)r[2]).setText(i.done.get()==i.size?"وصل":p+"%");}
   if(mark!=null)mark.now(pm);
  }
+ /** What arrived, as it is seen. */
  void done(){
   boolean s=Near.sends;page.addView(top(s?"إرسال":"استلام"),-1,-2);mark=new Mark();mark.setOnClickListener(null);mark.setClickable(false);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(210),dp(140));p.gravity=Gravity.CENTER_HORIZONTAL;page.addView(mark,p);
   int n=Near.items.size();LinearLayout l=scroll();add(l,big(n==1?"وصل الملف":n==2?"وصل الملفان":"وصلت الملفات كلها",22),0);
   long sec=Math.max(1,Math.round(Near.took/1000.0));add(l,quiet((s?"إلى ":"من ")+Near.other+"  ·  "+Engine.mb(Carry.total(Near.items))+" في "+(sec<60?sec+" ث":sec/60+":"+String.format(Locale.ROOT,"%02d",sec%60)+" د")),0);
-  int i=0;for(Carry.Item it:Near.items){
-   int k=i++;Near.Thing t=s?(Near.Thing)it:Near.came.get(k);LinearLayout c=box(true);panel(c);c.setPadding(dp(10),dp(8),dp(10),dp(8));c.addView(thumb(t==null?null:t.uri,it.type,it.length,92,58));LinearLayout w=box(false);TextView a=label(it.name,16,ink);a.setTypeface(bold);a.setMaxLines(2);a.setEllipsize(android.text.TextUtils.TruncateAt.END);w.addView(a,-1,-2);w.addView(label(Engine.mb(it.size),14,secondary()),-1,-2);c.addView(w,new LinearLayout.LayoutParams(0,-2,1));
+  int i=0;for(Carry.Item it:Near.items){if(i==40){l.addView(quiet("و"+files(Near.items.size()-40)+" أخرى"),-1,-2);break;}
+   int k=i++;Near.Thing t=s?(Near.Thing)it:Near.came.get(k);LinearLayout c=box(true);panel(c);c.setPadding(dp(10),dp(8),dp(10),dp(8));c.addView(thumb(t==null?null:t.uri,it.type,it.length,92,58));LinearLayout w=box(false);TextView a=label(it.name,16,ink);a.setTypeface(bold);a.setMaxLines(2);a.setEllipsize(android.text.TextUtils.TruncateAt.END);w.addView(a,-1,-2);w.addView(label(Engine.mb(it.size)+(!s&&Apps.is(it.name,it.type)?"  ·  المس لتثبيته":""),14,secondary()),-1,-2);c.addView(w,new LinearLayout.LayoutParams(0,-2,1));
    if(!s&&t!=null)c.setOnClickListener(v->{try{startActivity(Main.show(this,t.uri,it.name,it.type,it.url.isEmpty()?"":it.url,it.item,it.length));}catch(RuntimeException e){snack("لا يوجد تطبيق يفتح هذا الملف.",null,null,null);}});add(l,c,0);
   }
   if(s)add(page,button(OK,"تم",true,this::finish),0);

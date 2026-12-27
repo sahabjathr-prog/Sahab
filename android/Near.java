@@ -23,8 +23,8 @@ import org.json.*;
 public class Near extends Service{
  static final int PORT=47111,OFF=0,FIND=1,WAIT=2,LINK=3,ASKED=4,RUN=5,DONE=6,FAIL=7;
  static class Peer{String code="",name="";InetAddress lan;int port;long seen;}
- /** One of the archive that goes, or one that came. */
- static class Thing extends Carry.Item{Uri uri;ParcelFileDescriptor hold;}
+ /** One that goes, of the archive or from elsewhere in the phone, or one that came. */
+ static class Thing extends Carry.Item{Uri uri;ParcelFileDescriptor hold;/** Of an app: its files and its name for Android. */final List<File> parts=new ArrayList<>();String pack="";}
  static int state;static boolean sends;static String why="",code="",other="";static List<Carry.Item> items=new ArrayList<>();
  static final Map<String,Peer> peers=new ConcurrentHashMap<>();static long began,took,speed;
  static final Set<Runnable> ears=new CopyOnWriteArraySet<>();static final Handler main=new Handler(Looper.getMainLooper());
@@ -77,7 +77,8 @@ public class Near extends Service{
      String key=it.url.isEmpty()?t.uri.toString():it.url;
      if(!it.words.isEmpty()&&Words.get(app,key,it.item)==null){File f=File.createTempFile("words","",app.getCacheDir());java.nio.file.Files.write(f.toPath(),it.words.getBytes("UTF-8"));Words.put(app,key,it.item,f);}
      JSONObject o=new JSONObject().put("uri",t.uri.toString()).put("name",it.name).put("url",it.url).put("item",it.item).put("sound",it.type.startsWith("audio")).put("time",at).put("size",it.size).put("length",it.length);
-     if(it.type.equals("text/plain")||it.type.equals("application/x-subrip"))o.put("form",it.type.equals("text/plain")?"txt":"srt");
+     if(!it.words.isEmpty()&&(it.type.equals("text/plain")||it.type.equals("application/x-subrip")))o.put("form",it.type.equals("text/plain")?"txt":"srt");
+     if(l.size()>3)o.put("group","من "+Work.file(other)); // many at once stay together
      Work.record(app,o);
     }catch(Exception ignored){}
    }
@@ -91,6 +92,8 @@ public class Near extends Service{
  static Uri room(Context c,String name,String type)throws IOException{
   int kind=type.startsWith("video")?0:type.startsWith("audio")?1:type.startsWith("image")?2:3;
   String ext=type.equals("application/x-subrip")?"srt":type.equals("audio/mp4")?"m4a":type.equals("video/x-matroska")?"mkv":android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(type);
+  // what Android does not know keeps the ending it came with
+  if(type.isEmpty()||type.equals("application/octet-stream")){ext=null;int d=name.lastIndexOf('.');if(d>0&&name.substring(d+1).matches("[A-Za-z0-9]{1,8}")){ext=name.substring(d+1);name=name.substring(0,d);}}
   ContentValues v=new ContentValues();v.put("_display_name",Work.file(name)+(ext==null?"":"."+ext));v.put("mime_type",type.isEmpty()?"application/octet-stream":type);v.put("relative_path",(kind==0?"Movies":kind==1?"Music":kind==2?"Pictures":"Download")+"/Sahab");v.put("is_pending",1);
   Uri u=c.getContentResolver().insert(new Uri[]{MediaStore.Video.Media.EXTERNAL_CONTENT_URI,MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,MediaStore.Images.Media.EXTERNAL_CONTENT_URI,MediaStore.Downloads.EXTERNAL_CONTENT_URI}[kind],v);
   if(u==null)throw new IOException();return u;
@@ -111,7 +114,7 @@ public class Near extends Service{
    String r=o.run();
    main.post(()->{
     if(out!=o)return;out=null;took=SystemClock.elapsedRealtime()-began;
-    if(r.equals("kept"))to(DONE,"");
+    if(r.equals("kept")){Apps.wipe(app);to(DONE,"");}
     else to(FAIL,r.equals("no")?"لم يقبل الجوال الآخر.":r.equals("busy")?"الجوال الآخر يستلم من غيرك الآن.":r.equals("space")?"لا تكفي الذاكرة في الجوال الآخر.":r.equals("file")?"تعذّر فتح أحد الملفات.":r.equals("stop")?"أوقفت الإرسال.":o.accepted?"انقطع الاتصال ولم يعد. قرّب الجوالين وأعد المحاولة.":"لم أصل إلى الجوال الآخر. تأكد أنه في صفحة «استلام» وأن الواي فاي مفتوح فيهما.");
    });
   },"sahab-send").start();

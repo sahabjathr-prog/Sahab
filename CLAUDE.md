@@ -1,6 +1,6 @@
 # سحاب (Sahab): notes for Claude
 
-Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 5.4.2 (versionCode 26), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
+Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 5.5 (versionCode 27), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
 
 ## Rules
 - Always reply to the owner in Arabic, short and in plain words.
@@ -67,4 +67,5 @@ NOT: a browser inside, accounts, breaking a site's protection. Measure: 9 of 10 
 - GENERAL RULE (owner, 2026-12-27): a fault seen on one site is looked for in ALL similar sites (scan the yt-dlp extractors for the same cause) and cured in the shared path, never for that site alone.
 - 5.4.2 (26) PUBLISHED 2026-12-27 on the owner's word (release v5.4.2 from build 52148742031), waits for his try: the owner found that TikTok gives the MUSIC beside the film: «sound only» fetched it, and the clearest picture (mute, `media-video-hvc1`) was joined with it. `own_sound` in engine.py: a loose sound beside a film that has its own is not used (for every site, except YouTube and parts of one stream); music never goes into a film. When a link has both, he is asked (`pick` own / music, `Main.sounds`, `Work.pick`; not in lists, not for «original sound»). «حفظ الصوت وحده» cuts the sound out of the saved film without the network (`Edit` limit -1, `Work.saved`), except TikTok's, whose saved films may carry the wrong sound.
 - 5.4.2 also, asked by the owner: held down at the left half of the film it runs forward (2×), at the right half backwards; the finger drawn along changes the pace (.5 to 16, `Finger.gears`). Up to 4 forward = the player's own speed with sound; the rest = `Play.rush`, seeks in silence. Smoothness backwards on a real phone is NOT known.
+- 5.5 (27) WRITTEN 2026-12-27, not published: anything of the phone goes to a phone near by (owner's wish). «نقل» in the archive opens إرسال | استلام; `Send.pick` = three tiles (pictures: Android's photo picker, files: ACTION_OPEN_DOCUMENT, apps) above Sahab's own archive; no right to read the storage is asked. Other apps' «share» comes through the alias `.Give`. `Apps.java`: the apps of the phone (not the system's), one with splits is joined into .apks (`join`), a received one is installed by PackageInstaller. A phone that receives must have 5.5 to install .apks and to keep unknown endings. NOT tried on real phones.
 - NEXT: stage 5.
