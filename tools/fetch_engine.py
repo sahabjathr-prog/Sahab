@@ -1,6 +1,7 @@
-"""python3 tools/fetch_engine.py DIR
+"""python3 tools/fetch_engine.py DIR [ABI]
 Fetches the download engine from its original sources into DIR, ready to be added to the APK:
-  DIR/lib/arm64-v8a/lib{python,qjs,ffmpeg,ffprobe}.so
+  ABI is arm64-v8a, or armeabi-v7a for phones whose Android is 32-bit.
+  DIR/lib/ABI/lib{python,qjs,ffmpeg,ffprobe}.so
   DIR/assets/runtime.zip   Python, FFmpeg libraries, yt-dlp, certificates and android/engine.py
   DIR/assets/engine.version  number of yt-dlp + engine.py; phones take a renewed engine only if its number is higher
   DIR/assets/engine.id     fingerprint of runtime.zip: a new one makes phones unpack the engine again
@@ -23,7 +24,7 @@ REVISION=8
 PROTOCOL=4
 ROOT=Path(__file__).resolve().parents[1]
 CACHE=ROOT/'out'/'cache'
-JNI='jni/arm64-v8a/'
+ABIS=('arm64-v8a','armeabi-v7a')
 
 def fetch(name):
  url,sha=SOURCES[name];path=CACHE/url.rsplit('/',1)[1]
@@ -53,9 +54,10 @@ def pack(path,files):
    info=zipfile.ZipInfo(name);info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=0o644<<16
    out.writestr(info,files[name],compresslevel=9)
 
-def main(target):
+def main(target,abi=ABIS[0]):
+ JNI=f'jni/{abi}/'
  library,ffmpeg=fetch('library'),fetch('ffmpeg')
- libs=target/'lib'/'arm64-v8a';libs.mkdir(parents=True,exist_ok=True)
+ libs=target/'lib'/abi;libs.mkdir(parents=True,exist_ok=True)
  for z,names in ((library,('python','qjs')),(ffmpeg,('ffmpeg','ffprobe'))):
   for n in names:(libs/f'lib{n}.so').write_bytes(z.read(f'{JNI}lib{n}.so'))
  files,links={},{}
@@ -75,8 +77,8 @@ def main(target):
  pack(assets/'runtime.zip',files)
  (assets/'engine.version').write_text(str(version()))
  (assets/'engine.id').write_text(h.hexdigest()[:16])
- print('Engine',h.hexdigest()[:16],len(files),'files',len(links),'links',file=sys.stderr)
+ print('Engine',abi,h.hexdigest()[:16],len(files),'files',len(links),'links',file=sys.stderr)
 
 if __name__=='__main__':
- if len(sys.argv)!=2:sys.exit(__doc__)
- main(Path(sys.argv[1]).resolve())
+ if len(sys.argv) not in (2,3) or sys.argv[2:] and sys.argv[2] not in ABIS:sys.exit(__doc__)
+ main(Path(sys.argv[1]).resolve(),*sys.argv[2:])

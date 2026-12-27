@@ -45,6 +45,14 @@ public class Apps extends Look{
  // ---- one that came
  static Intent of(Context c,Uri uri,String name){return new Intent(c,Apps.class).setData(uri).putExtra("name",name);}
  Sheet sheet;boolean asked;
+ static final String PAGE="https://github.com/sahabjathr-prog/Sahab/releases/latest";
+ /** Whether the app has something this phone's Android can run; an app without any such part runs everywhere. */
+ static boolean fits(Set<String> has,String[] can){if(has.isEmpty())return true;for(String a:can)if(has.contains(a))return true;return false;}
+ /** The kinds of phone an app is made for. */
+ static Set<String> kinds(ZipFile z){Set<String> l=new HashSet<>();for(Enumeration<? extends ZipEntry> e=z.entries();e.hasMoreElements();){String[] p=e.nextElement().getName().split("/");if(p.length>2&&p[0].equals("lib"))l.add(p[1]);}return l;}
+ void unfit(boolean own){
+  say(own?"هذه نسخة سحاب للجوالات الأحدث. لجوالك نسخة أخرى في صفحة التحميل باسم Sahab-32.":"نسخة هذا التطبيق لا تناسب جوالك.",own?"افتح الصفحة":"حسنًا",()->{if(own)try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(PAGE)));}catch(RuntimeException e){}finish();});
+ }
  public void onCreate(Bundle b){super.onCreate(b);look();if(b!=null){finish();return;}begin();}
  void render(){}
  void say(String s,String yes,Runnable go){
@@ -63,9 +71,10 @@ public class Apps extends Look{
      if(n==0)throw new IOException("empty");
      s.commit(PendingIntent.getActivity(c,40,new Intent(c,Apps.class).setAction(DONE).putExtra("name",getIntent().getStringExtra("name")),PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=31?PendingIntent.FLAG_MUTABLE:0)).getIntentSender());
     }
-   }catch(Exception e){int k=id;if(k>=0)try{in.abandonSession(k);}catch(RuntimeException x){}boolean full=String.valueOf(e).contains("ENOSPC");runOnUiThread(()->{if(!isDestroyed())say(full?"لا توجد مساحة كافية في الجوال.":"هذا الملف ليس تطبيقًا كاملًا.","حسنًا",this::finish);});}
+   }catch(Exception e){int k=id;if(k>=0)try{in.abandonSession(k);}catch(RuntimeException x){}boolean full=String.valueOf(e).contains("ENOSPC");runOnUiThread(()->{if(isDestroyed())return;if(e instanceof Unfit)unfit("سحاب".equals(getIntent().getStringExtra("name")));else say(full?"لا توجد مساحة كافية في الجوال.":"هذا الملف ليس تطبيقًا كاملًا.","حسنًا",this::finish);});}
   }).start();
  }
+ static class Unfit extends IOException{}
  interface Part{void take(String name,InputStream from)throws IOException;}
  static void copy(InputStream i,OutputStream o)throws IOException{byte[] b=new byte[1<<18];int n;while((n=i.read(b))>0)o.write(b,0,n);}
  /** One app file as it is, or each part of one that came as a pack. Both are zips; only a pack has app files inside. */
@@ -74,7 +83,7 @@ public class Apps extends Look{
   try{
    try(OutputStream o=new FileOutputStream(f)){copy(in,o);}
    try(ZipFile z=new ZipFile(f)){
-    if(z.getEntry("AndroidManifest.xml")!=null){try(InputStream i=new FileInputStream(f)){to.take("base.apk",i);}return 1;}
+    if(z.getEntry("AndroidManifest.xml")!=null){if(!fits(kinds(z),Build.SUPPORTED_ABIS))throw new Unfit();try(InputStream i=new FileInputStream(f)){to.take("base.apk",i);}return 1;}
     for(Enumeration<? extends ZipEntry> e=z.entries();e.hasMoreElements();){ZipEntry x=e.nextElement();if(!x.getName().endsWith(".apk")||x.isDirectory())continue;try(InputStream i=z.getInputStream(x)){to.take("part"+n+++".apk",i);}}
    }
    return n;
@@ -86,6 +95,7 @@ public class Apps extends Look{
   if(s==PackageInstaller.STATUS_PENDING_USER_ACTION){Intent ask=i.getParcelableExtra(Intent.EXTRA_INTENT);try{startActivity(ask);}catch(RuntimeException e){finish();}return;}
   if(s==PackageInstaller.STATUS_FAILURE_ABORTED){finish();return;}
   if(s==PackageInstaller.STATUS_SUCCESS){Intent go=getPackageManager().getLaunchIntentForPackage(String.valueOf(i.getStringExtra(PackageInstaller.EXTRA_PACKAGE_NAME)));say("ثُبّت التطبيق.",go==null?"تم":"افتحه",()->{if(go!=null)startActivity(go);finish();});return;}
-  say(s==PackageInstaller.STATUS_FAILURE_INCOMPATIBLE?"نسخة هذا التطبيق لا تناسب جوالك.":s==PackageInstaller.STATUS_FAILURE_CONFLICT?"عندك هذا التطبيق من مصدر آخر. احذفه أولًا إن أردت هذه النسخة.":s==PackageInstaller.STATUS_FAILURE_STORAGE?"لا توجد مساحة كافية في الجوال.":"لم يقبل الجوال هذا التطبيق.","حسنًا",this::finish);
+  if(s==PackageInstaller.STATUS_FAILURE_INCOMPATIBLE){unfit(getPackageName().equals(i.getStringExtra(PackageInstaller.EXTRA_PACKAGE_NAME)));return;}
+  say(s==PackageInstaller.STATUS_FAILURE_CONFLICT?"عندك هذا التطبيق من مصدر آخر. احذفه أولًا إن أردت هذه النسخة.":s==PackageInstaller.STATUS_FAILURE_STORAGE?"لا توجد مساحة كافية في الجوال.":"لم يقبل الجوال هذا التطبيق.","حسنًا",this::finish);
  }
 }

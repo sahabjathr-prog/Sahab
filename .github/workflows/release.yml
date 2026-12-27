@@ -25,5 +25,6 @@ jobs:
           [ "$name $branch $result" = "build main success" ]
           gh run download "$RUN" -n Sahab -D .
           [ "$(sha256sum Sahab.apk | cut -d' ' -f1)" = "$(jq -r .sha256 sahab.json)" ]
+          [ "$(sha256sum Sahab-32.apk | cut -d' ' -f1)" = "$(jq -r .sha256_32 sahab.json)" ]
           v=$(jq -r .versionName sahab.json)
-          gh release create "v$v" Sahab.apk sahab.json --target "$sha" --title "سحاب $v" --notes "$(jq -r .notes sahab.json)" --latest
+          gh release create "v$v" Sahab.apk Sahab-32.apk sahab.json --target "$sha" --title "سحاب $v" --notes "$(jq -r .notes sahab.json)" --latest

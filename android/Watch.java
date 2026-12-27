@@ -203,8 +203,8 @@ public class Watch extends Look{
   said=label("",17,Color.WHITE);said.setTypeface(bold);said.setGravity(Gravity.CENTER);said.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);said.setBackground(round(0xa8000000,10));said.setPadding(dp(12),dp(3),dp(12),dp(4));said.setVisibility(8);
   over=new FrameLayout(this);screen.addView(over,-1,-1);
   screen.addView(said,new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL));
-  tip=label("",17,Color.WHITE);tip.setTypeface(bold);tip.setGravity(Gravity.CENTER);tip.setBackground(round(0xc0101b2e,18));tip.setPadding(dp(18),dp(8),dp(18),dp(8));tip.setCompoundDrawablePadding(dp(10));tip.setVisibility(8);tip.setTextDirection(View.TEXT_DIRECTION_LTR);
-  screen.addView(tip,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
+  tip=label("",15,Color.WHITE);tip.setTypeface(bold);tip.setGravity(Gravity.CENTER);tip.setBackground(round(0xa0101b2e,16));tip.setPadding(dp(14),dp(4),dp(14),dp(4));tip.setCompoundDrawablePadding(dp(10));tip.setVisibility(8);tip.setTextDirection(View.TEXT_DIRECTION_LTR);
+  screen.addView(tip,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL)); // at the edge: the middle belongs to the film
   screen.setOnTouchListener(new Finger());screen.setContentDescription("الفيديو");
   area.addView(screen,1,1);
  }
@@ -312,7 +312,7 @@ public class Watch extends Look{
   if(floats())tools.addView(white(FLOAT,"نافذة صغيرة",this::window),dp(48),dp(48));tools.addView(white(CAST,"العرض على شاشة خارجية",this::cast),dp(48),dp(48));tools.addView(white(EAR,"متابعة الصوت فقط",this::heard),dp(48),dp(48));
   tools.addView(white(SHOT,"حفظ لقطة",this::shot),dp(48),dp(48));tools.addView(white(SIZE,"طريقة العرض",()->{sizes=!sizes;show(true);}),dp(48),dp(48));
   ImageView lock=corner(LOCK,"قفل اللمس",()->{locked=true;show(true);});lock.setImageDrawable(symbol(LOCK,22,Color.WHITE));head.addView(lock,dp(48),dp(48));l.addView(head,-1,-2);if(slim){tools.setGravity(Gravity.CENTER);l.addView(tools,-1,-2);}
-  if(sizes){LinearLayout s=seg(SHAPES,SAY,shape,i->{shape=i;prefs.edit().putInt("shape",i).apply();zoom=1;panX=panY=0;place();show(shown);tip(SIZE,SAY[i],-1);});LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(Math.min(dp(430),stage.getWidth()>0?stage.getWidth()-dp(60):dp(430)),-2);q.gravity=Gravity.CENTER_HORIZONTAL;q.topMargin=dp(6);l.addView(s,q);}
+  if(sizes){LinearLayout s=seg(SHAPES,SAY,shape,i->{shape=i;prefs.edit().putInt("shape",i).apply();zoom=1;panX=panY=0;place();show(shown);});LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(Math.min(dp(430),stage.getWidth()>0?stage.getWidth()-dp(60):dp(430)),-2);q.gravity=Gravity.CENTER_HORIZONTAL;q.topMargin=dp(6);l.addView(s,q);}
   l.addView(new android.widget.Space(this),new LinearLayout.LayoutParams(-1,0,1));Panel p=new Panel();p.dark=true;l.addView(p.view(false),-1,-2);
   over.addView(l,-1,-1);over.setVisibility(shown?0:4);
  }
@@ -523,14 +523,18 @@ public class Watch extends Look{
  }
  // ---- the finger
  void tip(int icon,String s,int part){
-  tip.setText(s);Drawable d=symbol(icon,24,Color.WHITE);
+  // what lies over the film gives way for as long as it is seen
+  if(over!=null&&icon!=LOCK)over.setAlpha(0);
+  int y=dp(8);WindowInsets in=screen.getRootWindowInsets();if(full&&in!=null&&in.getDisplayCutout()!=null)y+=in.getDisplayCutout().getSafeInsetTop();
+  FrameLayout.LayoutParams at=(FrameLayout.LayoutParams)tip.getLayoutParams();if(at.topMargin!=y){at.topMargin=y;tip.setLayoutParams(at);}
+  tip.setText(s);Drawable d=symbol(icon,20,Color.WHITE);
   if(part>=0){ // how much, as a small bar beside the sign
    int w=dp(140),h=dp(24);Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);Paint p=new Paint(1);d.draw(c);
    p.setColor(0x55ffffff);RectF r=new RectF(dp(36),dp(9),w,dp(15));c.drawRoundRect(r,dp(3),dp(3),p);p.setColor(accent);r.right=r.left+r.width()*part/100;c.drawRoundRect(r,dp(3),dp(3),p);d=new BitmapDrawable(getResources(),b);d.setBounds(0,0,w,h);
   }
   tip.setCompoundDrawables(d,null,null,null);tip.setVisibility(0);clock.removeCallbacks(quiet);clock.postDelayed(quiet,700);
  }
- final Runnable quiet=()->{if(tip!=null)tip.setVisibility(8);};
+ final Runnable quiet=()->{if(tip!=null)tip.setVisibility(8);if(over!=null)over.setAlpha(1);};
  class Finger implements View.OnTouchListener{
   float x,y,vol,light;int what,from,aim;long down,tap;boolean fast;final int slop=ViewConfiguration.get(Watch.this).getScaledTouchSlop();
   final AudioManager am=getSystemService(AudioManager.class);final int max=am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);

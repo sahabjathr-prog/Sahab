@@ -216,6 +216,12 @@ class Engine {
    if(done<all)throw new EOFException();
   }finally{h.disconnect();}
  }
+ /** The one of the two files of a version that is for this phone: the usual one, or the one for a 32-bit Android. Null when there is none for it. */
+ static JSONObject mine(JSONObject u,boolean wide)throws JSONException{
+  if(wide)return u;
+  return u.has("url32")?u.put("url",u.getString("url32")).put("sha256",u.getString("sha256_32")):null;
+ }
+ static boolean wide(){return android.os.Build.SUPPORTED_64_BIT_ABIS.length>0;}
  static File ready(Context c){return new File(c.getFilesDir(),"update/Sahab.apk");}
  /** Downloads the update of job into place, after checking its fingerprint, its number and the studio's signature. */
  static void update(Context c,Work.Job job,File dir)throws Exception{

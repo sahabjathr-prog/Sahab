@@ -147,7 +147,7 @@ public class Main extends Archive {
    Engine.renew(this);
    String said="";JSONObject found=null;
    try{
-    JSONObject j=new JSONObject(new String(Engine.get(feed,65536),"UTF-8"));
+    JSONObject j=Engine.mine(new JSONObject(new String(Engine.get(feed,65536),"UTF-8")),Engine.wide());if(j==null)throw new FileNotFoundException();
     if(j.getLong("versionCode")<1||!j.getString("url").startsWith("https://")||!j.getString("sha256").matches("[a-fA-F0-9]{64}")||!j.getString("versionName").matches("[0-9.]{1,20}"))throw new IOException();
     found=j;prefs.edit().putLong("checked",System.currentTimeMillis()).putString("update",j.toString()).commit();
     if(newer()==null)said="لديك أحدث إصدار.";

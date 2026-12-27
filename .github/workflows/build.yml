@@ -57,8 +57,9 @@ jobs:
         if: env.SIGNED == 'true'
         run: |
           v=$(aapt dump badging out/Sahab.apk | sed -n "s/.*versionName='\([0-9.]*\)'.*/\1/p" | head -1)
-          python3 tools/release.py out/Sahab.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/v$v/Sahab.apk" "$(cat release/notes.txt)" > out/sahab.json
+          python3 tools/release.py out/Sahab.apk out/Sahab-32.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/v$v" "$(cat release/notes.txt)" > out/sahab.json
           python3 tools/check.py out/Sahab.apk out/sahab.json
+          python3 tools/check.py out/Sahab-32.apk out/sahab.json
           cat out/sahab.json
       - uses: actions/upload-artifact@v4
         if: env.SIGNED == 'true'
@@ -66,6 +67,7 @@ jobs:
           name: Sahab
           path: |
             out/Sahab.apk
+            out/Sahab-32.apk
             out/sahab.json
           compression-level: 0
           retention-days: 30

@@ -185,7 +185,7 @@ public class ShotTest{
   // held down: forward at the left, backwards at the right; drawn along it goes faster, against it slower; up again it plays as before
   {float px=a.getResources().getDisplayMetrics().density;for(int side=0;side<2;side++){
    float x0=w*(side==0?.3f:.7f),s0=side==0?-1:1,way=-s0;play("go",new Class[]{int.class},350000);idleFor(500);touch(v,0,x0,h*.5f);idleFor(500);
-   if(side==0)Assert.assertEquals(2f,get(null,"Play.speed"));else Assert.assertEquals(-2f,pace(500),.3f);shot(a,"play_hold"+side,false);
+   if(side==0)Assert.assertEquals(2f,get(null,"Play.speed"));else Assert.assertEquals(-2f,pace(500),.3f);{View tp=(View)get(a,"tip");Assert.assertTrue("at the edge, not over the film's middle",tp.isShown()&&tp.getBottom()<v.getHeight()/4+20&&tp.getTop()<40);}shot(a,"play_hold"+side,false);
    touch(v,2,x0+s0*px*80,h*.5f);if(side==0)Assert.assertEquals(4f,get(null,"Play.speed"));else Assert.assertEquals(-4f,pace(500),.3f);
    touch(v,2,x0+s0*px*150,h*.5f);Assert.assertEquals(16*way,pace(500),1f);
    touch(v,2,x0-s0*px*40,h*.5f);if(side==0)Assert.assertEquals(1f,get(null,"Play.speed"));else Assert.assertEquals(-1f,pace(500),.3f);
@@ -329,6 +329,18 @@ public class ShotTest{
  }
  static void zip(File f,String name,byte[] b)throws Exception{new Random(5).nextBytes(b);try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new FileOutputStream(f))){z.putNextEntry(new java.util.zip.ZipEntry(name));z.write(b);z.closeEntry();}}
  static View find(View v,Class<?> c){if(c.isInstance(v)&&v.isShown())return v;if(v instanceof ViewGroup)for(int i=0;i<((ViewGroup)v).getChildCount();i++){View x=find(((ViewGroup)v).getChildAt(i),c);if(x!=null)return x;}return null;}
+ /** Each phone takes its own file of a version; the wrong one is told before Android refuses it without a word. */
+ @Test public void kinds()throws Exception{
+  String both="{\"versionCode\":28,\"url\":\"https://a/Sahab.apk\",\"sha256\":\"aa\",\"url32\":\"https://a/Sahab-32.apk\",\"sha256_32\":\"bb\"}";
+  org.json.JSONObject w=(org.json.JSONObject)method("Engine","mine").invoke(null,new org.json.JSONObject(both),true),n=(org.json.JSONObject)method("Engine","mine").invoke(null,new org.json.JSONObject(both),false);
+  Assert.assertEquals("https://a/Sahab.apk aa",w.getString("url")+" "+w.getString("sha256"));Assert.assertEquals("https://a/Sahab-32.apk bb",n.getString("url")+" "+n.getString("sha256"));
+  Assert.assertNull(method("Engine","mine").invoke(null,new org.json.JSONObject("{\"url\":\"https://a/Sahab.apk\"}"),false));
+  java.lang.reflect.Method f=method("Apps","fits");String[] old={"armeabi-v7a","armeabi"},now={"arm64-v8a","armeabi-v7a","armeabi"};
+  Assert.assertFalse((Boolean)f.invoke(null,new HashSet<>(Arrays.asList("arm64-v8a")),old));Assert.assertTrue((Boolean)f.invoke(null,new HashSet<>(Arrays.asList("armeabi-v7a")),now));Assert.assertTrue((Boolean)f.invoke(null,new HashSet<>(),old));
+  File x=File.createTempFile("app",".apk");zip(x,"lib/arm64-v8a/libq.so",new byte[9]);try(java.util.zip.ZipFile z=new java.util.zip.ZipFile(x)){Assert.assertEquals(new HashSet<>(Arrays.asList("arm64-v8a")),method("Apps","kinds").invoke(null,z));}
+  Class<? extends Activity> A=(Class<? extends Activity>)Class.forName("app.sahab.video.Apps");Activity a=Robolectric.buildActivity(A,new Intent(RuntimeEnvironment.getApplication(),A).putExtra("name","سحاب")).setup().get();
+  method("Apps","unfit").invoke(a,true);idleFor(400);shot(a,"unfit",true);a.finish();
+ }
  @Test public void reading()throws Exception{
   Application app=RuntimeEnvironment.getApplication();Robolectric.setupContentProvider(Fake.class,"fake");words(app);app.getSharedPreferences("local",0).edit().putInt("mode",1).putString("archive","[{\"uri\":\"content://fake/1\",\"name\":\"شرح\",\"url\":\"https://youtu.be/abcdefghijk\"}]").commit();
   Class<? extends Activity> R=(Class<? extends Activity>)Class.forName("app.sahab.video.Read");Intent i=watch(app,1,"video/mp4","شرح درس الكسور للصف الرابع",725000);
