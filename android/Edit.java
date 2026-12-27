@@ -103,9 +103,11 @@ final class Edit{
   while(m.find()){double z=Double.parseDouble(m.group(1)),d=Double.parseDouble(m.group(2));l.add(new int[]{from+(int)((z-Math.min(d/2,.4))*1000),(w==null?150:110)+(int)Math.min(120,d*60)});}
   return l;
  }
+ /** A second less than what WhatsApp takes, so that it never cuts the end of a piece itself and nothing is lost between two. */
+ static final int SPARE=1000;
  /** Pieces of at most `each`, one after the other, nothing lost between them; the last is never a mere scrap. */
  static List<int[]> split(int from,int to,int each,List<int[]> places){
-  List<int[]> l=new ArrayList<>();int max=each-300,at=from;
+  List<int[]> l=new ArrayList<>();int max=each-SPARE,at=from;
   while(to-at>max){
    int most=at+max,least=at+max*55/100,best=-1;double top=-1;
    if(to-most<8000)most=Math.max(least+1000,to-8000);

@@ -424,7 +424,7 @@ public class Watch extends Look{
    if(mode==1){int rest=0;for(int[] k:Edit.rest(gone,all))rest+=k[1]-k[0];sign(go,CUT,"احفظ  ·  "+span(rest/1000));sign(plus,BIN,gone.isEmpty()?"احذف هذا الجزء  ·  "+span(s):"احذف  ·  "+span(s));hint.setText(rest>1200000?"الملف طويل، فقد يأخذ حفظه وقتًا. يكمل وأنت خارج سحاب.":"");hint.setVisibility(rest>1200000?0:8);sizes.setVisibility(8);return;}
    if(mode==2){
     int n=Edit.split(a,b,each*1000,Collections.emptyList()).size();sign(go,GRID,n==1?"اصنع مقطعًا واحدًا":n==2?"اصنع مقطعين":"اصنع نحو "+Archive.clips(Math.min(Edit.MOST,n)));
-    hint.setText(n>Edit.MOST?"واتساب يأخذ 30 مقطعًا في المرة. ستُصنع أول 30، وقرّب النهاية لتختار غيرها.":"يُقص عند نهاية الجملة أو السكوت.");
+    hint.setText(n>Edit.MOST?"واتساب يأخذ 30 مقطعًا في المرة. ستُصنع أول 30، وقرّب النهاية لتختار غيرها.":"مقاطع متتابعة لا يضيع بينها شيء، تُقص عند نهاية الجملة أو السكوت.");
     if(sizes.getChildCount()==0){String[] w={"30 ث","60 ث","90 ث"};add(sizes,seg(w,new String[]{"كل مقطع 30 ثانية","كل مقطع 60 ثانية","كل مقطع 90 ثانية"},each/30-1,i->{each=(i+1)*30;prefs.edit().putInt("each",each).apply();say();}),0);}return;
    }
    hint.setVisibility(8);sign(go,CUT,"احفظ المقطع  ·  "+span(s));
@@ -456,7 +456,7 @@ public class Watch extends Look{
     float y=getHeight()/2f,r=dp(5),xa=x(a),xb=x(b);p.setStyle(Paint.Style.FILL);p.setColor(night?0x55b6cbe4:0x30234263);c.drawRoundRect(x(w1),y-r,x(w0),y+r,r,r,p);
     p.setColor(0x44ff7a1c);c.drawRoundRect(xb,y-dp(16),xa,y+dp(16),dp(8),dp(8),p);p.setColor(accent);c.drawRect(xb,y-r,xa,y+r,p);
     if(mode==1)for(int[] g:gone)if(g[1]>w0&&g[0]<w1){float u=x(Math.min(w1,g[1])),v=x(Math.max(w0,g[0]));p.setColor(red());c.drawRoundRect(u,y-dp(9),v,y+dp(9),dp(4),dp(4),p);p.setColor(Color.WHITE);p.setStrokeWidth(dp(2));float m=(u+v)/2;if(v-u>dp(14)){c.drawLine(m-dp(3),y-dp(3),m+dp(3),y+dp(3),p);c.drawLine(m-dp(3),y+dp(3),m+dp(3),y-dp(3),p);}}
-    if(mode==2){p.setColor(Color.WHITE);for(int k=1,n=Math.min(Edit.MOST,Edit.split(a,b,each*1000,Collections.emptyList()).size());k<n;k++){float m=x(a+k*(each*1000-300));if(m>xb+dp(9))c.drawRect(m-dp(1),y-r,m+dp(1),y+r,p);}}
+    if(mode==2){p.setColor(Color.WHITE);for(int k=1,n=Math.min(Edit.MOST,Edit.split(a,b,each*1000,Collections.emptyList()).size());k<n;k++){float m=x(a+k*(each*1000-Edit.SPARE));if(m>xb+dp(9))c.drawRect(m-dp(1),y-r,m+dp(1),y+r,p);}}
     int at=Play.at();if(at>=w0&&at<=w1){p.setColor(ink);c.drawRoundRect(x(at)-dp(1),y-dp(14),x(at)+dp(1),y+dp(14),dp(1),dp(1),p);}
     for(float x:new float[]{xa,xb}){p.setColor(accent);c.drawRoundRect(x-dp(8),y-dp(20),x+dp(8),y+dp(20),dp(8),dp(8),p);p.setColor(Color.WHITE);c.drawRoundRect(x-dp(1),y-dp(7),x+dp(1),y+dp(7),dp(1),dp(1),p);}
    }

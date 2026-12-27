@@ -1,6 +1,6 @@
 # سحاب (Sahab): notes for Claude
 
-Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 5.8 (versionCode 30), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
+Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 5.9 (versionCode 31), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
 
 ## Rules
 - Always reply to the owner in Arabic, short and in plain words.
@@ -80,4 +80,7 @@ NOT: a browser inside, accounts, breaking a site's protection. Measure: 9 of 10 
 - DAILY LOOK: `.github/workflows/sites.yml` + tests/sites.py, every day 04:23 UTC, the open examples of yt-dlp itself with our engine and the newest; state in the body of the issue labelled `sites`, news as a comment. «shut» = refuses GitHub's machines, says nothing about phones. READ that issue at the start of a session.
 - RENEWING THE ENGINE: first run 2026-12-27 on the owner's word: engine 2026121209 (the same code as 8) is public, signature checked from here; not yet seen on a phone. 5.7 shows 2026.12.12-9.
 - 5.8 (30) PUBLISHED 2026-12-27 on the owner's word (build 52168853668), waits for his try: the scissors of the player have three ways (`Watch.Cutter.mode`): a part, the whole without up to 8 parts (`Job.parts`, `Edit.without`: exact, always made anew), a series for WhatsApp's status (`Job.each`, `Edit.split/places/series`: cut at the end of a sentence, else in a silence; pieces up to 30, 60 or 90 s and 16 MB, at most 30; a group in the archive; sent all at once in order). «قص وتقسيم» in the film's menu opens it. `Edit.Maker` = the work itself. Time and heat on a phone are NOT known.
+- 5.9 (31) WRITTEN 2026-12-27, not published: `android/browser.py` speaks to a site as a browser does (libcurl-impersonate out of the Android wheel of curl_cffi, through ctypes; in the APK as browser/curl.so, arm64 only: there is none for 32-bit). Used when yt-dlp asks for it, and by engine.py for ANY site that refused the first try (`walled`). Seen on the real sites by the daily look: Dailymotion works; Vimeo refuses GitHub's address; Bandcamp gives a challenge that only a whole browser solves (`Browse` may do, to be tried on a phone). tests/browser.py = its tests.
+- 5.9 also (owner's idea and word): the pieces of a series are a whole second shorter than what WhatsApp takes (`Edit.SPARE`), so that nothing is lost between two; cut at the end of a sentence (he chose it over equal lengths).
+- VIRTUAL PHONE: `.github/workflows/phone.yml` (by hand, number of a build run) installs both files in Android 11 on GitHub, shares real links and tells what was saved; its log is readable from here.
 - NEXT: stage 5.

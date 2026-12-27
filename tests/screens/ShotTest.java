@@ -512,7 +512,7 @@ public class ShotTest{
   java.lang.reflect.Method split=method("Edit","split"),left=method("Edit","rest");
   for(int each:new int[]{30000,60000,90000})for(int len:new int[]{5000,29000,31000,90000,91000,97500,725000,3600000}){
    List<int[]> at=new ArrayList<>();Random r=new Random(len);for(int t=0;t<len;t+=1500+r.nextInt(6000))at.add(new int[]{t,100*(1+r.nextInt(3))});
-   for(List<int[]> l:Arrays.asList((List<int[]>)split.invoke(null,0,len,each,at),(List<int[]>)split.invoke(null,0,len,each,new ArrayList<int[]>()))){int z=0;for(int[] k:l){Assert.assertEquals(z,k[0]);Assert.assertTrue(k[1]-k[0]<=each&&k[1]>k[0]);z=k[1];}Assert.assertEquals(len,z);int[] e=l.get(l.size()-1);if(l.size()>1)Assert.assertTrue(len+" "+each+" "+(e[1]-e[0]),e[1]-e[0]>=7000);}
+   for(List<int[]> l:Arrays.asList((List<int[]>)split.invoke(null,0,len,each,at),(List<int[]>)split.invoke(null,0,len,each,new ArrayList<int[]>()))){int z=0;for(int[] k:l){Assert.assertEquals(z,k[0]);Assert.assertTrue(k[1]-k[0]<=each-1000&&k[1]>k[0]);z=k[1];}Assert.assertEquals(len,z);int[] e=l.get(l.size()-1);if(l.size()>1)Assert.assertTrue(len+" "+each+" "+(e[1]-e[0]),e[1]-e[0]>=7000);}
   }
   // the end of a sentence wins over a line that is a little later
   List<int[]> k=(List<int[]>)split.invoke(null,0,100000,60000,Arrays.asList(new int[]{52000,300},new int[]{59000,100}));Assert.assertEquals(52000,k.get(0)[1]);
