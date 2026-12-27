@@ -19,6 +19,7 @@ with zipfile.ZipFile(apk) as z:
   for n in names:
    if '.so' in n:assert r.read(n)[:5] in (b'\x7fELF'+kind,) or not r.read(n).startswith(b'\x7fELF'),n
   for f in ('engine.py','links','yt_dlp/__init__.py','yt_dlp_ejs/__init__.py','certifi/cacert.pem','python/usr/lib/libpython3.12.so.1.0'):assert f in names,f
+  assert ('browser/curl.so' in names)==(abi=='arm64-v8a') and 'browser.py' in names,'browser'
   links=dict(l.split('\t') for l in r.read('links').decode().splitlines())
   for link,to in links.items():
    assert link not in names,link

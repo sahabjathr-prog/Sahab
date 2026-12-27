@@ -18,9 +18,12 @@ SOURCES=dict(
  ffmpeg=(MAVEN+'ffmpeg/0.18.1/ffmpeg-0.18.1.aar','0a87ffa6cf912b0fe76c1a99b9107f543ee2f247935fae2c71f0822eb7bc5f49'),
  yt_dlp=(PYPI+'c8/b0/648ddb4e9c0a03af66f85e363f8034def1ca281c48e73118238e00676299/yt_dlp-2026.12.12-py3-none-any.whl','76b13e5485f34841bf10807be1103bb9d8e0551c0aef9aedbfd0e8eb69d9d974'),
  yt_dlp_ejs=(PYPI+'96/5b/283da7401a1450e3da44781dc95c6877ffb66769094e4cccf2a3f5443a66/yt_dlp_ejs-0.9.0-py3-none-any.whl','26645e3c6ef8cf9fe1ecd99fbbc56c4e2571ee00d0e405bf042b8ceeed55659b'),
+ # libcurl-impersonate: the wheel of curl_cffi carries it, built for Android. There is none for 32-bit phones; the other one is for tests/browser.py
+ curl=(PYPI+'9e/c1/2caa57ae8944daa2e1992e93d590dd1fc27086101725bd898ac29909ea46/curl_cffi-0.17.1-cp313-cp313-android_24_arm64_v8a.whl','60d0030e9962553b95850c2b0b4ced93de03b5d20dfb74be593256796bea8174'),
+ curl_test=(PYPI+'cc/08/e381c2b9883fa1416ef440a44b39f38363b7d2888311f95591394b2c61b5/curl_cffi-0.17.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl','1772943383feef3e9d3234c0f7955a7a03de8ccf4b9d765a61d03fa3918bd232'),
  certifi=(PYPI+'6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl','7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f'))
 # Raise REVISION when android/engine.py changes and yt-dlp does not; back to 0 with a new yt-dlp.
-REVISION=9
+REVISION=10
 PROTOCOL=4
 ROOT=Path(__file__).resolve().parents[1]
 CACHE=ROOT/'out'/'cache'
@@ -42,12 +45,17 @@ def version():
  y,m,d=re.search(r'yt_dlp-(\d+)\.(\d+)\.(\d+)-',SOURCES['yt_dlp'][0]).groups()
  return int(f'{y}{int(m):02}{int(d):02}{REVISION:02}')
 def python_files():
- files={'engine.py':(ROOT/'android'/'engine.py').read_bytes()}
+ files={n:(ROOT/'android'/n).read_bytes() for n in ('engine.py','browser.py')}
  for name in ('yt_dlp','yt_dlp_ejs','certifi'):
   z=fetch(name)
   for i in z.infolist():
    if not i.is_dir() and (i.filename.startswith(name+'/') or '/licenses/' in i.filename):files[i.filename]=z.read(i)
  return files
+def browser_files():
+ """Only the library is used, by android/browser.py. It asks for Python 3.13 by name but needs nothing that 3.12 lacks."""
+ z=fetch('curl');lib=z.read('curl_cffi/_wrapper.abi3.so');a,b=b'\0libpython3.13.so\0',b'\0libpython3.12.so\0'
+ if lib.count(a)!=1:sys.exit('curl.so is not the one that is known')
+ files={'browser/curl.so':lib.replace(a,b)};files.update({n:z.read(n) for n in z.namelist() if n.startswith('curl_cffi.libs/') and not n.endswith('/')});return files
 def pack(path,files):
  with zipfile.ZipFile(path,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as out:
   for name in sorted(files):
@@ -69,6 +77,7 @@ def main(target,abi=ABIS[0]):
    if stat.S_ISLNK(i.external_attr>>16):links[path]=data.decode()
    else:files[path]=data
  files.update(python_files())
+ if abi=='arm64-v8a':files.update(browser_files())
  # Android cannot store links inside an APK: Main.java creates them from this list.
  files['links']=''.join(f'{p}\t{t}\n' for p,t in sorted(links.items())).encode()
  assets=target/'assets';assets.mkdir(parents=True,exist_ok=True)

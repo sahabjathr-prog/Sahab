@@ -11,6 +11,9 @@ TRY='''
 import sys,json
 sys.path.insert(0,sys.argv[1])
 import yt_dlp
+try:
+    sys.path.insert(0,'ANDROID');import browser
+except Exception as e:print(e,file=sys.stderr)
 from yt_dlp.extractor import extractors as X
 name=sys.argv[2]
 if name=='links':
@@ -22,6 +25,7 @@ if name=='links':
 else:
     with yt_dlp.YoutubeDL(dict(quiet=True,no_warnings=True,test=True,noplaylist=True,playlistend=1,socket_timeout=20,retries=1,extractor_retries=0,format='b/bv*+ba/ba',js_runtimes={'node':{}},outtmpl='x.%(ext)s')) as y:y.extract_info(name)
 '''
+TRY=TRY.replace('ANDROID',str(Path(__file__).resolve().parents[1]/'android'))
 def call(lib,*a):
     with tempfile.TemporaryDirectory() as d:
         try:p=subprocess.run([sys.executable,'-c',TRY,lib,*a],cwd=d,capture_output=True,text=True,timeout=75)

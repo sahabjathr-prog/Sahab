@@ -33,7 +33,9 @@ jobs:
           n=$(gh api "repos/$GH_REPO/issues?state=open&labels=sites&per_page=1" --jq '.[0].number // empty')
           if [ -n "$n" ]; then gh api "repos/$GH_REPO/issues/$n" --jq .body | sed -n '/^```json$/,/^```$/p' | sed '1d;$d' > out/state.json; [ -s out/state.json ] || rm out/state.json; fi
           echo "N=$n" >> "$GITHUB_ENV"
-      - run: python3 tests/sites.py out mine newest
+      - run: |
+          python3 -c "import sys;sys.path.insert(0,'tools');from fetch_engine import fetch;open('curl.so','wb').write(fetch('curl_test').read('curl_cffi/_wrapper.abi3.so'))"
+          SAHAB_CURL=$PWD/curl.so python3 tests/sites.py out mine newest
       - name: Tell
         run: |
           { echo "يتجدد كل يوم وحده. shut = الموقع يرفض أجهزة GitHub، وقد يعمل على الجوال."; echo; echo '```json'; cat out/state.json; echo; echo '```'; } > out/body.md

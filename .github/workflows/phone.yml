@@ -1,0 +1,58 @@
+# Tries the two files of a "build" run in a virtual phone (Android 11, which also runs the ARM of real phones), with real
+# links. By hand, with the number of the run.
+name: phone
+on:
+  workflow_dispatch:
+    inputs:
+      run: {description: The number of the build run, required: true}
+      links: {description: Links to try, default: 'https://vimeo.com/56015672 https://www.dailymotion.com/video/x5kesuj https://streamable.com/dnd1 https://www.ted.com/talks/candace_parker_how_to_break_down_barriers_and_not_accept_limits'}
+permissions:
+  contents: read
+  actions: read
+jobs:
+  phone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: {file: [Sahab, Sahab-32]}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ inputs.run }}
+      LINKS: ${{ inputs.links }}
+      IMAGE: system-images;android-30;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Virtual phone
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq; sudo apt-get install -yqq ffmpeg
+          T=$ANDROID_HOME/cmdline-tools/latest/bin; yes | $T/sdkmanager "$IMAGE" emulator platform-tools >/dev/null || true
+          echo no | $T/avdmanager create avd -n p -k "$IMAGE" -d pixel_5 >/dev/null
+          echo 'disk.dataPartition.size=6G' >> ~/.android/avd/p.avd/config.ini
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup $ANDROID_HOME/emulator/emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > emu.log 2>&1 &
+          gh run download "$RUN" -n Sahab -D .
+      - name: Try
+        run: |
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done; getprop ro.product.cpu.abilist'
+          ffmpeg -loglevel error -f lavfi -i testsrc=d=5:s=640x360 -f lavfi -i sine=d=5 -shortest film.mp4
+          pip install -q --no-deps yt-dlp certifi
+          python3 -c "import sys;sys.path.insert(0,'tools');from fetch_engine import fetch;open('curl.so','wb').write(fetch('curl_test').read('curl_cffi/_wrapper.abi3.so'))"
+          SAHAB_CURL=$PWD/curl.so nohup python3 tests/browser.py film.mp4 8099 > serve.log 2>&1 &
+          sleep 3
+          W=http://10.0.2.2:8099/wall.mp4; [ "${{ matrix.file }}" = Sahab ] || W=http://10.0.2.2:8099/film.mp4
+          bash tests/phone.sh ${{ matrix.file }}.apk $W $LINKS 2>&1 | tee said.txt; exit ${PIPESTATUS[0]}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-${{ matrix.file }}
+          path: |
+            *.png
+            said.txt
+            emu.log
+            serve.log

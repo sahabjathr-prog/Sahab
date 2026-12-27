@@ -5,7 +5,13 @@ from yt_dlp import YoutubeDL
 from yt_dlp.extractor.common import InfoExtractor
 from yt_dlp.networking import Request,Response
 from yt_dlp.postprocessor import FFmpegEmbedSubtitlePP
+from yt_dlp.networking.impersonate import ImpersonateTarget
 from yt_dlp.utils import GeoRestrictedError,UnsupportedError,MEDIA_EXTENSIONS,dfxp2srt
+# The way of a real browser, where the phone has the library for it: for the sites that ask for it, and for any that refuses us once.
+try:
+    import browser
+    as_browser=bool(browser.BrowserRH.supported_targets)
+except Exception:as_browser=False
 # Speaks with Engine.java. After changing this file raise REVISION in tools/fetch_engine.py; after changing the way
 # they speak raise "protocol" there and in Engine.java too.
 # url, quality (best, a number, audio, text, files = what a page links to), parts; item = which one of a page with several; file = save it as it is; subs = with subtitles
@@ -342,6 +348,8 @@ def save(y,r,extra=None):
     else:y.params.update(writesubtitles=False,writeautomaticsub=False)
     return y.process_ie_result(r,download=True,extra_info=extra),None
 refused=lambda e:re.search(r'http error 40[34]',str(e),re.I)
+# refused for the way we speak, perhaps: the second time a browser speaks
+walled=lambda e:re.search(r'http error (?:40[1369]|412|429|5\d\d)|fingerprint|impersonat|captcha|cloudflare|not a bot|remote end closed|ssl|handshake',str(e),re.I)
 last=reached=False
 def fetch(y,r,extra=None):
     """The best form of it; when the site refuses that one, the next. In the end the phone itself may ask."""
@@ -440,6 +448,8 @@ for last in (False,True):
         # a file that is refused is not a video that was deleted
         k=kind(e)
         if reached and k=='gone' and refused(e):k='other'
+        if as_browser and not last and not page and walled(e) and k in ('other','login','net','gone'):
+            opts['impersonate']=ImpersonateTarget('chrome');say('LOG','as a browser');continue
         # sites that answer oddly once often answer rightly the second time
         if not last and k=='other' and not page:time.sleep(1.5);continue
         fail(k,e)

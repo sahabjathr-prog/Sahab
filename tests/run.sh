@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -eu
+set -euo pipefail
 cd "$(dirname "$0")/.."
 bash tests/carry/run.sh
 python3 tests/sites.py --self
@@ -11,5 +11,8 @@ cp android/engine.py tests/check.py "$t"
 cp -r tests/parallel "$t"
 ln -s "$(command -v ffmpeg)" "$t/libffmpeg.so"
 ln -s "$(command -v ffprobe)" "$t/libffprobe.so"
+python3 -c "import sys;sys.path.insert(0,'tools');from fetch_engine import fetch;open('$t/curl.so','wb').write(fetch('curl_test').read('curl_cffi/_wrapper.abi3.so'))"
+SAHAB_CURL="$t/curl.so" PYTHONPATH="$t" python3 tests/browser.py 2>/dev/null | tail -1
+cp android/browser.py "$t"
 cd "$t"
 python3 check.py
