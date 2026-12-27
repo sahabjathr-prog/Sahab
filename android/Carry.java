@@ -71,7 +71,7 @@ final class Carry{
    if(c!='E')return;
    for(int i=0;i<items.size();i++)if(have[i].cardinality()!=items.get(i).pieces()){text(out,"more");out.flush();return;}
    synchronized(this){if(!finished){
-    FileChannel[] to=files;if(to==null)return;for(int i=0;i<items.size();i++)if(items.get(i).size==0)synchronized(have[i]){if(to[i]==null){to[i]=shelf.open(i,items.get(i));to[i].close();}}
+    FileChannel[] to=files;if(to==null)return;for(int i=0;i<items.size();i++)if(items.get(i).size==0)synchronized(have[i]){if(files!=to)return;if(to[i]==null){to[i]=shelf.open(i,items.get(i));to[i].close();}}
     keeper.submit(()->{}).get();if(hurt){text(out,"space");out.flush();drop(true);return;}
     finished=true;keeper.shutdown();shelf.done(items);}}
    text(out,"kept");out.flush();
@@ -87,20 +87,21 @@ final class Carry{
     if(ok){
      FileChannel c;boolean here;
      try{
-      synchronized(have[f]){here=have[f].get(k);if(!here&&to[f]==null)to[f]=shelf.open(f,it);c=to[f];}
-      if(files!=to){quiet(c);shelf.lost();return;}
+      synchronized(have[f]){if(files!=to)return;here=have[f].get(k);if(!here&&to[f]==null)to[f]=shelf.open(f,it);c=to[f];}
       if(!here){full(c,ByteBuffer.wrap(b,0,n),(long)k*PIECE,true);boolean whole;synchronized(have[f]){whole=!have[f].get(k);if(whole){have[f].set(k);it.done.addAndGet(n);whole=have[f].cardinality()==it.pieces();}}
        // written out for good on the side, while the next pieces come
        if(whole){Runnable keep=()->{try{c.force(false);c.close();}catch(ClosedChannelException e){}catch(IOException e){hurt=true;}finally{waits.decrementAndGet();}};
         if(waits.incrementAndGet()>32)keep.run();else try{keeper.execute(keep);}catch(RejectedExecutionException e){keep.run();}}}
-     }catch(IOException|RuntimeException e){if(files!=to||finished)return;refused=who;out.writeByte(2);out.flush();Thread.sleep(300);drop(true);return;}
+     }catch(IOException|RuntimeException e){if(files!=to||finished)return;refused=who;out.writeByte(2);out.flush();Thread.sleep(300);if(files==to)drop(true);return;}
      last=System.nanoTime();
     }
     out.writeByte(ok?1:0);if(in.available()<12)out.flush();
    }
   }
   /** Stops this sender; the door stays open for another. */
-  void drop(boolean tell){boolean was=files!=null&&!finished;FileChannel[] f=files;files=null;items=null;ExecutorService e=keeper;if(e!=null)e.shutdown();for(Socket s:open)quiet(s);if(f!=null)for(FileChannel x:f)quiet(x);if(was&&tell)shelf.lost();}
+  void drop(boolean tell){boolean was=files!=null&&!finished;FileChannel[] f=files;BitSet[] h=have;files=null;ExecutorService e=keeper;if(e!=null)e.shutdown();for(Socket s:open)quiet(s);
+   // a file that is just being made is waited for, so that nothing stays behind and nothing of the next sender is touched
+   if(f!=null)for(int i=0;i<f.length;i++)synchronized(h[i]){quiet(f[i]);}if(was&&tell)shelf.lost();items=null;}
   public void close(){closed=true;try{door.close();}catch(IOException ignored){}drop(true);}
  }
 
