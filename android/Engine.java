@@ -13,7 +13,15 @@ import org.json.*;
 class Engine {
  /** What engine.py and this class say to each other. A renewed engine of another number is refused. */
  static final int protocol=4;
- static final String feed="https://github.com/sahabjathr-prog/Sahab/releases/download/engine/";
+ /** Where new versions and the renewed engine come from: GitHub, and if that is gone, an address of the studio's own, which can be
+  pointed to any place later. Neither is trusted: a version must carry the app's certificate, an engine the signature of its key. */
+ static final String[] HOMES={"https://github.com/sahabjathr-prog/Sahab/releases/","https://sahab.jathr.studio/"},VERSION={HOMES[0]+"latest/download/",HOMES[1]},ENGINE={HOMES[0]+"download/engine/",HOMES[1]+"engine/"};
+ /** The file from the first home that has it; which[0] = its place. The first refusal is the one that is told. */
+ static byte[] fetch(String[] homes,String name,int limit,int[] which)throws IOException{
+  IOException first=null;
+  for(int i=which[0];i<homes.length;i++)try{byte[] b=get(homes[i]+name,limit);which[0]=i;return b;}catch(IOException e){if(first==null)first=e;}
+  throw first;
+ }
 
  /** A cause by its short name; "said" = the engine's own words, only for the report. */
  static class Fail extends IOException{final String said;Fail(String s){super(s.split(" ",2)[0]);said=s.contains(" ")?s.split(" ",2)[1]:"";}}
@@ -162,13 +170,13 @@ class Engine {
   p.edit().putLong("renewed",now).apply();
   File tmp=new File(c.getFilesDir(),"engine-new");
   try{
-   byte[] json=get(feed+"engine.json",65536),mark=get(feed+"engine.sig",4096);
+   int[] home={0};byte[] json=fetch(ENGINE,"engine.json",65536,home),mark=get(ENGINE[home[0]]+"engine.sig",4096);
    android.content.pm.Signature own=c.getPackageManager().getPackageInfo(c.getPackageName(),android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES).signingInfo.getApkContentsSigners()[0];
    java.security.PublicKey key=java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(own.toByteArray())).getPublicKey();
    if(!signed(json,mark,key))return false;
    JSONObject j=new JSONObject(new String(json,"UTF-8"));long v=j.getLong("version");
    if(j.getInt("protocol")!=protocol||v<=version(c)||v==p.getLong("bad",0))return false;
-   byte[] zip=get(feed+"engine-"+v+".zip",30<<20);
+   byte[] zip=get(ENGINE[home[0]]+"engine-"+v+".zip",30<<20);
    StringBuilder hex=new StringBuilder();
    for(byte b:java.security.MessageDigest.getInstance("SHA-256").digest(zip))hex.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
    if(!hex.toString().equalsIgnoreCase(j.getString("sha256")))return false;

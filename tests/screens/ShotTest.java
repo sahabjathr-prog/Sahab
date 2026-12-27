@@ -361,6 +361,14 @@ public class ShotTest{
   Assert.assertEquals(v,method("Engine","version").invoke(null,app));Assert.assertEquals("2099.01.01-1",method("Engine","versionName").invoke(null,app));
   Object j=job("RUN","x",0,"","");Object o=method("Engine","run").invoke(null,app,j,new File(app.getCacheDir(),"b"),1);Assert.assertEquals("right",((org.json.JSONObject)o).getString("title"));Assert.assertEquals(v,p.getLong("bad",0));Assert.assertNotEquals(v,method("Engine","version").invoke(null,app));p.edit().remove("bad").commit();
  }
+ /** When the first home is gone the second one answers; when both are, the first refusal is told. */
+ @Test public void homes()throws Exception{
+  java.net.ServerSocket h=new java.net.ServerSocket(0,9,java.net.InetAddress.getLoopbackAddress());Thread t=new Thread(()->{try{while(true)try(java.net.Socket c=h.accept()){BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream()));String q=r.readLine(),l;while((l=r.readLine())!=null&&!l.isEmpty());String b=q!=null&&q.contains("/b/sahab.json")?"{\"versionCode\":99}":"";c.getOutputStream().write(("HTTP/1.1 "+(b.isEmpty()?"404 No":"200 OK")+"\r\nContent-Length: "+b.length()+"\r\nConnection: close\r\n\r\n"+b).getBytes());}}catch(IOException e){}});t.setDaemon(true);t.start();
+  String at="http://127.0.0.1:"+h.getLocalPort();String[] two={at+"/a/",at+"/b/"};java.lang.reflect.Method m=method("Engine","fetch");int[] w={0};
+  Assert.assertEquals("{\"versionCode\":99}",new String((byte[])m.invoke(null,two,"sahab.json",1000,w)));Assert.assertEquals(1,w[0]);w[0]=0;m.invoke(null,new String[]{at+"/b/",at+"/a/"},"sahab.json",1000,w);Assert.assertEquals(0,w[0]);
+  try{m.invoke(null,two,"none",1000,new int[1]);Assert.fail();}catch(java.lang.reflect.InvocationTargetException e){Assert.assertTrue(e.getCause() instanceof FileNotFoundException);}
+  for(String f:new String[]{"VERSION","ENGINE"})for(String u:(String[])get(null,"Engine."+f))Assert.assertTrue(u,u.startsWith("https://")&&u.endsWith("/"));h.close();
+ }
  @Test public void licences()throws Exception{
   for(int mode=2;mode>0;mode--){RuntimeEnvironment.getApplication().getSharedPreferences("local",0).edit().putInt("mode",mode).commit();Activity m=open(mode,1f);method("Main","licences").invoke(m);idleFor(500);shot(m,"licences"+mode,true);View d=dialog();Assert.assertNotNull(find(d,"yt-dlp"));find(d,"GPL-3").performClick();idleFor(300);Assert.assertTrue(((String)method("Main","text").invoke(m,"licences/GPL-3.txt")).contains("GNU GENERAL PUBLIC LICENSE"));shot(m,"gpl"+mode,true);m.finish();}
  }
