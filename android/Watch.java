@@ -534,7 +534,16 @@ public class Watch extends Look{
  class Finger implements View.OnTouchListener{
   float x,y,vol,light;int what,from,aim;long down,tap;boolean fast;final int slop=ViewConfiguration.get(Watch.this).getScaledTouchSlop();
   final AudioManager am=getSystemService(AudioManager.class);final int max=am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-  final Runnable one=()->{if(full)show(!shown);else Play.toggle();},held=()->{if(what==0&&Play.playing()){fast=true;speedWas=Play.speed;Play.speed(2,false);tip(PLAY,"2×",-1);clock.removeCallbacks(quiet);}};
+  final Runnable one=()->{if(full)show(!shown);else Play.toggle();},held=()->hold();
+  // held down at the left half it runs forward, at the right half backwards; the finger then moved along goes faster, and against it slower
+  final float[] gears={.5f,1,2,3,4,8,16};int gear,dir;boolean back,hint;
+  void hold(){
+   if(what!=0||!Play.ready)return;fast=true;back=x>stage.getWidth()/2f;gear=2;dir=0;speedWas=Play.speed;int n=prefs.getInt("rush",0);hint=n<4;if(hint)prefs.edit().putInt("rush",n+1).apply();
+   stage.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);rush();clock.postDelayed(running,100);
+  }
+  void rush(){float g=gears[gear];if(!back&&g<=4&&Play.playing())Play.speed(g,false);Play.rush(back?-g:g);said();}
+  void said(){float g=gears[gear];tip(back?REW:FAST,(g<1?"0.5":""+(int)g)+"×   "+time(Play.at()/1000)+(hint&&dir==0?back?"\nاسحب يمينًا للأسرع":"\nاسحب يسارًا للأسرع":""),-1);clock.removeCallbacks(quiet);}
+  final Runnable running=new Runnable(){public void run(){if(!fast)return;said();sync();clock.postDelayed(this,100);}};
   float speedWas,gap,z0,fx0,fy0;
   float gap(MotionEvent e){return Math.max(1,(float)Math.hypot(e.getX(0)-e.getX(1),e.getY(0)-e.getY(1)));}
   public boolean onTouch(View v,MotionEvent e){
@@ -552,7 +561,8 @@ public class Watch extends Look{
       if(e.getPointerCount()<2)return true;float mx=(e.getX(0)+e.getX(1))/2,my=(e.getY(0)+e.getY(1))/2;panX+=mx-fx0;panY+=my-fy0;fx0=mx;fy0=my;
       zoom(Math.max(.7f,Math.min(5,z0*gap(e)/gap)));tip(SIZE,Math.round(zoom*100)+"%",-1);return true;
      }
-     float dx=e.getX()-x,dy=e.getY()-y;if(fast)return true;
+     float dx=e.getX()-x,dy=e.getY()-y;
+     if(fast){int far=(int)((back?dx:-dx)/dp(36)),g=Math.max(0,Math.min(gears.length-1,2+far));if(g!=gear){gear=g;dir=1;v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);rush();}return true;}
      if(what==0){
       if(Math.max(Math.abs(dx),Math.abs(dy))<slop*1.3f)return true;clock.removeCallbacks(held);
       what=Math.abs(dx)>Math.abs(dy)?1:x>w/2f?2:3;x=e.getX();y=e.getY();dx=dy=0;
@@ -575,7 +585,7 @@ public class Watch extends Look{
      return true;
     case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:
      clock.removeCallbacks(held);
-     if(fast){Play.speed(speedWas,false);tip.setVisibility(8);fast=false;return true;}
+     if(fast){fast=false;clock.removeCallbacks(running);Play.rush(0);Play.speed(speedWas,false);tip.setVisibility(8);sync();return true;}
      if(what==1){dragging=false;Play.go(aim);if(full&&shown)show(true);sync();return true;}
      if(what==4){ // out of the page = the whole screen, and back
       if(!full&&zoom>1.12f)full(true);else if(full&&zoom<.86f)full(false);else if(!full||zoom<1.06f){panX=panY=0;zoom(1);}

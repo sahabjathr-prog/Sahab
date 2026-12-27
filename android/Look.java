@@ -75,7 +75,7 @@ abstract class Look extends Activity {
  TextView label(String s,int size,int color){
   TextView t=new TextView(this);t.setTypeface(medium);t.setText(s);t.setTextColor(color);t.setTextSize(size);t.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);t.setPadding(dp(6),dp(5),dp(6),dp(5));return t;
  }
- static final int HOME=0,DOWN=1,BOX=2,TUNE=3,SUN=4,MOON=5,AUTO=6,BOLT=7,PLAY=8,SHARE=9,BIN=10,PEN=11,LINK=12,DOTS=13,CROSS=14,AGAIN=15,FLAG=16,OK=17,NOTE=18,PAGE=19,VOL=20,PAUSE=21,BACK=22,CC=23,TEXT=24,FULL=25,LOCK=26,FIND=27,COPY=28,FLOAT=29,EAR=30,SIZE=31,CAST=32,LOOP=33,SHOT=34,NEAR=35,PHONE=36,GET=37,NEXT=38,ADD=39,SMALL=40,CUT=41;
+ static final int HOME=0,DOWN=1,BOX=2,TUNE=3,SUN=4,MOON=5,AUTO=6,BOLT=7,PLAY=8,SHARE=9,BIN=10,PEN=11,LINK=12,DOTS=13,CROSS=14,AGAIN=15,FLAG=16,OK=17,NOTE=18,PAGE=19,VOL=20,PAUSE=21,BACK=22,CC=23,TEXT=24,FULL=25,LOCK=26,FIND=27,COPY=28,FLOAT=29,EAR=30,SIZE=31,CAST=32,LOOP=33,SHOT=34,NEAR=35,PHONE=36,GET=37,NEXT=38,ADD=39,SMALL=40,CUT=41,FAST=42,REW=43;
  Drawable symbol(int id){return symbol(id,id<4?24:21,Color.WHITE);}
  Drawable symbol(int id,int dps,int color){
   int size=dp(dps);
@@ -138,6 +138,8 @@ abstract class Look extends Activity {
    case LOOP:
     path.moveTo(4,11);path.lineTo(4,9.5f);path.quadTo(4,6.5f,7,6.5f);path.lineTo(20,6.5f);path.moveTo(17,3.5f);path.lineTo(20,6.5f);path.lineTo(17,9.5f);path.moveTo(20,13);path.lineTo(20,14.5f);path.quadTo(20,17.5f,17,17.5f);path.lineTo(4,17.5f);path.moveTo(7,14.5f);path.lineTo(4,17.5f);path.lineTo(7,20.5f);break;
    case SMALL:path.moveTo(20,4);path.lineTo(14,10);path.moveTo(14,5.5f);path.lineTo(14,10);path.lineTo(18.5f,10);path.moveTo(4,20);path.lineTo(10,14);path.moveTo(10,18.5f);path.lineTo(10,14);path.lineTo(5.5f,14);break;
+   // forward is to the left, as the bar of the time runs
+   case FAST:case REW:p.setStyle(Paint.Style.FILL_AND_STROKE);for(int i=0;i<2;i++){float a=id==FAST?11+i*9:13-i*9,d=id==FAST?-7:7;path.moveTo(a,6.5f);path.lineTo(a+d,12);path.lineTo(a,17.5f);path.close();}break;
    case CUT:c.drawCircle(6,6.5f,2.8f,p);c.drawCircle(6,17.5f,2.8f,p);path.moveTo(8.4f,8);path.lineTo(20,16.5f);path.moveTo(8.4f,16);path.lineTo(20,7.5f);break;
    case NEXT:path.moveTo(15,5);path.lineTo(8,12);path.lineTo(15,19);break;
    case ADD:path.moveTo(12,5);path.lineTo(12,19);path.moveTo(5,12);path.lineTo(19,12);break;

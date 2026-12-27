@@ -182,6 +182,16 @@ public class ShotTest{
   android.media.AudioManager am=app.getSystemService(android.media.AudioManager.class);am.setStreamVolume(3,3,0);drag(v,w*.8f,h*.8f,w*.8f,h*.3f);idleFor(100);Assert.assertTrue(am.getStreamVolume(3)>5);shot(a,"play_vol",false);
   float l=a.getWindow().getAttributes().screenBrightness;drag(v,w*.2f,h*.3f,w*.2f,h*.8f);float l2=a.getWindow().getAttributes().screenBrightness;System.out.println("== light "+l+" "+l2);Assert.assertTrue(l2>0&&l2<1);
   idleFor(900);at=(Integer)play("at",new Class[0]);touch(v,0,w*.1f,h*.5f);touch(v,1,w*.1f,h*.5f);idleFor(60);touch(v,0,w*.1f,h*.5f);touch(v,1,w*.1f,h*.5f);idleFor(300);then=(Integer)play("at",new Class[0]);Assert.assertTrue(at+" "+then,then>=at+9900&&then<at+12000);
+  // held down: forward at the left, backwards at the right; drawn along it goes faster, against it slower; up again it plays as before
+  {float px=a.getResources().getDisplayMetrics().density;for(int side=0;side<2;side++){
+   float x0=w*(side==0?.3f:.7f),s0=side==0?-1:1,way=-s0;play("go",new Class[]{int.class},350000);idleFor(500);touch(v,0,x0,h*.5f);idleFor(500);
+   if(side==0)Assert.assertEquals(2f,get(null,"Play.speed"));else Assert.assertEquals(-2f,pace(500),.3f);shot(a,"play_hold"+side,false);
+   touch(v,2,x0+s0*px*80,h*.5f);if(side==0)Assert.assertEquals(4f,get(null,"Play.speed"));else Assert.assertEquals(-4f,pace(500),.3f);
+   touch(v,2,x0+s0*px*150,h*.5f);Assert.assertEquals(16*way,pace(500),1f);
+   touch(v,2,x0-s0*px*40,h*.5f);if(side==0)Assert.assertEquals(1f,get(null,"Play.speed"));else Assert.assertEquals(-1f,pace(500),.3f);
+   touch(v,1,x0-s0*px*40,h*.5f);idleFor(300);Assert.assertEquals(1f,get(null,"Play.speed"));Assert.assertEquals(0f,get(null,"Play.run"));Assert.assertEquals(true,play("playing",new Class[0]));Assert.assertEquals(1f,pace(1000),.2f);}
+   // in a paused film too, which then stays paused; and not past the beginning
+   play("pause",new Class[0]);play("go",new Class[]{int.class},1500);idleFor(300);touch(v,0,w*.8f,h*.5f);idleFor(2500);Assert.assertEquals(0,((Integer)play("at",new Class[0])).intValue());touch(v,1,w*.8f,h*.5f);idleFor(300);Assert.assertEquals(false,play("playing",new Class[0]));play("go",new Class[]{int.class},300000);play("play",new Class[0]);idleFor(300);}
   find(root,"سرعة التشغيل").performClick();idle();Assert.assertNotNull(find(root,"سرعة التشغيل 1.25"));
   find(root,"ملء الشاشة").performClick();idle();RuntimeEnvironment.setQualifiers("+land");c.configurationChange();idleFor(500);shot(a,"play_full",false);Assert.assertNotNull(find(root,"قفل اللمس"));
   find(root,"طريقة العرض").performClick();idleFor(100);find(root,"يتمدد في").performClick();idleFor(200);v=(View)get(a,"screen");View pic=(View)get(a,"video");Assert.assertEquals(v.getWidth(),pic.getLayoutParams().width);Assert.assertEquals(v.getHeight(),pic.getLayoutParams().height);shot(a,"play_shape",false);
@@ -442,6 +452,7 @@ public class ShotTest{
    Activity a=open(mode,1f);View r=a.getWindow().getDecorView();Assert.assertNotNull(find(r,"فيه صوتان"));shot(a,"sound"+mode,false);find(r,"الموسيقى").performClick();idle();j=jobs().get(0);Assert.assertEquals("music",get(j,"pick"));Assert.assertNull(get(j,"choice"));Assert.assertEquals(0L,get(j,"length"));
    set0(j,"state",get(null,"Work.WAIT"));method("Work","keep").invoke(null,app);jobs().clear();set("loaded",false);method("Work","load").invoke(null,app);Assert.assertEquals("music",get(jobs().get(0),"pick"));jobs().clear();a.finish();}
  }
+ static float pace(int ms)throws Exception{int a=(Integer)play("at",new Class[0]);long t=SystemClock.uptimeMillis();idleFor(ms);return ((Integer)play("at",new Class[0])-a)/(float)(SystemClock.uptimeMillis()-t);}
  static View dialog(){return org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();}
  static void set0(Object o,String n,Object v)throws Exception{java.lang.reflect.Field f=field(o.getClass(),n);f.setAccessible(true);f.set(o,v);}
  @Test public void signature()throws Exception{

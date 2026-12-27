@@ -74,10 +74,10 @@ public class Play extends Service{
  /** A part that is said again and again: from, to. b = 0 is none, a = -1 is not begun. */
  static int a=-1,b;
  static void part(int from,int to){a=from;b=to;main.removeCallbacks(again);if(to>0){if(at()<from||at()>=to)go(from);main.post(again);}tell();}
- private static final Runnable again=new Runnable(){public void run(){if(b<=0)return;if(playing()&&!seeking&&at()>=b)go(a);main.postDelayed(this,40);}};
+ private static final Runnable again=new Runnable(){public void run(){if(b<=0)return;if(playing()&&run==0&&!seeking&&at()>=b)go(a);main.postDelayed(this,40);}};
  private static void bad(){why="لا يستطيع مشغّل الجوال فتح هذا الملف.";ready=false;wants=false;if(mp!=null)mp.release();mp=null;tell();}
  static boolean playing(){return ready&&wants;}
- static int at(){try{return aim>=0?aim:ready?mp.getCurrentPosition():0;}catch(IllegalStateException e){return 0;}}
+ static int at(){try{return run!=0?(int)place:aim>=0?aim:ready?mp.getCurrentPosition():0;}catch(IllegalStateException e){return 0;}}
  static int length(){try{return ready?Math.max(0,mp.getDuration()):now==null?0:(int)now.length*1000;}catch(IllegalStateException e){return 0;}}
  static void toggle(){if(playing())pause();else play();}
  static void play(){
@@ -103,11 +103,26 @@ public class Play extends Service{
  }
  private static void rate(){try{if(mp.isPlaying())mp.setPlaybackParams(mp.getPlaybackParams().setSpeed(speed));}catch(RuntimeException ignored){}}
  static void speed(float f,boolean stay){speed=f;if(stay)app.getSharedPreferences("local",0).edit().putFloat("rate",f).apply();if(playing())rate();state();tell();}
+ /** While a finger holds: forward up to 4 it simply plays faster; faster than that, backwards, or in a paused film the pictures are run
+  through in silence. 0 = the finger is up. */
+ private static float run;private static double place;private static long last;
+ static void rush(float r){
+  boolean was=run!=0,now=ready&&r!=0&&(r<0||r>4||!wants);if(!ready)return;
+  if(now){if(!was){place=at();try{mp.pause();}catch(IllegalStateException ignored){}}run=r;last=SystemClock.uptimeMillis();main.removeCallbacks(roll);main.post(roll);return;}
+  main.removeCallbacks(roll);run=0;if(!was)return;
+  go((int)place);if(wants)try{mp.start();rate();}catch(IllegalStateException e){bad();}
+  tell();
+ }
+ private static final Runnable roll=new Runnable(){public void run(){
+  if(run==0||!ready)return;long t=SystemClock.uptimeMillis();place=Math.max(b>0?a:0,Math.min(b>0?b:Math.max(0,length()-300),place+(t-last)*run));last=t;
+  if(!seeking||aim!=(int)place)go((int)place);main.postDelayed(this,40);
+ }};
+ static boolean rushing(){return run!=0;}
  /** Exact, and never two at once: while one runs only the last wish is kept, so dragging stays smooth. */
  static void go(int ms){
   if(!ready)return;ms=Math.max(0,Math.min(length(),ms));
   if(seeking){aim=ms;return;}
-  try{seeking=true;mp.seekTo(ms,MediaPlayer.SEEK_CLOSEST);}catch(IllegalStateException e){seeking=false;}
+  try{seeking=true;mp.seekTo(ms,Math.abs(run)>4?run<0?MediaPlayer.SEEK_PREVIOUS_SYNC:MediaPlayer.SEEK_CLOSEST_SYNC:MediaPlayer.SEEK_CLOSEST);}catch(IllegalStateException e){seeking=false;}
   main.removeCallbacks(stuck);main.postDelayed(stuck,2500);
  }
  private static final Runnable stuck=()->{seeking=false;aim=-1;};
@@ -116,7 +131,7 @@ public class Play extends Service{
  /** Lets go of the file alone; the service and the phone's controls stay for the one that follows. */
  private static void drop(){
   if(mp!=null){keep(false);mp.release();}
-  mp=null;now=null;next=null;ready=wants=seeking=false;aim=-1;why="";a=-1;b=0;main.removeCallbacks(beat);main.removeCallbacks(on);main.removeCallbacks(again);
+  run=0;main.removeCallbacks(roll);mp=null;now=null;next=null;ready=wants=seeking=false;aim=-1;why="";a=-1;b=0;main.removeCallbacks(beat);main.removeCallbacks(on);main.removeCallbacks(again);
  }
  /** Forgets it: the page of a video was left, or the small bar was closed. */
  static void close(){
