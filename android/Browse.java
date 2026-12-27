@@ -16,7 +16,7 @@ final class Browse{
   +"return JSON.stringify({url:location.href,done:document.readyState=='complete',data:!!document.getElementById('__UNIVERSAL_DATA_FOR_REHYDRATION__')||!!document.getElementById('SIGI_STATE'),"
   +"media:v.map(function(x){return x.currentSrc||x.src||''}).filter(function(x){return x.indexOf('http')==0})})}catch(e){return '{}'}})()";
  static String word(String js){try{Object o=new JSONTokener(js).nextValue();return o instanceof String?(String)o:"";}catch(Exception e){return "";}}
- static boolean film(String url){return url.startsWith("http")&&url.split("[?#]")[0].toLowerCase(Locale.ROOT).matches(".*\\.(m3u8|mpd|mp4|webm|m4v|mov|m4a|mp3)")&&!url.matches("(?i).*(doubleclick|googlesyndication|/ads?/|adserver).*");}
+ static boolean film(String url){return url.startsWith("http")&&url.split("[?#]")[0].toLowerCase(Locale.ROOT).matches(".*\\.(m3u8|mpd|mp4|webm|m4v|mov|m4a|mp3|vtt|srt|ttml|dfxp|ass|lrc)")&&!url.matches("(?i).*(doubleclick|googlesyndication|/ads?/|adserver).*");}
  /** Null when there is no browser, or the page did not open. */
  static Page look(Context c,Work.Job j){
   Page p=new Page();CountDownLatch end=new CountDownLatch(1);WebView[] w={null};Handler main=new Handler(Looper.getMainLooper());long start=SystemClock.elapsedRealtime();

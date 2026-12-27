@@ -239,12 +239,12 @@ public class Work extends Service {
      renewed=true;j.say("يحدّث محرك التحميل…");
      if(Engine.renew(this))continue;
     }
-    if(!j.looked&&!j.edit()&&!j.app()&&!j.file&&kind.matches("other|link|files|login")&&Engine.online(this)){
+    if(!j.looked&&!j.edit()&&!j.app()&&!j.file&&kind.matches("other|link|files|login|words")&&Engine.online(this)){
      j.looked=true;j.first=kind;j.percent=0;j.say("يفتح الصفحة بمتصفح الجوال…");String was=j.detail;j.page=Browse.look(this,j);if(j.cancelled){jobs.remove(j);Engine.wipe(dir(this,j));return;}
      if(j.page!=null)continue;j.detail=was;
     }
     // what the site itself said first is truer than what the browser's page lacks
-    if(j.page!=null&&kind.matches("other|link|files"))kind=j.first;
+    if(j.page!=null&&kind.matches("other|link|files|login"))kind=j.first;
     j.state=FAIL;j.kind=kind;j.why=Engine.why(kind);j.line="";tell(j);return;
    }
   }

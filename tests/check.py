@@ -137,3 +137,31 @@ for name in ('webapp.video-detail','webapp.reflow.video.detail'):
  store={'__DEFAULT_SCOPE__':{name:{'statusCode':0,'itemInfo':{'itemStruct':{'id':'7123456789012345678','desc':'صلاة','createTime':'1700000000','author':{'uniqueId':'me','nickname':'Me'},'video':{'duration':3,'width':576,'height':1024,'playAddr':here+'/need.mp4','cover':here+'/a.png'}}}}}}
  w1,d,f=browser('https://www.tiktok.com/@me/video/7123456789012345678','<html><script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">'+json.dumps(store)+'</script></html>',cookies='',want=0,ask='https://vt.tiktok.com/x/')
  assert w1=='DIRECT' and d['title']=='صلاة' and d['url']==here+'/need.mp4' and 'tiktok.com' in d['headers']['Referer'],d
+
+# Captions that a site hands out only when they are asked for from the beginning (TikTok and many others); also in its own form, and long names of languages.
+w('cap.json',json.dumps(dict(utterances=[dict(text='مرحبا بكم',start_time=0,end_time=1500),dict(text='في الدرس',start_time=1500,end_time=3000)])))
+def tiktok(caps,**more):
+ item={'id':'7123456789012345678','desc':'صلاة','createTime':'1700000000','author':{'uniqueId':'me','nickname':'Me'},'video':{'duration':3,'width':576,'height':1024,'playAddr':here+'/need.mp4','cover':here+'/a.png','subtitleInfos':[dict(Url=here+'/'+u,LanguageCodeName=l,Format=f) for u,l,f in caps]}}
+ return browser('https://www.tiktok.com/@me/video/7123456789012345678','<html><script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">'+json.dumps({'__DEFAULT_SCOPE__':{'webapp.video-detail':{'statusCode':0,'itemInfo':{'itemStruct':item}}}})+'</script></html>',cookies='',ask='https://vt.tiktok.com/x/',**more)
+two=[('en.vtt','eng-US','webvtt'),('ar.vtt','ara-SA','webvtt')]
+w1,d,f=tiktok(two,quality='text');assert w1=='LIST' and [(e['lang'],e['title'],e['auto']) for e in d['entries']]==[('ara-SA','العربية',True),('eng-US','الإنجليزية',True)],d
+w1,d,f=tiktok(two,quality='text',lang='best');assert w1=='RESULT' and d['lang']=='ara-SA' and 'words.json' in f,d
+w1,d,f=tiktok([('cap.json','ara-SA','creator_caption')],quality='text',lang='best');assert w1=='RESULT' and 'words.json' in f,d
+w1,d,f=tiktok([],quality='text',want=1);assert d.split()[0]=='words',d
+
+# Every form a site writes its words in gives the same lines.
+import importlib.util
+w('w.lrc','[ti:x]\n[00:00.50]first\n[00:02.00]second\n');w('w.ass','[Script Info]\nScriptType: v4.00+\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: Default,Arial,20\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.50,0:00:02.00,Default,,0,0,0,,first\nDialogue: 0,0:00:02.00,0:00:03.00,Default,,0,0,0,,{\\i1}second\n')
+w('w.ttml','<tt xmlns="http://www.w3.org/ns/ttml"><body><div><p begin="0.5s" end="2s">first</p><p begin="2s" end="3s">second</p></div></body></tt>');w('w.vtt','WEBVTT\n\n00:00.500 --> 00:02.000\nfirst\n\n00:02.000 --> 00:03.000\nsecond\n')
+w('w1.json',json.dumps(dict(body=[{'from':.5,'to':2,'content':'first'},{'from':2,'to':3,'content':'second'}])));w('w2.json',json.dumps([dict(start=500,end=2000,text='first'),dict(start=2000,end=3000,text='second')]));w('w3.json',json.dumps(dict(x=[dict(start=.5,duration=1.5,text='first'),dict(start=2,duration=1,text='second')])))
+for name in ('w.vtt','w.ass','w.ttml','w.lrc','w1.json','w2.json','w3.json'):
+ with tempfile.TemporaryDirectory() as folder:
+  code="import sys,json;s=open(sys.argv[2]).read().split('for last in (False,True):')[0];sys.argv=['e',sys.argv[1]];exec(s);print(json.dumps(read_words(%r,3)))"%os.path.abspath('parallel/'+name)
+  got=json.loads(subprocess.check_output([sys.executable,'-c',code,job('x','text',1),os.path.abspath('engine.py')],cwd=folder,text=True,env=dict(os.environ,PYTHONPATH=os.getcwd())));print(name,got,flush=True)
+  assert [x[0] for x in got]==[500,2000] and got[0][1]==2000 and [x[2] for x in got]==['first','second'],got
+# Words that only a browser was given; pictures of the bar are not words.
+w('thumb.vtt','WEBVTT\n\n00:00.000 --> 00:02.000\na.jpg#xywh=0,0,9,9\n')
+blank='<html><head><title>Lesson</title></head><body><div id="p"></div></body></html>'
+w1,d,f=browser(here+'/shy.html',blank,[here+'/x_ar.vtt',here+'/thumbs.vtt'],quality='text');assert w1=='LIST' and [(e['lang'],e['title']) for e in d['entries']]==[('ar','العربية')] and d['title']=='Lesson',d
+w1,d,f=browser(here+'/shy.html',blank,[here+'/w.vtt'],quality='text',lang='best');assert w1=='RESULT' and 'words.json' in f,d
+w1,d,f=browser(here+'/shy.html',blank,[],quality='text',want=1);assert d.split()[0] in ('link','words'),d
