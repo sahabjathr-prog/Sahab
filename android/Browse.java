@@ -13,12 +13,17 @@ final class Browse{
   JSONObject json()throws JSONException{synchronized(media){return new JSONObject().put("url",url).put("cookies",cookies).put("agent",agent).put("media",new JSONArray(media));}}}
  /** Something is there to work with: a known store of data, or a film that has begun to come. */
  static final String LOOK="(function(){try{var v=[].slice.call(document.querySelectorAll('video,audio'));v.forEach(function(x){x.muted=true;try{x.play()}catch(e){}});"
-  +"return JSON.stringify({url:location.href,done:document.readyState=='complete',data:!!document.getElementById('__UNIVERSAL_DATA_FOR_REHYDRATION__')||!!document.getElementById('SIGI_STATE'),"
+  +"return JSON.stringify({url:location.href,done:document.readyState=='complete',data:!!document.getElementById('__UNIVERSAL_DATA_FOR_REHYDRATION__')||!!document.getElementById('SIGI_STATE')||!!document.querySelector('[data-tralbum]'),"
   +"media:v.map(function(x){return x.currentSrc||x.src||''}).filter(function(x){return x.indexOf('http')==0})})}catch(e){return '{}'}})()";
  static String word(String js){try{Object o=new JSONTokener(js).nextValue();return o instanceof String?(String)o:"";}catch(Exception e){return "";}}
  static boolean film(String url){return url.startsWith("http")&&url.split("[?#]")[0].toLowerCase(Locale.ROOT).matches(".*\\.(m3u8|mpd|mp4|webm|m4v|mov|m4a|mp3|vtt|srt|ttml|dfxp|ass|lrc)")&&!url.matches("(?i).*(doubleclick|googlesyndication|/ads?/|adserver).*");}
  /** Null when there is no browser, or the page did not open. */
- static Page look(Context c,Work.Job j){
+ static Page look(Context c,Work.Job j){return look(c,j.url,()->j.cancelled);}
+ /** Pages opened a moment ago, so that the songs of an album, or the download after the window's look, do not open them again. */
+ private static final Map<String,Object[]> kept=new HashMap<>();
+ static synchronized Page kept(String url){long now=SystemClock.elapsedRealtime();kept.values().removeIf(x->now-(Long)x[0]>600000);Object[] x=kept.get(url);return x==null?null:(Page)x[1];}
+ static synchronized void keep(String url,Page p){if(p==null)kept.remove(url);else{if(kept.size()>4)kept.clear();kept.put(url,new Object[]{SystemClock.elapsedRealtime(),p});}}
+ static Page look(Context c,String url,java.util.function.BooleanSupplier stop){
   Page p=new Page();CountDownLatch end=new CountDownLatch(1);WebView[] w={null};Handler main=new Handler(Looper.getMainLooper());long start=SystemClock.elapsedRealtime();
   main.post(()->{
    try{
@@ -32,9 +37,9 @@ final class Browse{
      public boolean onRenderProcessGone(WebView x,RenderProcessGoneDetail d){end.countDown();return true;}
     });
     v.setDownloadListener((a,b,d,e,f)->{if(p.media.size()<20)p.media.add(a);});
-    v.loadUrl(j.url);
+    v.loadUrl(url);
     main.postDelayed(new Runnable(){long done;public void run(){
-     if(end.getCount()==0)return;long now=SystemClock.elapsedRealtime();boolean late=now-start>28000||j.cancelled;
+     if(end.getCount()==0)return;long now=SystemClock.elapsedRealtime();boolean late=now-start>28000||stop.getAsBoolean();
      v.evaluateJavascript(LOOK,said->{
       if(end.getCount()==0)return;
       try{

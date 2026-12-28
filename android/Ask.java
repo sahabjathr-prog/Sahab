@@ -38,14 +38,16 @@ public class Ask extends Look{
   }
   light(all.size()==1?Peek.guess(link):0);
   s.view(l);s.setOnDismissListener(d->{closed=true;if(peek!=null){peek.close();peek=null;}if(!first){finish();return;}prefs.edit().putBoolean("asked",true).apply();requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);});s.show();
-  if(all.size()==1){org.json.JSONObject o=Peek.known(link);if(o!=null)told(o);else if(Engine.online(this))peek=Peek.start(this,link,this::told);else told(null);}
+  if(all.size()==1){if(Peek.heard(link)){out(0);out(2);}org.json.JSONObject o=Peek.known(link);if(o!=null)told(o);else if(Engine.online(this))peek=Peek.start(this,link,this::told);else told(null);}
  }
  void light(int k){
   if(k==lit)return;lit=k;for(int i=0;i<4;i++){int c=i==k?0xffffffff:ink;tile[i].setTextColor(c);tile[i].setBackground(metal(i==k));tile[i].setCompoundDrawables(null,symbol(icon[i],28,c),null,null);}
  }
  /** Puts what was found into the window. Nothing in it moves; what the link does not have is put out. */
  void told(org.json.JSONObject o){
-  if(closed||wait==null)return;wait.setVisibility(View.INVISIBLE);if(o==null){line.setText("اختر ما تريد");return;}
+  if(closed||wait==null)return;
+  if(o!=null&&o.optString("type").equals("name")){if(!o.optString("title").isEmpty())name.setText(o.optString("title"));if(o.optString("pic").startsWith("https://"))pic.web(o.optString("pic"));return;} // the rest is still on its way
+  wait.setVisibility(View.INVISIBLE);if(o==null){line.setText("اختر ما تريد");return;}
   if(o.has("fail")){String f=o.optString("fail");line.setText(f.matches("login|gone|geo|drm|live")?Engine.why(f):"اختر ما تريد");return;}
   String type=o.optString("type"),t=o.optString("title");int n=o.optInt("count");boolean heard=o.optBoolean("heard");long sec=(long)o.optDouble("length",0);int high=o.optInt("high");
   if(!t.isEmpty())name.setText(t);
@@ -53,10 +55,13 @@ public class Ask extends Look{
    o.optBoolean("live")?"بث مباشر، حمّله بعد انتهائه":(type.equals("audio")?"صوت":"فيديو")+(sec>0?"  ·  "+time(sec):"")+(high>0?"  ·  حتى "+high:""));
   if(sec>0)pic.length(sec);if(!o.optString("pic").isEmpty())pic.web(o.optString("pic"));
   else if(!type.equals("video")){pic.pic.setImageDrawable(symbol(type.equals("audio")||heard?NOTE:type.equals("list")?BOX:PAGE,26,0xffffffff));pic.pic.setScaleType(ImageView.ScaleType.CENTER);}
-  org.json.JSONArray no=o.optJSONArray("no");boolean[] out=new boolean[4];
-  for(int i=0;no!=null&&i<no.length();i++)for(int k=0;k<4;k++)if(Main.kinds[k].equals(no.optString(i)))out[k]=true;
-  light(type.equals("file")||type.equals("page")&&n>0?3:type.equals("audio")||heard?1:out[0]?1:0);
-  for(int i=0;i<4;i++)if(out[i]){tile[i].setEnabled(false);tile[i].setElevation(0);if(fx)tile[i].animate().alpha(.32f).setDuration(220).start();else tile[i].setAlpha(.32f);tile[i].setContentDescription(what[i]+"، ليس في هذا الرابط");}
+  org.json.JSONArray no=o.optJSONArray("no");
+  for(int i=0;no!=null&&i<no.length();i++)for(int k=0;k<4;k++)if(Main.kinds[k].equals(no.optString(i)))out(k);
+  light(type.equals("file")||type.equals("page")&&n>0?3:type.equals("audio")||heard?1:tile[0].isEnabled()?0:1);
+ }
+ /** This one is not in the link. */
+ void out(int i){
+  if(tile[i].isEnabled()){tile[i].setEnabled(false);tile[i].setElevation(0);if(fx)tile[i].animate().alpha(.32f).setDuration(220).start();else tile[i].setAlpha(.32f);tile[i].setContentDescription(what[i]+"، ليس في هذا الرابط");}
  }
  protected void onDestroy(){closed=true;if(peek!=null){peek.close();peek=null;}super.onDestroy();}
 }

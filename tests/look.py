@@ -35,4 +35,13 @@ shut=False
 with tempfile.TemporaryDirectory() as f: # what was read no longer opens anything: it is read again
     run(f,'look','film.html');j=json.load(open(f+'/look.json'));t=json.dumps(j).replace('film.mp4','gone.mp4');open(f+'/look.json','w').write(t);o,r=run(f,'best','film.html');assert isinstance(r,dict) and os.path.exists(f+'/clip.mp4'),o
 o,r=run(d,'look','nothere.html');assert o[-1].startswith('FAIL gone'),o
+# a site that lets only a browser in: what the phone's own browser was given is enough, for the look and for the list after it, without the network
+with tempfile.TemporaryDirectory() as f:
+    u='https://songs.bandcamp.com/album/winter';data=dict(current=dict(title='Winter'),trackinfo=[dict(track_id=i,title=f'Song {i}',title_link=f'/track/song-{i}',duration=61) for i in range(1,6)])
+    from html import escape
+    for q in ('look','audio'):
+        open(f+'/page.html','w').write(f'<title>Winter</title><script data-tralbum="{escape(json.dumps(data))}"></script>')
+        o=subprocess.run([sys.executable,engine,json.dumps(dict(bin=os.environ.get('BIN',bin),url=u,quality=q,parts=2,page=dict(url=u,cookies='a=1',agent='Mozilla/5.0 Chrome/140',media=[])))],cwd=f,capture_output=True,text=True,env={**os.environ,'https_proxy':'http://127.0.0.1:9','HTTPS_PROXY':'http://127.0.0.1:9'}).stdout.splitlines();print(o[-1][:200])
+        r=json.loads(o[-1].split(' ',1)[1]);assert (r['title'],r['count'],r['heard'],r['no'])==('Winter',5,True,['video','text']) if q=='look' else len(r['entries'])==5
+assert subprocess.run([sys.executable,engine,json.dumps(dict(bin=bin,url='',quality='warm'))],cwd=d).returncode==0
 print('The look is right')

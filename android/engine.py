@@ -17,6 +17,9 @@ except Exception:as_browser=False
 # they speak raise "protocol" there and in Engine.java too.
 # url, quality (best, a number, audio, text, files = what a page links to), parts; item = which one of a page with several; file = save it as it is; subs = with subtitles
 job=json.loads(sys.argv[1])
+if job['quality']=='warm': # Python writes down what it prepared; the next start is quicker
+    import yt_dlp.extractor.extractors,yt_dlp.extractor.youtube
+    YoutubeDL(dict(quiet=True)).close();sys.exit(0)
 bin,quality,url,item=job['bin'],job['quality'],job['url'],job.get('item') or 0
 workers=job.get('parts') or 4
 # page = what the phone's own browser was given, for a site that did not answer us: its address, cookies, the films it asked for; its text is in page.html

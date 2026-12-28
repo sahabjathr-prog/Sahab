@@ -15,21 +15,37 @@ final class Peek{
  private Peek(Context c,String url){this.url=url;dir=new File(c.getFilesDir(),"peek/"+Long.toString(System.nanoTime(),36));}
  interface Told{void told(JSONObject what);}
  static JSONObject known(String url){return seen.get(url);}
+ /** Sites of sound alone: known by the address, before anything is asked. */
+ static boolean heard(String url){return host(url).matches("(.+\\.)?(bandcamp\\.com|soundcloud\\.com|mixcloud\\.com|audiomack\\.com)|podcasts\\.apple\\.com")&&!host(url).equals("daily.bandcamp.com");}
+ static String host(String url){return String.valueOf(android.net.Uri.parse(url).getHost()).toLowerCase(Locale.ROOT);}
+ /** Where a site itself tells the name and the picture of a link in one short answer (oEmbed). Asked of that site only. */
+ static final String[] NAMES={"youtube.com|youtu.be","https://www.youtube.com/oembed?format=json&url=","tiktok.com","https://www.tiktok.com/oembed?url=","vimeo.com","https://vimeo.com/api/oembed.json?url=",
+  "dailymotion.com|dai.ly","https://www.dailymotion.com/services/oembed?format=json&url=","soundcloud.com","https://soundcloud.com/oembed?format=json&url=","mixcloud.com","https://app.mixcloud.com/oembed/?format=json&url=",
+  "reddit.com","https://www.reddit.com/oembed?url=","pinterest.com","https://www.pinterest.com/oembed.json?url=","ted.com","https://www.ted.com/services/v1/oembed.json?url=","streamable.com","https://api.streamable.com/oembed.json?url="};
+ static String namer(String url){for(int i=0;i<NAMES.length;i+=2)if(host(url).matches("(.+\\.)?("+NAMES[i].replace(".","\\.")+")"))return NAMES[i+1]+android.net.Uri.encode(url);return null;}
  /** What is most likely wanted, by the address alone: 0 film, 1 sound, 3 files. Only which button is lit; nothing is put out by it. */
  static int guess(String url){
-  if(Tally.site(url).matches("bandcamp\\.com|soundcloud\\.com|mixcloud\\.com|audiomack\\.com|podcasts\\.apple\\.com"))return 1;
+  if(heard(url))return 1;
   String p=String.valueOf(android.net.Uri.parse(url).getLastPathSegment()).toLowerCase(Locale.ROOT);
   if(p.matches(".*\\.(mp3|m4a|aac|ogg|opus|flac|wav)"))return 1;
   return p.matches(".*\\.(pdf|docx?|xlsx?|pptx?|epub|zip|rar|7z|csv|txt|apk|jpe?g|png|webp|gif|svg)")?3:0;
  }
  static Peek start(Context c,String url,Told t){
   Peek k=new Peek(c.getApplicationContext(),url);Context app=c.getApplicationContext();
-  Work.main.postDelayed(()->{if(!k.over&&!k.done){k.end();t.told(null);}},30000); // not longer than this
+  String namer=namer(url);
+  if(namer!=null)new Thread(()->{try{JSONObject o=new JSONObject(new String(Engine.get(namer,262144),"UTF-8")),n=new JSONObject().put("type","name").put("title",o.optString("title")).put("pic",o.optString("thumbnail_url"));Work.main.post(()->{if(!k.over&&!k.done)t.told(n);});}catch(Exception e){}}).start(); // the look tells it a little later
+  Work.main.postDelayed(()->{if(!k.over&&!k.done){k.end();t.told(null);}},60000); // not longer than this
   new Thread(()->{
    File[] old=k.dir.getParentFile().listFiles();if(old!=null)for(File f:old)if(System.currentTimeMillis()-f.lastModified()>3600000L)Engine.wipe(f);
-   JSONObject o=Engine.look(app,k);boolean went;synchronized(k){went=k.over;k.done=o!=null&&!went;}
+   JSONObject o=Engine.look(app,k,null);
+   // a site that lets only a real browser in: the phone's own one opens the page, as it does for a download
+   if(!k.over&&o!=null&&o.optString("fail").matches("other|login")){
+    Browse.Page p=Browse.look(app,url,()->k.over);JSONObject again=p==null||k.over?null:Engine.look(app,k,p);
+    if(again!=null&&!again.has("fail")){o=again;Browse.keep(url,p);}
+   }
+   final JSONObject said=o;boolean went;synchronized(k){went=k.over;k.done=o!=null&&!went;}
    if(went||o==null)Engine.wipe(k.dir);if(went)return;
-   if(o!=null&&!o.has("fail"))seen.put(url,o);Work.main.post(()->{if(!k.over)t.told(o);});
+   if(o!=null&&!o.has("fail"))seen.put(url,o);Work.main.post(()->{if(!k.over)t.told(said);});
   }).start();return k;
  }
  /** The window is closed, or a button was touched before the end. */

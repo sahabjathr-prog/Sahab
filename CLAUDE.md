@@ -1,6 +1,6 @@
 # سحاب (Sahab): notes for Claude
 
-Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 6.2 (versionCode 34), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
+Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 6.3 (versionCode 35), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
 
 ## Rules
 - Always reply to the owner in Arabic, short and in plain words.
@@ -91,4 +91,6 @@ NOT: a browser inside, accounts of our own (signing in to the sites came with 6.
 - 6.1 also (his question «why do the saved ones stay on the home page»): a saved card has × (the file stays) and leaves when he comes back to the home page after having seen it there; the clipboard does not offer a link that Sahab was given before (`Work.known`).
 - 6.1 also: a film in pieces that was stopped between the writing of a piece and its counting had that piece twice after going on (a fault of yt-dlp's own; found by our test failing once). engine.py writes down the length of the file with the count (`write_state`, tests/check.py «twice, state, short»). A lost «cancel» is seen at the next step of the progress.
 - 6.2 (34) PUBLISHED 2026-12-28 on his word (build 52286329496, release run 52289587528), as drawn (docs/mockups/link_look_6.2.png): the window of a shared link knows what is in it. `Peek` looks behind the window (engine quality «look»), `Ask.told` shows it; nothing moves, only what is CERTAIN not to be there is put out, a touch never waits. What was read goes on in look.json (30 minutes, once, never for words or files); if it no longer opens, the page is read again. tests/look.py, test `asking`. On the real sites (sites.yml with «look», tests/looks.py): 17 of 24 answered GitHub, mostly in 1 to 3 s there, and the download went on from what was read.
+- Owner's try of 6.2, 2026-12-28: the update NOTIFICATION arrived on his Xiaomi; YouTube's name came, a little late; Bandcamp put nothing out: it wants a real browser, the download goes that way, the look did not.
+- 6.3 (35) WRITTEN 2026-12-28: the look also goes through the phone's own browser (`Peek.start`, fail other|login), and the page is kept 10 minutes for the download and the album's songs (`Browse.kept`); sites of sound alone are known by the address (`Peek.heard`); the name and picture come first from the site's own short answer (oEmbed, `Peek.NAMES`); after an update the engine is made ready when the app opens (`Engine.warm`).
 - NEXT: stage 5.

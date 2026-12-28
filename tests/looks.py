@@ -11,7 +11,22 @@ def run(d,u,q):
     try:o=subprocess.run([sys.executable,lib+'/engine.py',json.dumps(dict(bin=bin,url=u,quality=q,parts=4))],cwd=d,capture_output=True,text=True,timeout=100,env={**os.environ,'PYTHONPATH':lib}).stdout.splitlines()
     except subprocess.TimeoutExpired:o=['late']
     return round(time.time()-a,1),o
+java=(Path(__file__).parents[1]/'android/Peek.java').read_text();names=re.findall(r'"([^"]+)"',java[java.index('NAMES={'):].split('};')[0])
+def name(u):
+    import urllib.request,urllib.parse
+    h=urllib.parse.urlparse(u).hostname or ''
+    for a,b in zip(names[::2],names[1::2]):
+        if re.fullmatch(r'(.+\.)?('+a.replace('.','\\.')+')',h):
+            t=time.time()
+            try:
+                with urllib.request.urlopen(urllib.request.Request(b+urllib.parse.quote(u,safe=''),headers={'User-Agent':'Dalvik/2.1.0 (Linux; U; Android 14)'}),timeout=12) as r:d=json.loads(r.read())
+                return f"name {time.time()-t:.1f}s {str(d.get('title'))[:40]!r} pic={bool(d.get('thumbnail_url'))}"
+            except Exception as e:return f'name FAIL {str(e)[:60]}'
+    return ''
 def site(n):
+    l=look(n);code,u=sites.call(lib,'links',n);u=[] if code else json.loads(u.strip().splitlines()[-1])
+    return l+[f'{n:18} {x}' for x in [name(v) for v in u[:2]] if x]
+def look(n):
     code,l=sites.call(lib,'links',n);out=[]
     for u in (json.loads(l.strip().splitlines()[-1]) if not code else [])[:4]:
         with tempfile.TemporaryDirectory() as d:

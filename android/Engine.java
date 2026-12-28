@@ -305,10 +305,22 @@ class Engine {
   env.put("PYTHONUTF8","1");env.put("PATH",bin+":"+env.get("PATH"));
   return pb;
  }
+ /** Unpacks the engine and lets Python prepare its files as soon as the app is opened after an update, so that the first link does not wait for it. */
+ static void warm(Context c){
+  SharedPreferences p=c.getSharedPreferences("local",0);
+  new Thread(()->{
+   try{
+    String now=asset(c,"engine.id")+"-"+version(c);if(now.equals(p.getString("warm","")))return;
+    File home=runtime(c,null),dir=new File(c.getCacheDir(),"warm");dir.mkdirs();java.lang.Process x=engine(c,home,dir,new JSONObject().put("quality","warm").put("url","")).start();
+    try(InputStream in=x.getInputStream()){byte[] b=new byte[4096];while(in.read(b)!=-1);}
+    if(x.waitFor()==0)p.edit().putString("warm",now).apply();wipe(dir);
+   }catch(Exception e){} // the first link then does it
+  }).start();
+ }
  /** What a link has. Never throws: null when it can not be known; {"fail": cause} when the site said why. */
- static JSONObject look(Context c,Peek k){
+ static JSONObject look(Context c,Peek k,Browse.Page page){
   try{
-   File home=runtime(c,null);k.dir.mkdirs();ProcessBuilder pb=engine(c,home,k.dir,new JSONObject().put("quality","look").put("url",k.url));java.lang.Process p;
+   File home=runtime(c,null);k.dir.mkdirs();if(page!=null)java.nio.file.Files.write(new File(k.dir,"page.html").toPath(),page.html.getBytes("UTF-8"));ProcessBuilder pb=engine(c,home,k.dir,new JSONObject().put("quality","look").put("url",k.url).put("page",page==null?null:page.json()));java.lang.Process p;
    synchronized(k){if(k.over)return null;p=k.process=pb.start();}
    JSONObject o=null;
    try(BufferedReader r=new BufferedReader(new InputStreamReader(p.getInputStream(),"UTF-8"))){String l;while((l=r.readLine())!=null){if(l.startsWith("LOOK "))o=new JSONObject(l.substring(5));else if(l.startsWith("FAIL "))o=new JSONObject().put("fail",l.substring(5).trim().split(" ")[0]);}}
@@ -317,7 +329,7 @@ class Engine {
  }
  /** Downloads job.url into dir. What was fetched before an interruption is kept and continued. */
  static JSONObject run(Context c,Work.Job job,File dir,int parts)throws Exception{
-  File home=runtime(c,job);long v=version(c);String bin=c.getApplicationInfo().nativeLibraryDir;dir.mkdirs();
+  job.say("يجهّز المحرك…");File home=runtime(c,job);long v=version(c);String bin=c.getApplicationInfo().nativeLibraryDir;dir.mkdirs();
   JSONObject page=job.page==null?null:job.page.json();
   if(page!=null)java.nio.file.Files.write(new File(dir,"page.html").toPath(),job.page.html.getBytes("UTF-8"));
   ProcessBuilder pb=engine(c,home,dir,new JSONObject().put("quality",job.q).put("url",job.url).put("parts",parts).put("item",job.item).put("file",job.file).put("lang",job.lang)

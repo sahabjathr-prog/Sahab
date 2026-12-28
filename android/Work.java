@@ -240,6 +240,8 @@ public class Work extends Service {
  }
  void work(Job j){
   int tries=0;boolean renewed=false;
+  // the page that the phone's browser opened for this link a moment ago; if it no longer does, it is opened again as ever
+  if(!j.edit()&&!j.app()&&!j.file&&j.page==null&&(j.page=Browse.kept(j.url))!=null)j.first="other";
   while(true){
    try{
     if(j.app()){
@@ -262,7 +264,7 @@ public class Work extends Service {
      if(Engine.renew(this))continue;
     }
     if(!j.looked&&!j.edit()&&!j.app()&&!j.file&&kind.matches("other|link|files|login|words")&&Engine.online(this)){
-     j.looked=true;j.first=kind;j.percent=0;j.say("يفتح الصفحة بمتصفح الجوال…");String was=j.detail;j.page=Browse.look(this,j);if(j.cancelled){jobs.remove(j);Engine.wipe(dir(this,j));return;}
+     j.looked=true;j.first=kind;j.percent=0;j.say("يفتح الصفحة بمتصفح الجوال…");String was=j.detail;j.page=Browse.look(this,j);Browse.keep(j.url,j.page);if(j.cancelled){jobs.remove(j);Engine.wipe(dir(this,j));return;}
      if(j.page!=null)continue;j.detail=was;
     }
     // what the site itself said first is truer than what the browser's page lacks

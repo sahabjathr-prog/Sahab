@@ -108,12 +108,12 @@ public class ShotTest{
  @Test public void asking()throws Exception{ // the window of a link: at once, then what is in it; nothing moves
   jobs().clear();Application app=RuntimeEnvironment.getApplication();SharedPreferences p=app.getSharedPreferences("local",0);p.edit().clear().putBoolean("asked",true).putInt("mode",2).commit();
   Class<? extends Activity> c=(Class<? extends Activity>)Class.forName("app.sahab.video.Ask");Class<?> json=org.json.JSONObject.class;int[] tall={0};
-  String[][] all={{"https://rawppl.bandcamp.com/album/x","","1","1111","يفحص الرابط"},{"https://rawppl.bandcamp.com/album/x","{\"type\":\"list\",\"title\":\"Where There's Hope EP\",\"count\":5,\"heard\":true,\"no\":[\"video\",\"text\"]}","1","0101","صوت  ·  5 مقاطع"},
+  String[][] all={{"https://rawppl.bandcamp.com/album/x","","1","0101","يفحص الرابط"},{"https://rawppl.bandcamp.com/album/x","{\"type\":\"list\",\"title\":\"Where There's Hope EP\",\"count\":5,\"heard\":true,\"no\":[\"video\",\"text\"]}","1","0101","صوت  ·  5 مقاطع"},
    {"https://youtu.be/abcdefghijk","{\"type\":\"video\",\"title\":\"رحلة الشتاء إلى وادي رم\",\"length\":272,\"high\":1080,\"no\":[]}","0","1111","فيديو  ·  4:32  ·  حتى 1080"},{"https://e.com/a/guide.pdf","{\"type\":\"file\",\"title\":\"دليل الطالب.pdf\",\"size\":3145728,\"no\":[\"video\",\"audio\",\"text\"]}","3","0001","ملف  ·  3 م.ب"},
    {"https://vimeo.com/1","{\"fail\":\"login\"}","0","1111","الفيديو خاص"},{"https://e.com/x","{\"type\":\"page\",\"title\":\"Nothing\",\"count\":0}","0","1111","اختر ما تريد"}};
   for(int i=0;i<all.length;i++){String[] x=all[i];Activity q=Robolectric.buildActivity(c,new Intent().putExtra("link",x[0])).setup().get();
    java.lang.reflect.Method told=c.getDeclaredMethod("told",json);told.setAccessible(true);if(i>0)told.invoke(q,new org.json.JSONObject(x[1]));else{java.lang.reflect.Field f=field(c,"wait");}
-   if(i==0){((android.widget.TextView)get(q,"line")).setText("يفحص الرابط…");((View)get(q,"wait")).setVisibility(0);}idle();shot(q,"ask"+i,true);
+   if(i==0){told.invoke(q,new org.json.JSONObject("{\"type\":\"name\",\"title\":\"Winter\"}"));Assert.assertEquals("Winter",((android.widget.TextView)get(q,"name")).getText().toString());((android.widget.TextView)get(q,"line")).setText("يفحص الرابط…");((View)get(q,"wait")).setVisibility(0);}idle();shot(q,"ask"+i,true);
    Assert.assertEquals(x[2],String.valueOf(get(q,"lit")));Assert.assertTrue(x[4],((android.widget.TextView)get(q,"line")).getText().toString().startsWith(x[4]));View[] t=(View[])get(q,"tile");String on="";for(View v:t)on+=v.isEnabled()?"1":"0";Assert.assertEquals(x[3],on);
    int h=org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView().getHeight();if(tall[0]==0)tall[0]=h;Assert.assertEquals(tall[0],h);
    if(i==1){t[1].performClick();idle();Assert.assertEquals(1,jobs().size());Assert.assertTrue(q.isFinishing());}else q.finish();}
