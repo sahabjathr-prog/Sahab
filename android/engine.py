@@ -246,6 +246,11 @@ DOCS=('pdf','doc','docx','docm','odt','rtf','pages','xls','xlsx','xlsm','xlsb','
 def ending(u):
     m=re.search(r'\.([a-z0-9]{1,8})$',urlparse(u).path.lower())
     return m[1] if m else ''
+# what a page says when it hands a link out only after a while
+WAITS=re.compile(r'تجهيز.{0,12}(?:ال)?رابط|(?:رابط|التحميل).{0,25}(?:خلال|بعد)\s.{0,12}(?:ثوان|ثاني)|(?:انتظر|الانتظار).{0,40}(?:ثاني|ثوان|رابط|تجهيز|معالجة)|(?:link|download).{0,25}(?:ready|available|start|begin)s?\s+in\b|please wait.{0,40}(?:second|download|link)|(?:generat|prepar)(?:e|ing).{0,16}(?:link|download)',re.I|re.S)
+# written somewhere in the page, without a link that can be touched: only what a person would want of it
+WRITTEN='pdf|docx?|odt|rtf|xlsx?|ods|pptx?|ppsx?|odp|epub|mobi|azw3|djvu|fb2|zip|rar|7z|apk'
+waits=False
 def page_files(y):
     """Every file a page links to, with the words of its link, and the pictures it shows."""
     if page:raw,at,head=seen_page().encode(),page['url'],'charset=utf-8'
@@ -254,7 +259,8 @@ def page_files(y):
     m=re.search(r'charset=["\']?([\w-]+)',head+' '+raw[:4000].decode('latin-1'),re.I)
     try:text=raw.decode(m[1] if m else 'utf-8','replace')
     except LookupError:text=raw.decode('utf-8','replace')
-    text=re.sub(r'<!--.*?-->|<script\b(?![^>]*json).*?</script>|<style\b.*?</style>','',text,flags=re.S|re.I)
+    global waits;text=re.sub(r'<!--.*?-->','',text,flags=re.S);waits=bool(WAITS.search(text));full=html.unescape(re.sub(r'\\u002[fF]','/',text).replace('\\/','/'))
+    text=re.sub(r'<script\b(?![^>]*json).*?</script>|<style\b.*?</style>','',text,flags=re.S|re.I)
     clean=lambda s:re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]*>',' ',s))).strip()
     def attr(tag,name):
         m=re.search(r'(?<![\w-])'+name+r'\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)',tag,re.I)
@@ -289,6 +295,11 @@ def page_files(y):
         except ValueError:tiny=False
         if u and not tiny and ending(urljoin(base,u))!='svg':put(u,attr(tag,'alt') or '')
     t=re.search(r'<title[^>]*>([^<]*)',text,re.I)
+    # a button of the page's own script, or one that counts down first: the address is often there from the beginning
+    had=set(found)
+    for m in re.finditer(r'''https?://[^\s"'<>\\`]+?\.(?:'''+WRITTEN+r''')(?=["'\s<>\\`?#]|$)(?:\?[^\s"'<>\\`]*)?|(?<=["'`])(?:\.{0,2}/)?[\w%./ \u0600-\u06ff-]+\.(?:'''+WRITTEN+r''')(?:\?[^\s"'<>\\`]*)?(?=["'`])''',full,re.I):put(m[0],'')
+    new=[u for u in found if u not in had]
+    if t and len(new)==1 and all(found[u]['ext'] in PICS for u in had):found[new[0]]['title']=html.unescape(t[1]).strip()[:160] or found[new[0]]['title']
     # what was put there to be taken first, the pictures of the page last
     return html.unescape(t[1]).strip() if t else '',sorted(found.values(),key=lambda e:e['ext'] in PICS)[:300]
 def pictures(y):
@@ -530,6 +541,7 @@ def main(y):
     if quality=='files' and not job.get('file'):
         if not page and save_file(y,url):return
         title,found=page_files(y)
+        if waits and all(e['ext'] in PICS for e in found):fail('wait')
         if not found:fail('files')
         offer(title,found)
     if job.get('file'):
@@ -590,7 +602,9 @@ def attempt():
             # nothing to watch, but maybe something to read; the pictures only when the page has nothing else
             docs=[e for e in more if e['ext'] not in PICS]
             found=docs or found
-        if not found:raise error
+        if not found:
+            if waits and not sound:fail('wait')
+            raise error
         offer(title,found)
 turns=[False,True]
 for last in turns:

@@ -99,6 +99,13 @@ w1,d,f,_=run(base+'/files.html',quality='files');assert w1=='LIST' and d['title'
 w1,g,f,_=run(d['entries'][0]['url'],quality='files',file=True);assert f==['clip.pdf'] and g['mime']=='application/pdf',g
 w1,d,f,_=run(base+'/files.html');assert w1=='LIST' and len(d['entries'])==4,d
 w1,d,f,_=run(base+'/book%20one.pdf',quality='files');assert f==['clip.pdf'],d
+# the address is in the page, though a button counts down before it: it is read there. Nothing there: told what to do
+w('count.html','<html><head><meta charset="utf-8"><title>كتاب الرياضيات</title><script src="/a.js"></script></head><body><img src="cover.jpg"><button onclick="go()">تحميل</button><div>جاري معالجة وتجهيز الرابط...</div><script>var o={"file":"https:\\/\\/files.example.com\\/up\\/a1b2.pdf?x=1&y=2","css":"/s/font.woff2","api":"/v1/data.json"};</script></body></html>')
+w1,d,f,_=run(base+'/count.html',quality='files');assert [e['url'] for e in d['entries'] if e['ext']=='pdf']==['https://files.example.com/up/a1b2.pdf?x=1&y=2'] and d['entries'][0]['title']=='كتاب الرياضيات' and all(e['ext'] in ('pdf','jpg') for e in d['entries']),d
+w('data.html','<html><title>Two</title><button data-href="/files/unit one.pdf">Get</button><button data-href="files/unit2.docx">Get</button><a href="/files/unit%20one.pdf">الوحدة الأولى</a></html>')
+w1,d,f,_=run(base+'/data.html',quality='files');assert [(e['title'],e['ext']) for e in d['entries']]==[('الوحدة الأولى','pdf'),('unit2','docx')],d
+w('later.html','<html><head><meta charset="utf-8"></head><title>x</title><img src="cover.jpg"><p>يرجى الانتظار، جاري معالجة وتجهيز ملف PDF... تجهيز رابط التحميل</p></html>')
+for q in ('files','best'):assert run(base+'/later.html',want=1,quality=q)[1].split()[0]=='wait'
 w('empty.html','<html><title>x</title><p>hello</p></html>');run(base+'/empty.html',want=1,quality='files')
 w1,d,f,_=run(base+'/photo.html');assert w1=='LIST' and d['title']=='Photo & me' and d['entries'][0]['url'].endswith('a.png?x=1&y=2') and d['entries'][0]['file'],d
 w1,d,f,_=run(d['entries'][0]['url'],file=True);assert d['mime']=='image/png' and f==['clip.png'],d

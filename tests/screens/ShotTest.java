@@ -473,6 +473,10 @@ public class ShotTest{
  }
  static Object get0(String c,String m,Object a)throws Exception{for(java.lang.reflect.Method x:Class.forName("app.sahab.video."+c).getDeclaredMethods())if(x.getName().equals(m)&&x.getParameterCount()==1&&x.getParameterTypes()[0]==Context.class){x.setAccessible(true);return x.invoke(null,a);}throw new Exception(m);}
  static Object get1(String c,String m,Object a,Object b)throws Exception{for(java.lang.reflect.Method x:Class.forName("app.sahab.video."+c).getDeclaredMethods())if(x.getName().equals(m)&&x.getParameterCount()==2){x.setAccessible(true);return x.invoke(null,a,b);}throw new Exception(m);}
+ @Test public void waits()throws Exception{ // a site that hands its link out after a while: the page is opened, the person brings the link
+  Object j=job("FAIL","كتاب الرياضيات",0,"",(String)method("Engine","why").invoke(null,"wait"));set0(j,"kind","wait");jobs().clear();jobs().add(j);RuntimeEnvironment.getApplication().getSharedPreferences("local",0).edit().putBoolean("asked",true).commit();
+  Activity a=open(1,1f);View r=a.getWindow().getDecorView();shot(a,"waits",false);find(r,"افتح الصفحة").performClick();Intent i=Shadows.shadowOf(a).getNextStartedActivity();Assert.assertEquals(Intent.ACTION_VIEW,i.getAction());Assert.assertEquals(get(j,"url"),i.getDataString());jobs().clear();
+ }
  @Test public void quietly()throws Exception{ // the daily job works through the list without a notification of its own, and leaves nothing running
   Application app=RuntimeEnvironment.getApplication();app.getSharedPreferences("local",0).edit().clear().commit();jobs().clear();set("visible",false);set("running",false);Object j=job("WAIT","كعك العيد",0,"","");set0(j,"quiet",true);jobs().add(j);
   Service w=(Service)Robolectric.buildService((Class<? extends Service>)Class.forName("app.sahab.video.Work")).create().get();Assert.assertNotNull(w.onBind(new Intent()));Assert.assertEquals(true,get(null,"Work.running"));

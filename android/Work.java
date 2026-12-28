@@ -270,7 +270,7 @@ public class Work extends Service {
      renewed=true;j.say("يحدّث محرك التحميل…");
      if(Engine.renew(this))continue;
     }
-    if(!j.looked&&!j.edit()&&!j.app()&&!j.file&&kind.matches("other|link|files|login|words")&&Engine.online(this)){
+    if(!j.looked&&!j.edit()&&!j.app()&&!j.file&&kind.matches("other|link|files|wait|login|words")&&Engine.online(this)){
      j.looked=true;j.first=kind;j.percent=0;j.say("يفتح الصفحة بمتصفح الجوال…");String was=j.detail;j.page=Browse.look(this,j);Browse.keep(j.url,j.page);if(j.cancelled){jobs.remove(j);Engine.wipe(dir(this,j));return;}
      if(j.page!=null)continue;j.detail=was;
     }
