@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.sahab.video" android:versionCode="32" android:versionName="6.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.sahab.video" android:versionCode="33" android:versionName="6.1">
 <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
 <uses-permission android:name="android.permission.INTERNET"/>
 <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -8,6 +8,7 @@
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 <uses-permission android:name="android.permission.WAKE_LOCK"/>
+<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
 <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
 <uses-permission android:name="android.permission.CHANGE_WIFI_STATE"/>
 <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
@@ -28,6 +29,7 @@
 <application android:supportsRtl="true" android:extractNativeLibs="true" android:theme="@android:style/Theme.Material.NoActionBar" android:label="سحاب" android:icon="@mipmap/launcher" android:roundIcon="@mipmap/launcher" android:usesCleartextTraffic="true" android:allowBackup="false">
 <provider android:name=".Main$UpdateFile" android:authorities="app.sahab.video.updates" android:exported="false" android:grantUriPermissions="true"/>
 <service android:name=".Work" android:exported="false" android:foregroundServiceType="dataSync"/>
+<service android:name=".Fresh" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
 <service android:name=".Play" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
 <activity android:configChanges="uiMode|orientation|screenSize|smallestScreenSize|screenLayout" android:name=".Watch" android:exported="false" android:launchMode="singleTask" android:supportsPictureInPicture="true" android:resizeableActivity="true"/>
 <service android:name=".Near" android:exported="false" android:foregroundServiceType="dataSync"/>

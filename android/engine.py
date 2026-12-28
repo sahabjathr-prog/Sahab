@@ -4,6 +4,7 @@ from urllib.parse import quote,unquote,urljoin,urlparse
 from yt_dlp import YoutubeDL
 from yt_dlp.extractor.common import InfoExtractor
 from yt_dlp.networking import Request,Response
+from yt_dlp.downloader.fragment import FragmentFD
 from yt_dlp.postprocessor import FFmpegEmbedSubtitlePP
 from yt_dlp.networking.impersonate import ImpersonateTarget
 from yt_dlp.utils import GeoRestrictedError,UnsupportedError,MEDIA_EXTENSIONS,dfxp2srt
@@ -27,7 +28,9 @@ try:
     os.remove('signed.json')
 except FileNotFoundError:pass
 # "Cancel" in the app: yt-dlp then closes its connections and FFmpeg by itself.
+stopping=[]
 def stop(*_):
+    stopping.append(1)
     signal.signal(signal.SIGTERM,signal.SIG_IGN)
     # where Python may not pass it on (a call from curl, the end of an object) it would be lost: then it ends all the same
     end=threading.Timer(6,os._exit,(143,));end.daemon=True;end.start()
@@ -37,6 +40,7 @@ files=[]
 def say(word,d):
     print(word+' '+json.dumps(d),flush=True)
 def progress(d):
+    if stopping:raise KeyboardInterrupt # it was asked where Python could not pass it on
     if (d.get('filename') or '').endswith(('.vtt','.srt','.ass','.ttml','.json3')):return
     i=d.get('info_dict') or {}
     if not files:say('INFO',dict(title=i.get('title') or '',duration=i.get('duration') or 0,thumbnail=i.get('thumbnail') or ''))
@@ -90,6 +94,30 @@ def seen_page():
     text=open('page.html',encoding='utf-8',errors='replace').read() if os.path.exists('page.html') else ''
     # the same data under the name it has on a phone
     return text if '"webapp.video-detail"' in text else text.replace('"webapp.reflow.video.detail"','"webapp.video-detail"')
+# A film that comes in pieces: what is written down is not only how many of them are there but how long the file was with them. A stop
+# at any moment, even between the two, can then neither double a piece nor lose one.
+def keep_piece(self,ctx,content):
+    ctx['dest_stream'].write(content);ctx['dest_stream'].flush()
+    if self._FragmentFD__do_ytdl_file(ctx):self._write_ytdl_file(ctx)
+    if not self.params.get('keep_fragments'):self.try_remove(ctx['fragment_filename_sanitized'])
+    del ctx['fragment_filename_sanitized']
+def write_state(self,ctx):
+    d=dict(current_fragment=dict(index=ctx['fragment_index']))
+    if 'extra_state' in ctx:d['extra_state']=ctx['extra_state']
+    if ctx.get('fragment_count') is not None:d['fragment_count']=ctx['fragment_count']
+    if ctx.get('dest_stream'):d['size']=ctx['dest_stream'].tell()
+    name=self.ytdl_filename(ctx['filename'])
+    with open(name+'.new','w',encoding='utf-8') as f:json.dump(dict(downloader=d),f)
+    os.replace(name+'.new',name)
+def read_state(self,ctx,old=FragmentFD._read_ytdl_file):
+    old(self,ctx);part=ctx['tmpfilename'];there=os.path.getsize(part) if os.path.exists(part) else 0
+    if ctx.get('ytdl_corrupt'):size=0
+    else:
+        with open(self.ytdl_filename(ctx['filename']),encoding='utf-8') as f:size=json.load(f)['downloader'].get('size')
+        if size is None:return
+        if there<size:ctx['ytdl_corrupt']=True;size=0
+    if there>size:os.truncate(part,size)
+FragmentFD._append_fragment,FragmentFD._write_ytdl_file,FragmentFD._read_ytdl_file=keep_piece,write_state,read_state
 def sign(y):
     from http.cookiejar import Cookie
     for s in signed:

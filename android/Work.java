@@ -77,6 +77,8 @@ public class Work extends Service {
  static Job find(String id){for(Job j:jobs)if(j.id.equals(id))return j;return null;}
  static File dir(Context c,Job j){return new File(c.getFilesDir(),"jobs/"+j.id);}
  static boolean pending(){for(Job j:jobs)if(j.state==WAIT)return true;return false;}
+ /** A link waits: the app's own update is never in its way. */
+ static boolean link(){return waiting()>0;}
  static int waiting(){int n=0;for(Job j:jobs)if(j.state==WAIT&&!j.app())n++;return n;}
  /** False when the link is already in the list. */
  static boolean add(Context c,String url,String q){
@@ -216,7 +218,7 @@ public class Work extends Service {
   wake.acquire(6*3600000L);
   try{
    while(!over){
-    Job next=null;for(Job j:jobs)if(j.state==WAIT){next=j;break;}
+    Job next=null;for(Job j:jobs)if(j.state==WAIT&&(next==null||next.app())){next=j;if(!j.app())break;} // links before the update
     if(next==null)break;
     now=next;next.state=RUN;next.line="يجهّز التحميل…";keep(this);changed();
     work(next);
@@ -242,7 +244,7 @@ public class Work extends Service {
     save(j);if(j.state!=ASK&&!j.edit()&&!j.here&&!j.counted){j.counted=true;Tally.count(this,j.url,null,"");}if(j.state==RUN){jobs.remove(j);return;}tell(j);return;
    }
    catch(Throwable e){
-    if(over){j.state=WAIT;j.line="";return;}
+    if(over||e instanceof Engine.Aside){j.state=WAIT;j.line="";return;}
     if(j.cancelled||e instanceof Engine.Cancelled){jobs.remove(j);Engine.wipe(dir(this,j));return;}
     String kind=Engine.kind(this,e);
     if(j.app()&&kind.equals("other"))kind=e instanceof java.net.SocketException||e instanceof java.net.SocketTimeoutException||e instanceof java.net.UnknownHostException||e instanceof EOFException||e instanceof java.net.ProtocolException?"net":"app";

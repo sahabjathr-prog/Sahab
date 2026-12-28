@@ -205,6 +205,8 @@ class Engine {
   }
   throw new IOException();
  }
+ /** The update makes room for a link that came meanwhile; what is here of it stays. */
+ static final class Aside extends IOException{}
  /** Adds what comes to the file; what is there already is kept only if the server goes on from it. */
  static void receive(HttpURLConnection h,File f,Work.Job job)throws IOException{
   try{
@@ -216,6 +218,7 @@ class Engine {
     byte[] buf=new byte[65536];int n,shown=-1;
     while((n=in.read(buf))!=-1){
      if(job.cancelled)throw new Cancelled();
+     if(job.app()&&Work.link())throw new Aside();
      done+=n;if(done>(250L<<20))throw new Fail("bad");
      out.write(buf,0,n);
      int now=all>0?(int)(done*100/all):0;

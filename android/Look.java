@@ -491,7 +491,7 @@ abstract class Look extends Activity {
   LinearLayout row=box(true);row.setMinimumHeight(dp(54));row.setBackground(touch());
   row.addView(label(name,16,ink),new LinearLayout.LayoutParams(0,-2,1));
   Switch t=new Switch(this);t.setChecked(prefs.getInt(key,def)==1);t.setContentDescription(name);t.setMinimumHeight(dp(48));tint(t);
-  t.setOnCheckedChangeListener((v,on)->{prefs.edit().putInt(key,on?1:0).apply();tint(t);motion();sky.invalidate();});
+  t.setOnCheckedChangeListener((v,on)->{prefs.edit().putInt(key,on?1:0).apply();tint(t);motion();sky.invalidate();if(key.equals("tell"))Fresh.plan(this);});
   row.setOnClickListener(v->t.toggle());row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);row.addView(t);group.addView(row);
  }
  /** The name and what is chosen now, and the signs beside them. */

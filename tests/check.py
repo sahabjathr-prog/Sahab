@@ -35,20 +35,26 @@ for url,want in ((base+'/none.mp4','gone'),(base+'/','link'),('http://127.0.0.1:
  assert p.returncode==1 and out.splitlines()[-1].split()[:2]==['FAIL',want],out
 # Stopped half way, then continued in the same folder: the same video, and the percentage never goes back.
 whole=None
-with tempfile.TemporaryDirectory() as folder:
- p=engine(base+'/list.m3u8',cwd=folder);seen=[]
- for line in p.stdout:
-  seen.append(line.split()[0])
-  if seen.count('PROGRESS')>12:break
- assert seen[0]=='INFO',seen
- p.terminate();t=time.time();p.communicate(timeout=20)
- print('cancel',p.returncode,round(time.time()-t,1),flush=True)
- assert p.returncode not in (0,1) and not os.path.exists(folder+'/clip.mp4')
- p=engine(base+'/list.m3u8',cwd=folder);out=p.communicate(timeout=60)[0].splitlines()
- steps=[int(l.split()[1]) for l in out if l.startswith('PROGRESS')]
- frames=subprocess.check_output(['ffmpeg','-loglevel','error','-i',folder+'/clip.mp4','-f','framemd5','-'])
- print('continue',p.returncode,steps[:3],steps[-1],frames==reference,flush=True)
- assert p.returncode==0 and out[-1].startswith('RESULT') and frames==reference
+import glob
+for harm in ('',' twice',' state',' short'):
+ with tempfile.TemporaryDirectory() as folder:
+  p=engine(base+'/list.m3u8',cwd=folder);seen=[]
+  for line in p.stdout:
+   seen.append(line.split()[0])
+   if seen.count('PROGRESS')>12:break
+  assert seen[0]=='INFO',seen
+  p.terminate();t=time.time();p.communicate(timeout=20)
+  print('cancel',p.returncode,round(time.time()-t,1),flush=True)
+  assert p.returncode not in (0,1) and not os.path.exists(folder+'/clip.mp4')
+  part,state=[x for x in glob.glob(folder+'/*.part') if 'Frag' not in x][0],glob.glob(folder+'/*.ytdl')[0]
+  if harm==' twice':open(part,'ab').write(open(part,'rb').read()[-90000:]) # killed after a piece was written, before it was counted
+  if harm==' state':open(state,'w').write('{')
+  if harm==' short':os.truncate(part,os.path.getsize(part)//2)
+  p=engine(base+'/list.m3u8',cwd=folder);out=p.communicate(timeout=60)[0].splitlines()
+  steps=[int(l.split()[1]) for l in out if l.startswith('PROGRESS')]
+  frames=subprocess.check_output(['ffmpeg','-loglevel','error','-i',folder+'/clip.mp4','-f','framemd5','-'])
+  print('continue'+harm,p.returncode,steps[:3],steps[-1],frames==reference,flush=True)
+  assert p.returncode==0 and out[-1].startswith('RESULT') and frames==reference
 # Only the sound: AAC is copied untouched, another codec is turned into it, and a mute video says so.
 def sound(url):
  with tempfile.TemporaryDirectory() as folder:

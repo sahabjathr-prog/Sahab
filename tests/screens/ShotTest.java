@@ -100,6 +100,9 @@ public class ShotTest{
   java.lang.reflect.Method r=Activity.class.getDeclaredMethod("onResume");r.setAccessible(true);r.invoke(a);idle();
   View root=a.getWindow().getDecorView();Assert.assertNotNull(find(root,"مقطع خاص"));find(root,"إزالة من القائمة").performClick();idle();
   Assert.assertEquals(0,jobs().size());Assert.assertNull("the card stays",find(root,"مقطع خاص"));
+  // the same for songs chosen out of an album
+  set("running",true);Object l=job("ASK","Where There's Hope",0,"","");java.lang.reflect.Field f=l.getClass().getDeclaredField("choice");f.setAccessible(true);f.set(l,new org.json.JSONArray("[{\"url\":\"https://a.bandcamp.com/track/1\",\"title\":\"One\"},{\"url\":\"https://a.bandcamp.com/track/2\",\"title\":\"Two\"}]"));f=l.getClass().getDeclaredField("q");f.setAccessible(true);f.set(l,"audio");
+  jobs().add(l);call(a,"sync",null,null);idle();find(root,"حمّل الكل").performClick();idle();Assert.assertEquals(2,jobs().size());Assert.assertNotNull(find(root,"One"));Assert.assertNull(find(root,"حمّل الكل"));set("running",false);jobs().clear();
  }
  @Test public void queue()throws Exception{ // no engine here: the download must end with a reason, a notification, and stay to be tried again
   jobs().clear();Application app=RuntimeEnvironment.getApplication();set("visible",false);set("running",false);
@@ -146,6 +149,11 @@ public class ShotTest{
   try{m.invoke(null,u.openConnection(),f,j);Assert.fail();}catch(java.lang.reflect.InvocationTargetException e){System.out.println("== cut at "+f.length()+" "+e.getCause());}
   Assert.assertTrue(f.length()>0&&f.length()<all.length);
   for(int i=0;i<2;i++){java.net.HttpURLConnection h=(java.net.HttpURLConnection)u.openConnection();h.setRequestProperty("Range","bytes="+f.length()+"-");m.invoke(null,h,f,j);Assert.assertArrayEquals(all,java.nio.file.Files.readAllBytes(f.toPath()));}
+  // a link that comes while the app's update is coming goes first, and the update goes on from where it was
+  jobs().clear();java.lang.reflect.Field q=j.getClass().getDeclaredField("q");q.setAccessible(true);q.set(j,"app");Object w=job("WAIT","رابط",0,"","");jobs().add(j);jobs().add(w);
+  try(FileOutputStream o=new FileOutputStream(f)){o.write(all,0,300000);}java.net.HttpURLConnection h=(java.net.HttpURLConnection)u.openConnection();h.setRequestProperty("Range","bytes=300000-");
+  try{m.invoke(null,h,f,j);Assert.fail();}catch(java.lang.reflect.InvocationTargetException e){Assert.assertEquals("Aside",e.getCause().getClass().getSimpleName());}Assert.assertTrue(f.length()>=300000&&f.length()<all.length);
+  jobs().remove(w);h=(java.net.HttpURLConnection)u.openConnection();h.setRequestProperty("Range","bytes="+f.length()+"-");m.invoke(null,h,f,j);Assert.assertArrayEquals(all,java.nio.file.Files.readAllBytes(f.toPath()));jobs().clear();
   s.close();
  }
  @Test public void lightning()throws Exception{ // only while a download runs
@@ -388,6 +396,20 @@ public class ShotTest{
   Object j=job("RUN","x",0,"","");Object o=method("Engine","run").invoke(null,app,j,new File(app.getCacheDir(),"b"),1);Assert.assertEquals("right",((org.json.JSONObject)o).getString("title"));Assert.assertEquals(v,p.getLong("bad",0));Assert.assertNotEquals(v,method("Engine","version").invoke(null,app));p.edit().remove("bad").commit();
  }
  /** When the first home is gone the second one answers; when both are, the first refusal is told. */
+ @Test public void fresh()throws Exception{ // one notification for a new version, and its touch opens the update
+  jobs().clear();Application app=RuntimeEnvironment.getApplication();SharedPreferences p=app.getSharedPreferences("local",0);p.edit().clear().putBoolean("asked",true).commit();NotificationManager nm=app.getSystemService(NotificationManager.class);
+  Class<?> f=Class.forName("app.sahab.video.Fresh");java.lang.reflect.Method tell=f.getDeclaredMethod("tell",Context.class,org.json.JSONObject.class);tell.setAccessible(true);
+  Activity a=open(1,1f);android.app.job.JobScheduler s=app.getSystemService(android.app.job.JobScheduler.class);android.app.job.JobInfo i=s.getPendingJob(6);Assert.assertNotNull(i);Assert.assertTrue(i.isPersisted()&&i.isPeriodic());
+  String said="{\"versionCode\":99,\"versionName\":\"9.9\",\"notes\":\"تحسينات في السرعة.\",\"url\":\"https://e.com/a.apk\",\"sha256\":\"00\"}";org.json.JSONObject j=new org.json.JSONObject(said);
+  set("visible",true);tell.invoke(null,app,j);Assert.assertEquals(0,nm.getActiveNotifications().length);
+  set("visible",false);tell.invoke(null,app,new org.json.JSONObject("{\"versionCode\":0,\"versionName\":\"1\"}"));Assert.assertEquals(0,nm.getActiveNotifications().length);
+  tell.invoke(null,app,j);Assert.assertEquals(1,nm.getActiveNotifications().length);Notification n=nm.getActiveNotifications()[0].getNotification();Assert.assertEquals("يتوفر سحاب 9.9",String.valueOf(n.extras.get("android.title")));
+  nm.cancelAll();tell.invoke(null,app,j);Assert.assertEquals(0,nm.getActiveNotifications().length);
+  p.edit().putString("update",said).commit();Intent in=Shadows.shadowOf(n.contentIntent).getSavedIntent();call(a,"receive",Intent.class,in);call(a,"sync",null,null);idle();Assert.assertNotNull(find(a.getWindow().getDecorView(),"سحاب 9.9 متاح"));shot(a,"fresh_set",false);
+  find(a.getWindow().getDecorView(),"إشعار عند توفر").performClick();idle();
+  if(p.getInt("tell",1)==1)((View)find(a.getWindow().getDecorView(),"إشعار عند توفر").getParent()).performClick();idle();
+  Assert.assertEquals(0,p.getInt("tell",1));Assert.assertNull(s.getPendingJob(6));p.edit().remove("told").commit();tell.invoke(null,app,j);Assert.assertEquals(0,nm.getActiveNotifications().length);
+ }
  @Test public void homes()throws Exception{
   java.net.ServerSocket h=new java.net.ServerSocket(0,9,java.net.InetAddress.getLoopbackAddress());Thread t=new Thread(()->{try{while(true)try(java.net.Socket c=h.accept()){BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream()));String q=r.readLine(),l;while((l=r.readLine())!=null&&!l.isEmpty());String b=q!=null&&q.contains("/b/sahab.json")?"{\"versionCode\":99}":"";c.getOutputStream().write(("HTTP/1.1 "+(b.isEmpty()?"404 No":"200 OK")+"\r\nContent-Length: "+b.length()+"\r\nConnection: close\r\n\r\n"+b).getBytes());}}catch(IOException e){}});t.setDaemon(true);t.start();
   String at="http://127.0.0.1:"+h.getLocalPort();String[] two={at+"/a/",at+"/b/"};java.lang.reflect.Method m=method("Engine","fetch");int[] w={0};
