@@ -218,7 +218,7 @@ public class Main extends Archive {
   brand.setScaleType(ImageView.ScaleType.FIT_CENTER);brand.setPadding(dp(12),dp(6),dp(12),dp(6));card.addView(brand,-1,dp(90));
   TextView right=label("احفظ ما تملكه أو ما أذن لك صاحبه. لا يفتح سحاب المحتوى المدفوع ولا المحمي.\nبلا إعلانات ولا حساب، ولا يجمع شيئًا عنك. يعدّ الجوالات التي تستعمله مرة في اليوم، دون اسم ولا رقم ولا رابط. وإن سجّلت الدخول في موقع بقي دخولك في جوالك.",14,secondary());right.setGravity(Gravity.CENTER);right.setLineSpacing(dp(3),1);right.setPadding(dp(8),0,dp(8),dp(10));card.addView(right);
   add(card,button("التراخيص",false,this::licences),0);
-  TextView news=label("6.4   صار سحاب يعدّ الجوالات التي تستعمله، دون أن يعرف أصحابها ولا ما يحفظونه. وتستطيع إيقاف ذلك من الإعدادات.\n•  تابِع قناة أو قائمة، فيخبرك سحاب حين ينزل فيها جديد، أو يحفظه وحده.\n•  يظهر اسم الرابط القصير أسرع، وتُعرض مقاطع مقالات باندكامب.\n\n6.3   يظهر اسم الرابط وصورته أسرع، ويعرف سحاب ما في المواقع التي لا تفتح إلا لمتصفح، مثل باندكامب.\n\n6.2   عند المشاركة يعرف سحاب ما في الرابط ويعرض اسمه، ويبهت ما ليس فيه. ولا تنتظر الفحص: اختر متى شئت.\n\n6.1   إشعار حين تتوفر نسخة جديدة من سحاب، ولو كان مغلقًا. مرة واحدة لكل نسخة، ويمكن إيقافه من الإعدادات.\nروابطك أولًا: لا تنتظر حتى ينتهي تنزيل تحديث سحاب.\nبطاقة ما حُفظ تغادر الرئيسية حين تعود إليها، وعليها × لإخفائها. ولا يعرض سحاب رابطًا أعطيته له من قبل.\n\n6.0   سجّل الدخول في موقع يتطلبه، في صفحته نفسها داخل سحاب، فيحفظ لك ما يراه حسابك. يظهر الزر على بطاقة التحميل، والخروج من الإعدادات.\nإصلاح زر × الذي كان لا يزيل البطاقة أحيانًا.\n\n5.9   محرك أقوى: يخاطب المواقع كما يخاطبها المتصفح، فيفتح مواقع كانت ترفضه مثل ديلي موشن. وإن رفض موقع الرابط أول مرة، يجرّب بهذه الطريقة وحده.\nمقاطع السلسلة أقصر من حد واتساب بثانية، فلا يضيع شيء بين مقطع وآخر.\n\n5.8   المقص في المشغّل صار محررًا بسيطًا: احفظ مقطعًا، أو احذف أجزاء من الوسط، أو قسّم الفيديو إلى سلسلة لحالة واتساب تُقص عند نهاية الجملة أو السكوت.\n\n5.7   «نجاح الروابط» في الإعدادات: كم رابطًا نجح من أول مرة في كل موقع. يبقى العدّ في جوالك.\nإن تعطل محرك متجدد، يعود سحاب وحده إلى المحرك السليم.\nللتحديثات عنوان ثانٍ إن تعذّر الأول.\n\n5.6   نقل أسرع بين الجوالين، خصوصًا الصور الكثيرة، مع سطر يبين سبب البطء إن حدث.\nنسخة من سحاب للجوالات القديمة (32 بت)، ويحدّث كل جوال نفسه بالنسخة التي تناسبه.\nعلامات المشغل انتقلت إلى أعلى الفيديو فلا تغطيه.\n\n5.5   أرسل أي شيء من جوالك إلى جوال قريب: صور وفيديو وتطبيقات وملفات، ومن أي تطبيق بزر المشاركة. والتطبيق الذي يصلك يُثبَّت بلمسة.\n\n5.4.2   في المشغل: اضغط مطوّلًا يسار الفيديو ليسرع، ويمينه ليرجع، واسحب إصبعك وأنت ضاغط لتزيد السرعة أو تنقصها.\nإصلاح فيديوهات من تيك توك كانت تنزل بموسيقى بدل صوتها. حمّلها من جديد من قائمة الملف في الأرشيف.\n«حفظ الصوت وحده» يأخذ صوت الفيديو المحفوظ نفسه وبلا إنترنت، وإن كان مع الفيديو موسيقى منفصلة كما في تيك توك، يسألك أيهما تريد.\n\n5.4.1   جلب النص من مواقع كان سحاب يقول إنه لا نص فيها، مثل النص الآلي في تيك توك.\n\n5.4   إصلاح فيديوهات تيك توك ومواقع أخرى كانت ترفض التحميل: إن رفض الموقع، يجرّب سحاب نسخة أخرى من الفيديو، ثم يفتح الصفحة بمتصفح الجوال.\nقص مقطع من فيديو أو صوت وحفظه وحده. وتصغير الملف للإرسال إلى 16 أو 50 م.ب أو نصف الحجم.\n\n5.3   مكتبة مرتبة: كل قائمة تحمّلها مجموعة وحدها وتكمل من حيث وقفت، ومجموعات تصنعها أنت. بحث في الأسماء وداخل الكلام. ضغط مطوّل يختار أكثر من ملف. وصفحة للمساحة. وتحميل كل ملفات PDF أو Word أو غيرها من صفحة واحدة. واختيار واضح: فيديو أو صوت أو نص أو ملفات. والقوائم تعرض صور مقاطعها.\n\n5.2   إرسال من سحاب إلى سحاب مباشرة دون إنترنت. وتكرار مقطع، والتالي من القائمة وحده، وحفظ لقطة من الفيديو.\n\n5.1   مشغّل فيديو وصوت يتذكر مكانك، والنص يمشي مع الكلام. سحب للتقديم والصوت والإضاءة. نافذة صغيرة فوق التطبيقات، والصوت يكمل والشاشة مقفلة، وصورة مصغّرة عند تمرير الشريط، وطرق لعرض الفيديو، وعرضه على شاشة خارجية. وتضيف ملف ترجمة من جوالك وتضبط توقيته. وحفظ النص والترجمة وحدهما.\n\n5.0   قوائم التشغيل: الكل أو ما تختاره. صور وملفات. وترجمة داخل الفيديو، وبرق في السحابة ما دام التحميل يعمل.\n\n4.6   تحميل الصوت وحده. شريط تقدّم للتحديث ويكمل في الخلفية، وتقدّم لتجهيز المحرك والحفظ\n\n4.5   يبدأ التحميل فور المشاركة، وعدة روابط معًا، ويكمل ما انقطع. أرشيف بالصور مع حذف وتراجع. محرك يتحدّث وحده.\n\n4.3   يكمل التحميل بعد الخروج من سحاب، وزر للإلغاء\n\n4.2   محرك تحميل أحدث\n\n4.1   التحديث من داخل التطبيق",15,ink);
+  TextView news=label("6.4   صار سحاب يعدّ الجوالات التي تستعمله، دون أن يعرف أصحابها ولا ما يحفظونه. وتستطيع إيقاف ذلك من الإعدادات.\n•  تابِع قناة أو قائمة، فيخبرك سحاب حين ينزل فيها جديد، أو يحفظه وحده.\n•  يظهر اسم الرابط القصير أسرع، وتُعرض مقاطع مقالات باندكامب.\n•  ملفات الصفحة تظهر بأسمائها، فتختار واحدًا أو أكثر.\n\n6.3   يظهر اسم الرابط وصورته أسرع، ويعرف سحاب ما في المواقع التي لا تفتح إلا لمتصفح، مثل باندكامب.\n\n6.2   عند المشاركة يعرف سحاب ما في الرابط ويعرض اسمه، ويبهت ما ليس فيه. ولا تنتظر الفحص: اختر متى شئت.\n\n6.1   إشعار حين تتوفر نسخة جديدة من سحاب، ولو كان مغلقًا. مرة واحدة لكل نسخة، ويمكن إيقافه من الإعدادات.\nروابطك أولًا: لا تنتظر حتى ينتهي تنزيل تحديث سحاب.\nبطاقة ما حُفظ تغادر الرئيسية حين تعود إليها، وعليها × لإخفائها. ولا يعرض سحاب رابطًا أعطيته له من قبل.\n\n6.0   سجّل الدخول في موقع يتطلبه، في صفحته نفسها داخل سحاب، فيحفظ لك ما يراه حسابك. يظهر الزر على بطاقة التحميل، والخروج من الإعدادات.\nإصلاح زر × الذي كان لا يزيل البطاقة أحيانًا.\n\n5.9   محرك أقوى: يخاطب المواقع كما يخاطبها المتصفح، فيفتح مواقع كانت ترفضه مثل ديلي موشن. وإن رفض موقع الرابط أول مرة، يجرّب بهذه الطريقة وحده.\nمقاطع السلسلة أقصر من حد واتساب بثانية، فلا يضيع شيء بين مقطع وآخر.\n\n5.8   المقص في المشغّل صار محررًا بسيطًا: احفظ مقطعًا، أو احذف أجزاء من الوسط، أو قسّم الفيديو إلى سلسلة لحالة واتساب تُقص عند نهاية الجملة أو السكوت.\n\n5.7   «نجاح الروابط» في الإعدادات: كم رابطًا نجح من أول مرة في كل موقع. يبقى العدّ في جوالك.\nإن تعطل محرك متجدد، يعود سحاب وحده إلى المحرك السليم.\nللتحديثات عنوان ثانٍ إن تعذّر الأول.\n\n5.6   نقل أسرع بين الجوالين، خصوصًا الصور الكثيرة، مع سطر يبين سبب البطء إن حدث.\nنسخة من سحاب للجوالات القديمة (32 بت)، ويحدّث كل جوال نفسه بالنسخة التي تناسبه.\nعلامات المشغل انتقلت إلى أعلى الفيديو فلا تغطيه.\n\n5.5   أرسل أي شيء من جوالك إلى جوال قريب: صور وفيديو وتطبيقات وملفات، ومن أي تطبيق بزر المشاركة. والتطبيق الذي يصلك يُثبَّت بلمسة.\n\n5.4.2   في المشغل: اضغط مطوّلًا يسار الفيديو ليسرع، ويمينه ليرجع، واسحب إصبعك وأنت ضاغط لتزيد السرعة أو تنقصها.\nإصلاح فيديوهات من تيك توك كانت تنزل بموسيقى بدل صوتها. حمّلها من جديد من قائمة الملف في الأرشيف.\n«حفظ الصوت وحده» يأخذ صوت الفيديو المحفوظ نفسه وبلا إنترنت، وإن كان مع الفيديو موسيقى منفصلة كما في تيك توك، يسألك أيهما تريد.\n\n5.4.1   جلب النص من مواقع كان سحاب يقول إنه لا نص فيها، مثل النص الآلي في تيك توك.\n\n5.4   إصلاح فيديوهات تيك توك ومواقع أخرى كانت ترفض التحميل: إن رفض الموقع، يجرّب سحاب نسخة أخرى من الفيديو، ثم يفتح الصفحة بمتصفح الجوال.\nقص مقطع من فيديو أو صوت وحفظه وحده. وتصغير الملف للإرسال إلى 16 أو 50 م.ب أو نصف الحجم.\n\n5.3   مكتبة مرتبة: كل قائمة تحمّلها مجموعة وحدها وتكمل من حيث وقفت، ومجموعات تصنعها أنت. بحث في الأسماء وداخل الكلام. ضغط مطوّل يختار أكثر من ملف. وصفحة للمساحة. وتحميل كل ملفات PDF أو Word أو غيرها من صفحة واحدة. واختيار واضح: فيديو أو صوت أو نص أو ملفات. والقوائم تعرض صور مقاطعها.\n\n5.2   إرسال من سحاب إلى سحاب مباشرة دون إنترنت. وتكرار مقطع، والتالي من القائمة وحده، وحفظ لقطة من الفيديو.\n\n5.1   مشغّل فيديو وصوت يتذكر مكانك، والنص يمشي مع الكلام. سحب للتقديم والصوت والإضاءة. نافذة صغيرة فوق التطبيقات، والصوت يكمل والشاشة مقفلة، وصورة مصغّرة عند تمرير الشريط، وطرق لعرض الفيديو، وعرضه على شاشة خارجية. وتضيف ملف ترجمة من جوالك وتضبط توقيته. وحفظ النص والترجمة وحدهما.\n\n5.0   قوائم التشغيل: الكل أو ما تختاره. صور وملفات. وترجمة داخل الفيديو، وبرق في السحابة ما دام التحميل يعمل.\n\n4.6   تحميل الصوت وحده. شريط تقدّم للتحديث ويكمل في الخلفية، وتقدّم لتجهيز المحرك والحفظ\n\n4.5   يبدأ التحميل فور المشاركة، وعدة روابط معًا، ويكمل ما انقطع. أرشيف بالصور مع حذف وتراجع. محرك يتحدّث وحده.\n\n4.3   يكمل التحميل بعد الخروج من سحاب، وزر للإلغاء\n\n4.2   محرك تحميل أحدث\n\n4.1   التحديث من داخل التطبيق",15,ink);
   news.setVisibility(8);news.setLineSpacing(dp(3),1);
   TextView more=button("ما الجديد   ▾",false,null);
   more.setOnClickListener(v->{boolean on=news.getVisibility()!=0;news.setVisibility(on?0:8);more.setText(on?"ما الجديد   ▴":"ما الجديد   ▾");});
@@ -266,8 +266,8 @@ public class Main extends Archive {
      add(foot,button(NOTE,"صوت الفيديو",true,()->{ask();Work.pick(Main.this,j,"own");}),1);
      add(foot,button(NOTE,"الموسيقى",false,()->{ask();Work.pick(Main.this,j,"music");}),1);
     }else if(all==1&&!files(j))add(foot,button(DOWN,"احفظ الصورة",true,()->Work.take(Main.this,j,every(j))),1);
+    else if(files(j)&&all>1)types(card,foot,j);
     else if(all<=5)inside(card,foot,j);
-    else if(files(j))types(card,foot,j);
     else{
      boolean some=!left.isEmpty()&&left.size()<all;
      add(foot,button(DOWN,some?"الجديد  ·  "+left.size():"حمّل الكل",true,()->{ask();Work.take(Main.this,j,some?left:every(j));}),1);
@@ -302,8 +302,8 @@ public class Main extends Archive {
   card.addView(rows);
   go[0]=button(DOWN,"حمّل الكل",true,()->{List<JSONObject> l=new ArrayList<>();for(int i=0;i<j.on.length;i++)if(j.on[i])l.add(all.get(i));ask();Work.take(this,j,l);});add(foot,go[0],1);count.run();
  }
- /** What is not in the archive yet is marked; when nothing is new, all of it. */
- boolean[] marked(Work.Job j){List<JSONObject> all=every(j),fresh=Work.news(this,j);boolean docs=files(j);boolean[] on=new boolean[all.size()];for(int i=0;i<on.length;i++)on[i]=(fresh.isEmpty()||fresh.contains(all.get(i)))&&!(docs&&PICS.contains(all.get(i).optString("ext")));return on;}
+ /** What is not in the archive yet is marked; when nothing is new, all of it. The files of a page are marked by the person: one of them is wanted as often as many. */
+ boolean[] marked(Work.Job j){List<JSONObject> all=every(j),fresh=Work.news(this,j);boolean[] on=new boolean[all.size()];if(files(j)&&on.length>1)return on;for(int i=0;i<on.length;i++)on[i]=fresh.isEmpty()||fresh.contains(all.get(i));return on;}
  static String some(int n,Work.Job j){boolean pics=pictures(j);return files(j)?n==1?"ملفًا واحدًا":n==2?"ملفين":Archive.files(n):pics?n==1?"صورة واحدة":n==2?"صورتين":n<=10?n+" صور":n+" صورة":n==1?"مقطعًا واحدًا":n==2?"مقطعين":clips(n);}
  /** One of a list: its picture, name, length and mark. */
  class Row{
@@ -313,9 +313,9 @@ public class Main extends Archive {
    view.setMinimumHeight(dp(60));view.setPadding(dp(4),dp(5),dp(4),dp(5));view.setBackground(touch());
    pic.length(o.optLong("length"));String ext=o.optString("ext");boolean doc=o.optBoolean("file")&&!PICS.contains(ext);if(!o.optBoolean("file")||doc)pic.pic.setImageDrawable(symbol(doc?PAGE:j.sound()?NOTE:PLAY,doc?24:20,0xccffffff));pic.pic.setScaleType(ImageView.ScaleType.CENTER);view.addView(pic,dp(76),dp(48));
    LinearLayout w=box(false);TextView t=label((i+1)+"  ·  "+(title.isEmpty()?o.optBoolean("file")?"صورة":"مقطع":title),15,ink);t.setMaxLines(2);t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setPadding(dp(4),0,dp(10),0);w.addView(t,-1,-2);
-   if(doc){TextView h=label(ext.toUpperCase(Locale.ROOT),13,secondary());h.setPadding(dp(4),0,dp(10),0);w.addView(h,-1,-2);}
+   if(o.optBoolean("file")){TextView h=label(what(o),13,secondary());h.setMaxLines(1);h.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);h.setPadding(dp(4),0,dp(10),0);w.addView(h,-1,-2);}
    if(have){TextView h=label("في الأرشيف",13,green());h.setPadding(dp(4),0,dp(10),0);w.addView(h,-1,-2);}
-   view.addView(w,new LinearLayout.LayoutParams(0,-2,1));mark.setScaleType(ImageView.ScaleType.CENTER);view.addView(mark,dp(40),dp(40));view.setContentDescription(t.getText()+(doc?"، "+ext:"")+(have?"، في الأرشيف":""));
+   view.addView(w,new LinearLayout.LayoutParams(0,-2,1));mark.setScaleType(ImageView.ScaleType.CENTER);view.addView(mark,dp(40),dp(40));view.setContentDescription(t.getText()+(o.optBoolean("file")?"، "+what(o):"")+(have?"، في الأرشيف":""));
   }
   void mark(boolean on){mark.setImageDrawable(tick(on));view.setSelected(on);}
   /** Its picture, once, when it comes into sight. */
@@ -343,20 +343,38 @@ public class Main extends Archive {
    case "mp3":case "m4a":case "aac":case "ogg":case "opus":case "oga":case "wav":case "flac":case "wma":return "صوت";case "mp4":case "webm":case "mkv":case "mov":case "m4v":case "avi":case "3gp":case "flv":case "wmv":return "فيديو";case "zip":case "rar":case "7z":return "مضغوط";}
   return ext.toUpperCase(Locale.ROOT);
  }
- /** The files of a page: a touch on a kind marks all of it. The pictures wait until they are asked for. */
- void types(LinearLayout card,LinearLayout foot,Work.Job j){
-  List<JSONObject> all=every(j);if(j.on==null)j.on=marked(j);
-  Map<String,List<Integer>> by=new LinkedHashMap<>();for(int i=0;i<all.size();i++)by.computeIfAbsent(type(all.get(i).optString("ext")),k->new ArrayList<>()).add(i);
-  TextView[] go={null};Flow row=new Flow(this,dp(8));List<Runnable> paint=new ArrayList<>();
-  Runnable count=()->{for(Runnable r:paint)r.run();int n=0;for(boolean b:j.on)if(b)n++;sign(go[0],DOWN,n==0?"اختر نوعًا":"حمّل "+some(n,j));go[0].setEnabled(n>0);go[0].setAlpha(n>0?1:.5f);};
-  for(Map.Entry<String,List<Integer>> e:by.entrySet()){
-   TextView t=label(e.getKey()+"  "+e.getValue().size(),16,ink);t.setTypeface(bold);t.setGravity(Gravity.CENTER);t.setMinHeight(dp(48));t.setPadding(dp(16),0,dp(16),0);
-   t.setOnClickListener(v->{boolean full=true;for(int i:e.getValue())full&=j.on[i];for(int i:e.getValue())j.on[i]=!full;count.run();});
-   paint.add(()->{int n=0;for(int i:e.getValue())if(j.on[i])n++;boolean on=n>0;t.setBackground(metal(on));t.setTextColor(on?Color.WHITE:ink);t.setSelected(on);t.setText(e.getKey()+"  "+(on&&n<e.getValue().size()?n+" من "+e.getValue().size():e.getValue().size()));});row.addView(t);
+ /** Its kind and, when the page calls it something else, the name of the file itself. */
+ static String what(JSONObject o){
+  String ext=o.optString("ext"),name=String.valueOf(Uri.parse(o.optString("url")).getLastPathSegment()),bare=name.replaceFirst("[.][^.]*$",""),kind=ext.isEmpty()?"صورة":ext.toUpperCase(Locale.ROOT);
+  return name.equals("null")||bare.replace('_',' ').trim().equalsIgnoreCase(o.optString("title").trim())||!name.contains(".")?kind:kind+"  ·  \u2068"+name+"\u2069";
+ }
+ /** Which kind of files is shown, by the download it belongs to; "" = all. */
+ final Map<String,String> only=new HashMap<>();
+ static List<Integer> of(List<JSONObject> all,String kind){List<Integer> l=new ArrayList<>();for(int i=0;i<all.size();i++)if(kind.isEmpty()||type(all.get(i).optString("ext")).equals(kind))l.add(i);return l;}
+ /** The kinds of a page's files: a touch shows only these. Null when there is one kind. */
+ View kinds(Work.Job j,List<JSONObject> all,Runnable then){
+  Map<String,Integer> by=new LinkedHashMap<>();for(JSONObject o:all)by.merge(type(o.optString("ext")),1,Integer::sum);if(by.size()<2)return null;
+  Flow row=new Flow(this,dp(8));List<Runnable> paint=new ArrayList<>();by.put("",all.size());List<String> names=new ArrayList<>(by.keySet());names.remove("");names.add(0,"");
+  for(String k:names){
+   TextView t=label((k.isEmpty()?"الكل":k)+"  "+by.get(k),15,ink);t.setTypeface(bold);t.setGravity(Gravity.CENTER);t.setMinHeight(dp(48));t.setPadding(dp(14),0,dp(14),0);
+   t.setOnClickListener(v->{only.put(j.id,k);for(Runnable r:paint)r.run();then.run();});
+   paint.add(()->{boolean on=only.getOrDefault(j.id,"").equals(k);t.setBackground(metal(on));t.setTextColor(on?Color.WHITE:ink);t.setSelected(on);});row.addView(t);
   }
-  row.setPadding(dp(3),dp(10),dp(3),dp(6));card.addView(row,-1,-2);
+  for(Runnable r:paint)r.run();row.setPadding(dp(3),dp(8),dp(3),dp(6));return row;
+ }
+ /** The files of a page by their names; a touch marks one. The rest of a long list is one touch away. */
+ static final int SHOWN=6;
+ void types(LinearLayout card,LinearLayout foot,Work.Job j){
+  List<JSONObject> all=every(j);if(j.on==null)j.on=marked(j);TextView[] go={null},every={null},more={null};LinearLayout rows=box(false);Runnable[] fill={null};
+  Runnable count=()->{int n=0;for(boolean b:j.on)if(b)n++;sign(go[0],DOWN,n==0?"اختر ملفًا":"حمّل "+some(n,j));go[0].setEnabled(n>0);go[0].setAlpha(n>0?1:.5f);
+   List<Integer> l=of(all,only.getOrDefault(j.id,""));boolean full=true;for(int i:l)full&=j.on[i];every[0].setText(full?"أزل التحديد":"حدّد الكل");};
+  fill[0]=()->{rows.removeAllViews();List<Integer> l=of(all,only.getOrDefault(j.id,""));int n=l.size()>SHOWN+1?SHOWN:l.size();
+   for(int i:l.subList(0,n)){Row r=new Row(j,all.get(i),i);r.mark(j.on[i]);r.view.setOnClickListener(v->{j.on[i]=!j.on[i];r.mark(j.on[i]);count.run();});rows.addView(r.view,-1,-2);r.load();}
+   more[0].setVisibility(l.size()>n?0:8);sign(more[0],PAGE,"بقية الملفات  ·  "+(l.size()-n));count.run();};
+  View k=kinds(j,all,()->fill[0].run());if(k!=null)card.addView(k,-1,-2);card.addView(rows);
+  more[0]=button("",false,()->choose(j));add(card,more[0],0);
   go[0]=button(DOWN,"حمّل",true,()->{List<JSONObject> l=new ArrayList<>();for(int i=0;i<j.on.length;i++)if(j.on[i])l.add(all.get(i));ask();Work.take(this,j,l);});add(foot,go[0],2);
-  add(foot,button(OK,"اختر",false,()->choose(j)),1);count.run();
+  every[0]=button("",false,()->{List<Integer> l=of(all,only.getOrDefault(j.id,""));boolean full=true;for(int i:l)full&=j.on[i];for(int i:l)j.on[i]=!full;fill[0].run();});add(foot,every[0],1);fill[0].run();
  }
  /** Cells that go on in the next row when a row is full, from the right. */
  static class Flow extends ViewGroup{
@@ -372,14 +390,16 @@ public class Main extends Archive {
   List<JSONObject> all=every(j);boolean[] on=j.on!=null?j.on.clone():marked(j);
   Sheet s=new Sheet(j.name());TextView[] go={null};List<Row> rows=new ArrayList<>();
   TextView head=label("الكل",16,orange);head.setTypeface(bold);head.setMinHeight(dp(50));head.setPadding(dp(12),0,dp(10),0);head.setBackground(touch());head.setCompoundDrawablePadding(dp(12));
-  Runnable count=()->{int n=0;for(boolean b:on)if(b)n++;go[0].setText(n==0?"لم تختر شيئًا":"حمّل "+some(n,j));go[0].setEnabled(n>0);go[0].setAlpha(n>0?1:.5f);head.setCompoundDrawables(null,null,tick(n==on.length),null);head.setSelected(n==on.length);};
-  head.setOnClickListener(v->{boolean full=true;for(boolean b:on)full&=b;Arrays.fill(on,!full);for(Row r:rows)r.mark(!full);count.run();});s.view(head);
+  Runnable count=()->{int n=0;for(boolean b:on)if(b)n++;go[0].setText(n==0?"لم تختر شيئًا":"حمّل "+some(n,j));go[0].setEnabled(n>0);go[0].setAlpha(n>0?1:.5f);boolean full=true;for(int i:of(all,files(j)?only.getOrDefault(j.id,""):""))full&=on[i];head.setCompoundDrawables(null,null,tick(full),null);head.setSelected(full);};
+  head.setOnClickListener(v->{List<Integer> l=of(all,files(j)?only.getOrDefault(j.id,""):"");boolean full=true;for(int i:l)full&=on[i];for(int i:l){on[i]=!full;rows.get(i).mark(!full);}count.run();});
+  Runnable[] load={()->{}};Runnable show=()->{List<Integer> l=of(all,files(j)?only.getOrDefault(j.id,""):"");for(int i=0;i<rows.size();i++)rows.get(i).view.setVisibility(l.contains(i)?0:8);count.run();load[0].run();};
+  if(files(j)){View k=kinds(j,all,show);if(k!=null)s.view(k);}s.view(head);
   for(int i=0;i<all.size();i++){int n=i;Row r=new Row(j,all.get(i),i);r.mark(on[n]);r.view.setOnClickListener(v->{on[n]=!on[n];r.mark(on[n]);count.run();});rows.add(r);s.view(r.view);}
-  ScrollView roll=(ScrollView)s.body.getParent();Runnable load=()->{int a=roll.getScrollY()-roll.getHeight()/2,b=roll.getScrollY()+roll.getHeight()*3/2;for(Row r:rows)if(r.view.getBottom()>a&&r.view.getTop()<b)r.load();};
-  roll.setOnScrollChangeListener((v,x,y,ox,oy)->load.run());roll.addOnLayoutChangeListener((v,q,w,e,r,t,y,u,i)->load.run());
+  ScrollView roll=(ScrollView)s.body.getParent();load[0]=()->{int a=roll.getScrollY()-roll.getHeight()/2,b=roll.getScrollY()+roll.getHeight()*3/2;for(Row r:rows)if(r.view.getVisibility()==0&&r.view.getBottom()>a&&r.view.getTop()<b)r.load();};
+  roll.setOnScrollChangeListener((v,x,y,ox,oy)->load[0].run());roll.addOnLayoutChangeListener((v,q,w,e,r,t,y,u,i)->load[0].run());
   LinearLayout line=box(true);go[0]=button("",true,()->{List<JSONObject> chosen=new ArrayList<>();for(int i=0;i<on.length;i++)if(on[i])chosen.add(all.get(i));s.dismiss();ask();Work.take(this,j,chosen);});
   add(line,go[0],2);add(line,button("إلغاء",false,s::dismiss),1);((LinearLayout)((View)roll).getParent()).addView(line,-1,-2);
-  count.run();s.show();
+  show.run();if(files(j))s.setOnDismissListener(d->{if(Work.jobs.contains(j)&&j.on!=null){System.arraycopy(on,0,j.on,0,on.length);shape="";sync();}});s.show();
  }
  // ---- one line for all that is followed
  LinearLayout follows;String told="";
