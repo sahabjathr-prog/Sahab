@@ -76,6 +76,13 @@ public class ShotTest{
   find(a.getWindow().getDecorView(),"تفعيل الوضع الداكن").performClick();idle();Assert.assertEquals(2,p.getInt("mode",9));
   find(a.getWindow().getDecorView(),"تفعيل الوضع النهاري").performClick();idle();Assert.assertEquals(0,p.getInt("mode",9));
  }
+ @Test public void twice()throws Exception{ // Android may open the app a second time over itself: the one that stays still hears of its list
+  Object[] keep={open(1,1f)};Activity a=(Activity)keep[0];jobs().clear();jobs().add(job("FAIL","مقطع خاص",0,"","لم أجد في هذا الرابط شيئًا يُحمَّل."));call(a,"sync",null,null);idle();
+  org.robolectric.android.controller.ActivityController<Main> b=Robolectric.buildActivity(Main.class).setup();idle();b.pause().stop().destroy();idle();
+  java.lang.reflect.Method r=Activity.class.getDeclaredMethod("onResume");r.setAccessible(true);r.invoke(a);idle();
+  View root=a.getWindow().getDecorView();Assert.assertNotNull(find(root,"مقطع خاص"));find(root,"إزالة من القائمة").performClick();idle();
+  Assert.assertEquals(0,jobs().size());Assert.assertNull("the card stays",find(root,"مقطع خاص"));
+ }
  @Test public void queue()throws Exception{ // no engine here: the download must end with a reason, a notification, and stay to be tried again
   jobs().clear();Application app=RuntimeEnvironment.getApplication();set("visible",false);set("running",false);
   app.getSharedPreferences("local",0).edit().putBoolean("asked",true).putInt("now",1).commit();

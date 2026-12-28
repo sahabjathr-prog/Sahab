@@ -468,6 +468,8 @@ public class Main extends Archive {
   if(prefs.contains("feed"))prefs.edit().remove("feed").apply();
   try{android.content.pm.PackageInfo self=getPackageManager().getPackageInfo(getPackageName(),0);version=self.versionName;code=self.getLongVersionCode();}catch(Exception e){throw new IllegalStateException(e);}
   if(prefs.getLong("ready",0)>0&&prefs.getLong("ready",0)<=code){prefs.edit().remove("ready").apply();Engine.wipe(Engine.ready(this).getParentFile());}
+  // Android (the installer's «open», then the icon) may start the app a second time over itself: the first one is still there, under it
+  if(b==null&&!isTaskRoot()&&Intent.ACTION_MAIN.equals(getIntent().getAction())&&getIntent().hasCategory(Intent.CATEGORY_LAUNCHER)){own=()->{};finish();return;}
   Work.load(this);Play.ears.add(ear);own=this::sync;Work.screen=own;
   render();if(b==null)receive(getIntent());
  }
@@ -541,7 +543,7 @@ public class Main extends Archive {
   }
  }
  protected void onNewIntent(Intent i){super.onNewIntent(i);receive(i);}
- protected void onResume(){super.onResume();Work.visible=true;Work.seen(this);readClip=!given;given=false;refresh();sync();mini();Work.go(this);
+ protected void onResume(){super.onResume();Work.screen=own;Work.visible=true;Work.seen(this);readClip=!given;given=false;refresh();sync();mini();Work.go(this);
   if(waitingPermission){waitingPermission=false;if(getPackageManager().canRequestPackageInstalls())installUpdate();else{news="لم يُسمح لسحاب بالتثبيت.";updates();}}
   else checkUpdate(false);
  }
