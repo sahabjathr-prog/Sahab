@@ -329,9 +329,16 @@ public class ShotTest{
   app.getSharedPreferences("local",0).edit().remove("places").putInt("mode",1).putString("archive","["+String.format(Locale.ROOT,e,4,3,4,2)+","+String.format(Locale.ROOT,e,3,2,3,1)+","+String.format(Locale.ROOT,e,1,1,1,0)+"]").commit();
   watch(app,3,"video/mp4","x",90000);watch(app,4,"video/mp4","x",90000);Class<? extends Activity> W=(Class<? extends Activity>)Class.forName("app.sahab.video.Watch");
   org.robolectric.android.controller.ActivityController<? extends Activity> c=Robolectric.buildActivity(W,watch(app,1,"video/mp4","الدرس 1",90000)).setup();Activity a=c.get();idleFor(600);View r=a.getWindow().getDecorView();
-  play("go",new Class[]{int.class},20000);idleFor(200);find(r,"تكرار مقطع").performClick();idleFor(4000);Assert.assertNotNull(find(r,"من 0:2"));find(r,"من 0:2").performClick();idleFor(300);shot(a,"play_loop",false);
+  play("go",new Class[]{int.class},20000);idleFor(200);find(r,"كرّر جزءًا").performClick();idleFor(4000);Assert.assertNotNull(find(r,"من 0:2"));find(r,"من 0:2").performClick();idleFor(300);shot(a,"play_loop",false);
   for(int i=0;i<20;i++){idleFor(1000);int at=(Integer)play("at",new Class[0]);Assert.assertTrue("inside "+at,at>=19900&&at<25200);}
-  find(r,"يتكرر 0:2").performClick();idleFor(8000);Assert.assertTrue((Integer)play("at",new Class[0])>25200);
+  // its end is pulled; three times, and then the film goes on
+  View again=find(r,"يتكرر من 0:20");Assert.assertNotNull(again);java.lang.reflect.Method X=again.getClass().getDeclaredMethod("x",int.class);X.setAccessible(true);int b0=(Integer)get(null,"Play.b");float x0=(Float)X.invoke(again,b0),x1=(Float)X.invoke(again,b0+2000);
+  touch(again,0,x0,40);touch(again,2,(x0+x1)/2,40);touch(again,2,x1,40);touch(again,1,x1,40);idleFor(300);Assert.assertEquals(b0+2000,(double)(Integer)get(null,"Play.b"),60);
+  find(r,"3").performClick();idleFor(100);shot(a,"play_loop3",false);Assert.assertEquals(3,app.getSharedPreferences("local",0).getInt("times",9));play("go",new Class[]{int.class},20000);int back=0,was=0;
+  for(int i=0;i<140&&(Integer)get(null,"Play.b")>0;i++){idleFor(200);int at=(Integer)play("at",new Class[0]);if(at<was)back++;was=at;}Assert.assertEquals(2,back);Assert.assertEquals(0,get(null,"Play.b"));Assert.assertEquals(true,play("playing",new Class[0]));idleFor(3000);Assert.assertTrue((Integer)play("at",new Class[0])>b0+2000);
+  // held, a sign says its name and does nothing
+  View ear=find(r,"متابعة الصوت فقط");touch(ear,0,5,5);Assert.assertTrue(ear.performLongClick());idle();android.widget.PopupWindow pop=Shadows.shadowOf(app).getLatestPopupWindow();Assert.assertTrue(pop.isShowing());Assert.assertNotNull(find(pop.getContentView(),"متابعة الصوت فقط"));touch(ear,3,5,5);idle();Assert.assertFalse(pop.isShowing());Assert.assertEquals(false,get(get(null,"Play.now"),"heard"));
+  app.getSharedPreferences("local",0).edit().remove("times").commit();play("go",new Class[]{int.class},20000);idleFor(200);find(r,"كرّر جزءًا").performClick();idleFor(4000);find(r,"من 0:2").performClick();idleFor(300);find(r,"يتكرر 0:2").performClick();idleFor(8000);Assert.assertTrue((Integer)play("at",new Class[0])>25200);
   play("go",new Class[]{int.class},88000);idleFor(3500);shot(a,"play_next",false);Assert.assertNotNull(find(r,"التالي بعد"));Assert.assertNotNull(find(r,"الدرس 2"));idleFor(6000);
   Assert.assertEquals("content://fake/3",get(get(null,"Play.now"),"uri").toString());Assert.assertNotNull(find(a.getWindow().getDecorView(),"الدرس 2"));Assert.assertNull(find(a.getWindow().getDecorView(),"التالي بعد"));Assert.assertEquals(true,play("playing",new Class[0]));
   // the screen is off: no waiting
@@ -476,6 +483,19 @@ public class ShotTest{
  @Test public void waits()throws Exception{ // a site that hands its link out after a while: the page is opened, the person brings the link
   Object j=job("FAIL","كتاب الرياضيات",0,"",(String)method("Engine","why").invoke(null,"wait"));set0(j,"kind","wait");jobs().clear();jobs().add(j);RuntimeEnvironment.getApplication().getSharedPreferences("local",0).edit().putBoolean("asked",true).commit();
   Activity a=open(1,1f);View r=a.getWindow().getDecorView();shot(a,"waits",false);find(r,"افتح الصفحة").performClick();Intent i=Shadows.shadowOf(a).getNextStartedActivity();Assert.assertEquals(Intent.ACTION_VIEW,i.getAction());Assert.assertEquals(get(j,"url"),i.getDataString());jobs().clear();
+ }
+ /** How a repeated part looks: at night with a sound, large letters, the whole screen; and a sign that is held. */
+ @Test public void repeating()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();Robolectric.setupContentProvider(Fake.class,"fake");Class<? extends Activity> W=(Class<? extends Activity>)Class.forName("app.sahab.video.Watch");words(app);
+  for(int k=0;k<4;k++){
+   play("close",new Class[0]);RuntimeEnvironment.setFontScale(k==1?2f:1f);app.getSharedPreferences("local",0).edit().remove("places").putInt("times",k==0?0:5).putInt("mode",k==0?2:1).commit();if(k==3)RuntimeEnvironment.setQualifiers("+land");
+   org.robolectric.android.controller.ActivityController<? extends Activity> c=Robolectric.buildActivity(W,watch(app,k==0?2:1,k==0?"audio/mp4":"video/mp4",k==0?"سورة الملك":"الدرس 1",90000)).setup();Activity a=c.get();idleFor(600);View r=a.getWindow().getDecorView();
+   if(k==2){View v=find(r,"متابعة الصوت فقط");v.performLongClick();idle();android.widget.PopupWindow pop=Shadows.shadowOf(app).getLatestPopupWindow();View f=pop.getContentView();System.out.println("== name "+f.getWidth()+"x"+f.getHeight());touch(v,1,5,5);}
+   if(k>1){((java.lang.reflect.Method)method("Watch","full")).invoke(a,true);idleFor(300);}
+   play("part",new Class[]{int.class,int.class},20000,24000);idleFor(900);shot(a,"repeat"+k,false);r=a.getWindow().getDecorView();Assert.assertNotNull(find(r,"يتكرر 0:20"));Assert.assertNotNull(find(r,"يتكرر من 0:20"));
+   a.finish();c.pause().stop().destroy();
+  }
+  RuntimeEnvironment.setFontScale(1f);RuntimeEnvironment.setQualifiers("+port");play("close",new Class[0]);app.getSharedPreferences("local",0).edit().remove("times").putInt("mode",1).commit();
  }
  @Test public void quietly()throws Exception{ // the daily job works through the list without a notification of its own, and leaves nothing running
   Application app=RuntimeEnvironment.getApplication();app.getSharedPreferences("local",0).edit().clear().commit();jobs().clear();set("visible",false);set("running",false);Object j=job("WAIT","كعك العيد",0,"","");set0(j,"quiet",true);jobs().add(j);

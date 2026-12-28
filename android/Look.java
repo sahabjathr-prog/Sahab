@@ -528,7 +528,23 @@ abstract class Look extends Activity {
  }
  ImageView corner(int icon,String name,Runnable r){
   ImageView v=new ImageView(this);v.setImageDrawable(symbol(icon,21,secondary()));v.setScaleType(ImageView.ScaleType.CENTER);v.setContentDescription(name);
-  v.setBackground(touch());v.setOnClickListener(x->r.run());return v;
+  v.setBackground(touch());v.setOnClickListener(x->r.run());named(v);return v;
+ }
+ /** Held, a sign says its name for as long as the finger stays; it does not do its work then. */
+ void named(View v){
+  PopupWindow[] w={null};Runnable off=()->{if(w[0]!=null){w[0].dismiss();w[0]=null;}};
+  v.setOnLongClickListener(x->{
+   CharSequence n=v.getContentDescription();if(n==null||n.length()==0||!v.isAttachedToWindow())return false;off.run();v.removeCallbacks(off);
+   TextView t=label(n.toString(),15,night?Color.WHITE:0xff132a46);t.setTypeface(bold);t.setGravity(Gravity.CENTER);t.setPadding(dp(15),dp(9),dp(15),dp(9));GradientDrawable g=bg(night?0xf72a3f63:0xf7ffffff);g.setCornerRadius(dp(16));g.setStroke(dp(1),night?0x66d9ebff:0x33234263);t.setBackground(g);t.setElevation(dp(6));
+   FrameLayout f=new FrameLayout(this);f.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);f.setPadding(dp(8),dp(6),dp(8),dp(8));f.setClipToPadding(false);f.addView(t,-2,-2);View all=v.getRootView();
+   f.measure(View.MeasureSpec.makeMeasureSpec(Math.min(dp(300),all.getWidth()),View.MeasureSpec.AT_MOST),0);int[] at=new int[2];v.getLocationInWindow(at);int wide=f.getMeasuredWidth(),high=f.getMeasuredHeight();
+   int left=Math.max(0,Math.min(all.getWidth()-wide,at[0]+(v.getWidth()-wide)/2)),y=at[1]-high;if(y<dp(24))y=at[1]+v.getHeight(); // over it, where the finger does not hide it
+   w[0]=new PopupWindow(f,wide,high);w[0].setTouchable(false);w[0].setAnimationStyle(android.R.style.Animation_Toast);w[0].setClippingEnabled(false);
+   try{w[0].showAtLocation(v,Gravity.NO_GRAVITY,left,y);}catch(WindowManager.BadTokenException e){w[0]=null;return false;}
+   v.postDelayed(off,5000);return true;
+  });
+  v.setOnTouchListener((x,e)->{int a=e.getActionMasked();if(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_CANCEL)off.run();return false;});
+  v.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View x){}public void onViewDetachedFromWindow(View x){off.run();}});
  }
  EditText field(String hint){
   EditText e=new EditText(this);e.setHint(hint);e.setSingleLine();e.setInputType(17);e.setTypeface(medium);e.setTextSize(16);e.setHintTextColor(secondary());e.setTextColor(ink);e.setBackground(null);e.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);e.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG_RTL);e.setPadding(dp(4),0,dp(11),0);

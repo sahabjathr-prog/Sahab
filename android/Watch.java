@@ -322,10 +322,10 @@ public class Watch extends Look{
 
  /** The bar of the time and the five buttons under it. */
  class Panel{
-  boolean dark;SeekBar bar;TextView from,to,rate,loop;ImageView play,text;
+  boolean dark;SeekBar bar;Again part;LinearLayout many;TextView from,to,rate,loop;ImageView play,text;
   int color(){return dark?Color.WHITE:ink;}
   View view(boolean sound){
-   LinearLayout l=box(false);bar=new SeekBar(Watch.this);bar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);bar.setMax(1000);bar.setContentDescription("مكان التشغيل");
+   LinearLayout l=box(false);if(dark)l.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0,0x80000000,0x80000000}));bar=new SeekBar(Watch.this);bar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);bar.setMax(1000);bar.setContentDescription("مكان التشغيل");
    GradientDrawable rail=round(dark?0x55ffffff:night?0x55b6cbe4:0x30234263,8),fill=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xff57a6ff,0xffc6b6bb,0xffff7526});fill.setCornerRadius(dp(8));
    LayerDrawable d=new LayerDrawable(new Drawable[]{rail,new ClipDrawable(fill,Gravity.LEFT,ClipDrawable.HORIZONTAL)});d.setId(0,android.R.id.background);d.setId(1,android.R.id.progress);for(int i=0;i<2;i++){d.setLayerHeight(i,dp(8));d.setLayerGravity(i,Gravity.CENTER_VERTICAL|Gravity.FILL_HORIZONTAL);}
    bar.setProgressDrawable(d);bar.setSplitTrack(false);
@@ -335,26 +335,68 @@ public class Watch extends Look{
     public void onStopTrackingTouch(SeekBar b){dragging=false;if(peek!=null)peek.hide();Play.go((int)(b.getProgress()*(long)Play.length()/1000));if(full)show(true);Watch.this.sync();}
     public void onProgressChanged(SeekBar b,int v,boolean user){if(user){int at=(int)(v*(long)Play.length()/1000);from.setText(time(at/1000));if(dragging&&peek!=null)peek.at(b,at);else if(!dragging)Play.go(at);}}
    });
-   l.addView(bar,-1,dp(46));
-   LinearLayout t=box(true);t.setPadding(dp(10),0,dp(10),0);from=label("0:00",13,dark?Color.WHITE:secondary());to=label("",13,dark?Color.WHITE:secondary());to.setGravity(Gravity.LEFT);loop=label("",13,dark?Color.WHITE:secondary());loop.setGravity(Gravity.CENTER);loop.setPadding(dp(12),0,dp(12),0);loop.setCompoundDrawablePadding(dp(6));loop.setBackground(touch());loop.setOnClickListener(v->{part();if(full)show(true);});
+   FrameLayout both=new FrameLayout(Watch.this);both.addView(bar,-1,-1);part=new Again(dark);part.setVisibility(8);both.addView(part,-1,-1);l.addView(both,-1,dp(46));
+   LinearLayout t=box(true);t.setPadding(dp(10),0,dp(10),0);from=label("0:00",13,dark?Color.WHITE:secondary());to=label("",13,dark?Color.WHITE:secondary());to.setGravity(Gravity.LEFT);loop=label("",15,dark?Color.WHITE:ink);loop.setTypeface(bold);loop.setGravity(Gravity.CENTER);loop.setPadding(dp(14),0,dp(14),0);loop.setCompoundDrawablePadding(dp(7));loop.setMinHeight(dp(40));GradientDrawable g=round(dark?0x73000000:night?0x1cffffff:0x66ffffff,20);g.setStroke(dp(1),dark||night?0x38ffffff:0x99ffffff);InsetDrawable in=new InsetDrawable(g,0,dp(4),0,dp(4));loop.setBackground(new LayerDrawable(new Drawable[]{in,touch()}));loop.setPadding(dp(14),0,dp(14),0);loop.setMaxLines(1);named(loop);loop.setOnClickListener(v->{part();if(full)show(true);});
    for(TextView x:new TextView[]{from,loop,to}){if(x!=loop)x.setPadding(0,0,0,0);t.addView(x,x==loop?new LinearLayout.LayoutParams(-2,dp(48)):new LinearLayout.LayoutParams(0,-2,1));}l.addView(t,-1,-2);
+   // large letters, but all of it stays in one line
+   float f=Math.min(1.3f,getResources().getConfiguration().fontScale);for(TextView x:new TextView[]{from,to,loop}){x.setMaxLines(1);x.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,(x==loop?15:13)*f);}
+   many=box(true);many.setVisibility(8);many.setPadding(dp(6),dp(2),dp(2),dp(4));l.addView(many,-1,-2);
    LinearLayout row=box(true);
    rate=word("","سرعة التشغيل",()->{float[] s={1,1.25f,1.5f,2,.75f};int k=0;for(int i=0;i<s.length;i++)if(Math.abs(s[i]-Play.speed)<.01f)k=i+1;Play.speed(s[k%s.length],true);});
    cell(row,rate,1);cell(row,word("-10","رجوع 10 ثوانٍ",()->Play.step(-10000)),1);
-   play=new ImageView(Watch.this);play.setScaleType(ImageView.ScaleType.CENTER);play.setBackground(metal(true));play.setElevation(dp(5));play.setOutlineSpotShadowColor(accent);play.setOnClickListener(v->{Play.toggle();if(full)show(true);});row.addView(play,dp(68),dp(62));
+   play=new ImageView(Watch.this);play.setScaleType(ImageView.ScaleType.CENTER);play.setBackground(metal(true));play.setElevation(dp(5));play.setOutlineSpotShadowColor(accent);play.setOnClickListener(v->{Play.toggle();if(full)show(true);});named(play);row.addView(play,dp(68),dp(62));
    cell(row,word("+10","تقديم 10 ثوانٍ",()->Play.step(10000)),1);
    text=corner(CC,"الترجمة",()->{cc=!cc;prefs.edit().putInt("cc",cc?1:0).apply();Watch.this.sync();});if(sound||words==null){text.setVisibility(4);}cell(row,text,1);
    l.addView(row,-1,-2);panels.add(this);return l;
   }
   void cell(LinearLayout row,View v,int w){row.addView(v,new LinearLayout.LayoutParams(0,dp(54),w));}
-  TextView word(String s,String name,Runnable run){TextView t=label(s,17,color());t.setTypeface(bold);t.setGravity(Gravity.CENTER);t.setPadding(0,0,0,0);t.setTextDirection(View.TEXT_DIRECTION_LTR);t.setMaxLines(1);t.setAutoSizeTextTypeUniformWithConfiguration(10,18,1,2);t.setContentDescription(name);t.setBackground(touch());t.setOnClickListener(v->{run.run();if(full)show(true);});return t;}
+  TextView word(String s,String name,Runnable run){TextView t=label(s,17,color());t.setTypeface(bold);t.setGravity(Gravity.CENTER);t.setPadding(0,0,0,0);t.setTextDirection(View.TEXT_DIRECTION_LTR);t.setMaxLines(1);t.setAutoSizeTextTypeUniformWithConfiguration(10,18,1,2);t.setContentDescription(name);t.setBackground(touch());t.setOnClickListener(v->{run.run();if(full)show(true);});named(t);return t;}
   void sync(int at,int all){
    if(!dragging){bar.setProgress(all>0?(int)(at*1000L/all):0);from.setText(time(at/1000));}
    to.setText(all>0?time(all/1000):"");
+   // while a part is repeated the bar shows it alone, with a little at each side
+   boolean on_=Play.a>=0&&Play.b>0;if(on_){if(part.getVisibility()!=0||!part.held()&&(part.a!=Play.a||part.b!=Play.b))part.take();from.setText(time(part.w0/1000));to.setText(time(part.w1/1000));part.invalidate();}
+   if((part.getVisibility()==0)!=on_){part.setVisibility(on_?0:8);bar.setVisibility(on_?4:0);many.setVisibility(on_?0:8);}
+   int n=Play.times(Watch.this);if(on_&&!Integer.valueOf(n).equals(many.getTag())){
+    many.setTag(n);many.removeAllViews();TextView t=label("كم مرة",14,dark?Color.WHITE:secondary());t.setPadding(dp(4),0,dp(10),0);many.addView(t,-2,-2);int k=0;while(k<3&&TIMES[k]!=n)k++;
+    t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,14*Math.min(1.2f,getResources().getConfiguration().fontScale));
+    ViewGroup s=seg(new String[]{"3","5","10","بلا توقف"},new String[]{"ثلاث مرات","خمس مرات","عشر مرات","يتكرر حتى توقفه"},k,i->{Play.times(Watch.this,TIMES[i]);if(full)show(true);});for(int i=0;i<s.getChildCount();i++)if(s.getChildAt(i) instanceof TextView){TextView x=(TextView)s.getChildAt(i);x.setMaxLines(1);x.setPadding(dp(3),0,dp(3),0);x.setAutoSizeTextTypeUniformWithConfiguration(11,18,1,1);}many.addView(s,new LinearLayout.LayoutParams(0,-2,1));}
    boolean lit=Play.a>=0;String say=!lit?"":Play.b<=0?"من "+time(Play.a/1000)+"، المس عند النهاية":"يتكرر "+time(Play.a/1000)+" – "+time(Play.b/1000);
-   if(!say.equals(loop.getTag())){loop.setTag(say);loop.setText(say);int col=lit?dark?0xffff9a55:orange:dark?Color.WHITE:secondary();loop.setTextColor(col);loop.setCompoundDrawables(null,null,symbol(LOOP,20,col),null);loop.setContentDescription(!lit?"تكرار مقطع: المس عند بدايته":Play.b<=0?say:say+"، المس لإيقافه");}String r=(Play.speed+"").replaceAll("\\.0$","")+"×";if(!r.contentEquals(rate.getText())){rate.setText(r);rate.setContentDescription("سرعة التشغيل "+r);}
+   if(!say.equals(loop.getTag())){loop.setTag(say);loop.setText(!lit?"كرّر جزءًا":Play.b<=0?say:"\u2066"+time(Play.a/1000)+" – "+time(Play.b/1000)+"\u2069  |  إيقاف");int col=lit?dark?0xffff9a55:orange:dark?Color.WHITE:ink;loop.setTextColor(col);loop.setCompoundDrawables(null,null,symbol(LOOP,20,col),null);loop.setContentDescription(!lit?"تكرار جزء: المس عند بدايته":Play.b<=0?say:say+"، المس لإيقافه");}String r=(Play.speed+"").replaceAll("\\.0$","")+"×";if(!r.contentEquals(rate.getText())){rate.setText(r);rate.setContentDescription("سرعة التشغيل "+r);}
    boolean on=Play.playing();if(!Boolean.valueOf(on).equals(play.getTag())){play.setTag(on);play.setImageDrawable(symbol(on?PAUSE:PLAY,28,Color.WHITE));play.setContentDescription(on?"إيقاف":"تشغيل");}
    text.setImageDrawable(symbol(CC,24,cc?accent:dark?Color.WHITE:secondary()));text.setSelected(cc);if(words!=null&&!track.sound())text.setVisibility(0);
+  }
+ }
+ static final int[] TIMES={3,5,10,0};
+ /** The part that is repeated, large enough for a finger: its two ends are pulled, a touch between them goes there. */
+ class Again extends View{
+  final boolean dark;final Paint p=new Paint(1);int a=-1,b,w0,w1,hold;float gap;
+  Again(boolean dark){super(Watch.this);this.dark=dark;}
+  boolean held(){return hold==1||hold==2;}
+  void take(){a=Play.a;b=Play.b;int side=Math.max(2000,b-a);w0=Math.max(0,a-side);w1=Math.min(Math.max(b,Play.length()),b+side);setContentDescription("يتكرر من "+time(a/1000)+" إلى "+time(b/1000));}
+  float x(int ms){float in=dp(16);return getWidth()-in-(getWidth()-2*in)*(ms-w0)/Math.max(1f,w1-w0);}
+  int ms(float x){float in=dp(16);return Math.round(w0+(getWidth()-in-x)/(getWidth()-2*in)*(w1-w0));}
+  protected void onDraw(Canvas c){
+   float y=getHeight()/2f,xa=x(a),xb=x(b);p.setStyle(Paint.Style.FILL);p.setShader(null);p.setColor(dark?0x55ffffff:night?0x55b6cbe4:0x30234263);c.drawRoundRect(x(w1),y-dp(4),x(w0),y+dp(4),dp(4),dp(4),p);
+   p.setColor(accent);p.setShader(new LinearGradient(xb,0,Math.max(xb+1,xa),0,0xffff5a1f,0xffff9a3c,Shader.TileMode.CLAMP));c.drawRect(xb,y-dp(7),xa,y+dp(7),p);p.setShader(null);
+   int at=Play.at();if(at>=w0&&at<=w1){p.setColor(at<a||at>b?dark?Color.WHITE:ink:Color.WHITE);c.drawRoundRect(x(at)-dp(3)/2f,y-dp(12),x(at)+dp(3)/2f,y+dp(12),dp(2),dp(2),p);}
+   for(float x:new float[]{xa,xb}){p.setColor(accent);c.drawRoundRect(x-dp(7),y-dp(16),x+dp(7),y+dp(16),dp(7),dp(7),p);p.setColor(Color.WHITE);c.drawRoundRect(x-dp(4),y-dp(13),x+dp(4),y+dp(13),dp(4),dp(4),p);}
+  }
+  public boolean onTouchEvent(MotionEvent e){
+   float x=e.getX();int k=e.getActionMasked();
+   if(k==MotionEvent.ACTION_DOWN){
+    float da=Math.abs(x-x(a)),db=Math.abs(x-x(b));hold=Math.min(da,db)>dp(26)?3:da==db?x>x(a)?1:2:da<db?1:2;gap=hold==3?0:x-x(hold==1?a:b);getParent().requestDisallowInterceptTouchEvent(true);dragging=true;clock.removeCallbacks(hide);
+   }else if(k==MotionEvent.ACTION_MOVE&&held()){
+    int t=Math.max(w0,Math.min(w1,ms(x-gap)));if(hold==1)a=Math.max(0,Math.min(b-700,t));else b=Math.max(a+700,t);
+    if(!track.sound()){if(peek==null||!peek.uri.equals(track.uri)){if(peek!=null)peek.end();peek=new Peek();}peek.over(this,x(hold==1?a:b),hold==1?a:b);}
+    invalidate();
+   }else if(k==MotionEvent.ACTION_UP||k==MotionEvent.ACTION_CANCEL){
+    int h=hold;hold=0;dragging=false;if(peek!=null)peek.hide();
+    if(h==3){if(k==MotionEvent.ACTION_UP)Play.go(Math.max(a,Math.min(b-200,ms(x))));}
+    else if(a!=Play.a||b!=Play.b){Play.part(a,b);take();Play.go(h==1?a:Math.max(a,b-1500));if(!Play.playing())Play.play();} // the end is heard from a little before it
+    if(full)show(true);Watch.this.sync();
+   }
+   return true;
   }
  }
  /** First touch: here it begins. Second: here it ends, and it is repeated. Third: no more. */

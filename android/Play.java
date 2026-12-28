@@ -40,7 +40,7 @@ public class Play extends Service{
    mp.setOnSeekCompleteListener(m->{if(m!=mp)return;seeking=false;if(aim>=0){int a=aim;aim=-1;go(a);}else{state();tell();}});
    mp.setOnCompletionListener(m->{
     if(m!=mp)return;
-    if(b>0){go(a);if(wants)play();return;}
+    if(b>0){if(more()){go(a);if(wants)play();return;}a=-1;b=0;main.removeCallbacks(again);}
     wants=false;keep(true);boolean stop=sleep==-1;if(stop)sleep=0;
     next=stop||app.getSharedPreferences("local",0).getInt("next",1)!=1?null:after(app,now);
     // a video that is being watched gives a moment to say no
@@ -73,8 +73,13 @@ public class Play extends Service{
  }
  /** A part that is said again and again: from, to. b = 0 is none, a = -1 is not begun. */
  static int a=-1,b;
- static void part(int from,int to){a=from;b=to;main.removeCallbacks(again);if(to>0){if(at()<from||at()>=to)go(from);main.post(again);}tell();}
- private static final Runnable again=new Runnable(){public void run(){if(b<=0)return;if(playing()&&run==0&&!seeking&&at()>=b)go(a);main.postDelayed(this,40);}};
+ /** How often it is played: 0 = until it is told to stop. Then the film goes on by itself. */
+ static int times(Context c){return c.getSharedPreferences("local",0).getInt("times",0);}
+ static void times(Context c,int n){c.getSharedPreferences("local",0).edit().putInt("times",n).apply();done=0;tell();}
+ private static int done;private static boolean inside;
+ private static boolean more(){int n=times(app);inside=false;return n==0||++done<n;}
+ static void part(int from,int to){a=from;b=to;done=0;inside=false;main.removeCallbacks(again);if(to>0){if(at()<from||at()>=to)go(from);main.post(again);}tell();}
+ private static final Runnable again=new Runnable(){public void run(){if(b<=0)return;if(playing()&&run==0&&!seeking){if(at()<b)inside=true;else if(!inside||more())go(a);else{part(-1,0);return;}}main.postDelayed(this,40);}};
  private static void bad(){why="لا يستطيع مشغّل الجوال فتح هذا الملف.";ready=false;wants=false;if(mp!=null)mp.release();mp=null;tell();}
  static boolean playing(){return ready&&wants;}
  static int at(){try{return run!=0?(int)place:aim>=0?aim:ready?mp.getCurrentPosition():0;}catch(IllegalStateException e){return 0;}}
