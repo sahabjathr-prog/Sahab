@@ -76,6 +76,24 @@ public class ShotTest{
   find(a.getWindow().getDecorView(),"تفعيل الوضع الداكن").performClick();idle();Assert.assertEquals(2,p.getInt("mode",9));
   find(a.getWindow().getDecorView(),"تفعيل الوضع النهاري").performClick();idle();Assert.assertEquals(0,p.getInt("mode",9));
  }
+ @Test public void signing()throws Exception{ // a site that wants an account: its own page, then the download again, and out of it
+  Activity a=open(1,1f);jobs().clear();Class<?> sites=Class.forName("app.sahab.video.Sites");android.webkit.CookieManager m=android.webkit.CookieManager.getInstance();m.removeAllCookies(null);
+  Object j=job("FAIL","مقطع خاص",0,"","الفيديو خاص أو يتطلب تسجيل الدخول.");java.lang.reflect.Field u=j.getClass().getDeclaredField("url");u.setAccessible(true);u.set(j,"https://vimeo.com/123");jobs().add(j);
+  Object y=job("FAIL","من يوتيوب",0,"","");u.set(y,"https://youtu.be/abc");jobs().add(y);call(a,"sync",null,null);idle();
+  View root=a.getWindow().getDecorView();shot(a,"sign_card",false);Assert.assertNotNull(find(root,"يطلب يوتيوب"));
+  find(root,"سجّل الدخول").performClick();idle();shot(a,"sign_ask",true);Assert.assertNull(Shadows.shadowOf(a).getNextStartedActivity());
+  find(org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView(),"افتح الصفحة").performClick();idle();
+  Intent i=Shadows.shadowOf(a).getNextStartedActivity();Assert.assertEquals("vimeo.com",i.getStringExtra("site"));
+  Activity s=Robolectric.buildActivity((Class<? extends Activity>)Class.forName("app.sahab.video.Sign"),i).setup().get();idle();shot(s,"sign_page",false);
+  Assert.assertEquals("https://vimeo.com/log_in",Shadows.shadowOf((android.webkit.WebView)get(s,"web")).getLastLoadedUrl());Assert.assertFalse(s.isFinishing());
+  m.setCookie("https://vimeo.com/","vimeo=secret; Domain=vimeo.com; Path=/; Secure");m.setCookie("https://other.com/","x=1");
+  for(int k=0;k<4;k++)idle();Assert.assertTrue(s.isFinishing());
+  java.lang.reflect.Field f=j.getClass().getDeclaredField("state");f.setAccessible(true);Assert.assertNotEquals("fail",f.get(j));
+  java.lang.reflect.Method json=sites.getDeclaredMethod("json",Context.class);json.setAccessible(true);String said=String.valueOf(json.invoke(null,a));Assert.assertTrue(said,said.contains("secret")&&!said.contains("other.com"));
+  jobs().clear();call(a,"count",null,null);call(a,"accounts",null,null);idle();shot(a,"sign_list",true);
+  find(org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView(),"الخروج من vimeo").performClick();idle();
+  Assert.assertNull(json.invoke(null,a));Assert.assertFalse(String.valueOf(m.getCookie("https://vimeo.com/")).contains("secret"));
+ }
  @Test public void twice()throws Exception{ // Android may open the app a second time over itself: the one that stays still hears of its list
   Object[] keep={open(1,1f)};Activity a=(Activity)keep[0];jobs().clear();jobs().add(job("FAIL","مقطع خاص",0,"","لم أجد في هذا الرابط شيئًا يُحمَّل."));call(a,"sync",null,null);idle();
   org.robolectric.android.controller.ActivityController<Main> b=Robolectric.buildActivity(Main.class).setup();idle();b.pause().stop().destroy();idle();

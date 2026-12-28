@@ -218,9 +218,9 @@ public class Main extends Archive {
    BitmapFactory.Options opt=new BitmapFactory.Options();opt.inSampleSize=4;brand.setImageBitmap(BitmapFactory.decodeStream(in,null,opt));
   }catch(IOException ignored){}
   brand.setScaleType(ImageView.ScaleType.FIT_CENTER);brand.setPadding(dp(12),dp(6),dp(12),dp(6));card.addView(brand,-1,dp(90));
-  TextView right=label("احفظ ما تملكه أو ما أذن لك صاحبه. لا يفتح سحاب المحتوى المدفوع ولا المحمي.\nبلا إعلانات ولا حساب، ولا يجمع شيئًا عنك.",14,secondary());right.setGravity(Gravity.CENTER);right.setLineSpacing(dp(3),1);right.setPadding(dp(8),0,dp(8),dp(10));card.addView(right);
+  TextView right=label("احفظ ما تملكه أو ما أذن لك صاحبه. لا يفتح سحاب المحتوى المدفوع ولا المحمي.\nبلا إعلانات ولا حساب، ولا يجمع شيئًا عنك. وإن سجّلت الدخول في موقع بقي دخولك في جوالك.",14,secondary());right.setGravity(Gravity.CENTER);right.setLineSpacing(dp(3),1);right.setPadding(dp(8),0,dp(8),dp(10));card.addView(right);
   add(card,button("التراخيص",false,this::licences),0);
-  TextView news=label("5.9   محرك أقوى: يخاطب المواقع كما يخاطبها المتصفح، فيفتح مواقع كانت ترفضه مثل ديلي موشن. وإن رفض موقع الرابط أول مرة، يجرّب بهذه الطريقة وحده.\nمقاطع السلسلة أقصر من حد واتساب بثانية، فلا يضيع شيء بين مقطع وآخر.\n\n5.8   المقص في المشغّل صار محررًا بسيطًا: احفظ مقطعًا، أو احذف أجزاء من الوسط، أو قسّم الفيديو إلى سلسلة لحالة واتساب تُقص عند نهاية الجملة أو السكوت.\n\n5.7   «نجاح الروابط» في الإعدادات: كم رابطًا نجح من أول مرة في كل موقع. يبقى العدّ في جوالك.\nإن تعطل محرك متجدد، يعود سحاب وحده إلى المحرك السليم.\nللتحديثات عنوان ثانٍ إن تعذّر الأول.\n\n5.6   نقل أسرع بين الجوالين، خصوصًا الصور الكثيرة، مع سطر يبين سبب البطء إن حدث.\nنسخة من سحاب للجوالات القديمة (32 بت)، ويحدّث كل جوال نفسه بالنسخة التي تناسبه.\nعلامات المشغل انتقلت إلى أعلى الفيديو فلا تغطيه.\n\n5.5   أرسل أي شيء من جوالك إلى جوال قريب: صور وفيديو وتطبيقات وملفات، ومن أي تطبيق بزر المشاركة. والتطبيق الذي يصلك يُثبَّت بلمسة.\n\n5.4.2   في المشغل: اضغط مطوّلًا يسار الفيديو ليسرع، ويمينه ليرجع، واسحب إصبعك وأنت ضاغط لتزيد السرعة أو تنقصها.\nإصلاح فيديوهات من تيك توك كانت تنزل بموسيقى بدل صوتها. حمّلها من جديد من قائمة الملف في الأرشيف.\n«حفظ الصوت وحده» يأخذ صوت الفيديو المحفوظ نفسه وبلا إنترنت، وإن كان مع الفيديو موسيقى منفصلة كما في تيك توك، يسألك أيهما تريد.\n\n5.4.1   جلب النص من مواقع كان سحاب يقول إنه لا نص فيها، مثل النص الآلي في تيك توك.\n\n5.4   إصلاح فيديوهات تيك توك ومواقع أخرى كانت ترفض التحميل: إن رفض الموقع، يجرّب سحاب نسخة أخرى من الفيديو، ثم يفتح الصفحة بمتصفح الجوال.\nقص مقطع من فيديو أو صوت وحفظه وحده. وتصغير الملف للإرسال إلى 16 أو 50 م.ب أو نصف الحجم.\n\n5.3   مكتبة مرتبة: كل قائمة تحمّلها مجموعة وحدها وتكمل من حيث وقفت، ومجموعات تصنعها أنت. بحث في الأسماء وداخل الكلام. ضغط مطوّل يختار أكثر من ملف. وصفحة للمساحة. وتحميل كل ملفات PDF أو Word أو غيرها من صفحة واحدة. واختيار واضح: فيديو أو صوت أو نص أو ملفات. والقوائم تعرض صور مقاطعها.\n\n5.2   إرسال من سحاب إلى سحاب مباشرة دون إنترنت. وتكرار مقطع، والتالي من القائمة وحده، وحفظ لقطة من الفيديو.\n\n5.1   مشغّل فيديو وصوت يتذكر مكانك، والنص يمشي مع الكلام. سحب للتقديم والصوت والإضاءة. نافذة صغيرة فوق التطبيقات، والصوت يكمل والشاشة مقفلة، وصورة مصغّرة عند تمرير الشريط، وطرق لعرض الفيديو، وعرضه على شاشة خارجية. وتضيف ملف ترجمة من جوالك وتضبط توقيته. وحفظ النص والترجمة وحدهما.\n\n5.0   قوائم التشغيل: الكل أو ما تختاره. صور وملفات. وترجمة داخل الفيديو، وبرق في السحابة ما دام التحميل يعمل.\n\n4.6   تحميل الصوت وحده. شريط تقدّم للتحديث ويكمل في الخلفية، وتقدّم لتجهيز المحرك والحفظ\n\n4.5   يبدأ التحميل فور المشاركة، وعدة روابط معًا، ويكمل ما انقطع. أرشيف بالصور مع حذف وتراجع. محرك يتحدّث وحده.\n\n4.3   يكمل التحميل بعد الخروج من سحاب، وزر للإلغاء\n\n4.2   محرك تحميل أحدث\n\n4.1   التحديث من داخل التطبيق",15,ink);
+  TextView news=label("6.0   سجّل الدخول في موقع يتطلبه، في صفحته نفسها داخل سحاب، فيحفظ لك ما يراه حسابك. يظهر الزر على بطاقة التحميل، والخروج من الإعدادات.\nإصلاح زر × الذي كان لا يزيل البطاقة أحيانًا.\n\n5.9   محرك أقوى: يخاطب المواقع كما يخاطبها المتصفح، فيفتح مواقع كانت ترفضه مثل ديلي موشن. وإن رفض موقع الرابط أول مرة، يجرّب بهذه الطريقة وحده.\nمقاطع السلسلة أقصر من حد واتساب بثانية، فلا يضيع شيء بين مقطع وآخر.\n\n5.8   المقص في المشغّل صار محررًا بسيطًا: احفظ مقطعًا، أو احذف أجزاء من الوسط، أو قسّم الفيديو إلى سلسلة لحالة واتساب تُقص عند نهاية الجملة أو السكوت.\n\n5.7   «نجاح الروابط» في الإعدادات: كم رابطًا نجح من أول مرة في كل موقع. يبقى العدّ في جوالك.\nإن تعطل محرك متجدد، يعود سحاب وحده إلى المحرك السليم.\nللتحديثات عنوان ثانٍ إن تعذّر الأول.\n\n5.6   نقل أسرع بين الجوالين، خصوصًا الصور الكثيرة، مع سطر يبين سبب البطء إن حدث.\nنسخة من سحاب للجوالات القديمة (32 بت)، ويحدّث كل جوال نفسه بالنسخة التي تناسبه.\nعلامات المشغل انتقلت إلى أعلى الفيديو فلا تغطيه.\n\n5.5   أرسل أي شيء من جوالك إلى جوال قريب: صور وفيديو وتطبيقات وملفات، ومن أي تطبيق بزر المشاركة. والتطبيق الذي يصلك يُثبَّت بلمسة.\n\n5.4.2   في المشغل: اضغط مطوّلًا يسار الفيديو ليسرع، ويمينه ليرجع، واسحب إصبعك وأنت ضاغط لتزيد السرعة أو تنقصها.\nإصلاح فيديوهات من تيك توك كانت تنزل بموسيقى بدل صوتها. حمّلها من جديد من قائمة الملف في الأرشيف.\n«حفظ الصوت وحده» يأخذ صوت الفيديو المحفوظ نفسه وبلا إنترنت، وإن كان مع الفيديو موسيقى منفصلة كما في تيك توك، يسألك أيهما تريد.\n\n5.4.1   جلب النص من مواقع كان سحاب يقول إنه لا نص فيها، مثل النص الآلي في تيك توك.\n\n5.4   إصلاح فيديوهات تيك توك ومواقع أخرى كانت ترفض التحميل: إن رفض الموقع، يجرّب سحاب نسخة أخرى من الفيديو، ثم يفتح الصفحة بمتصفح الجوال.\nقص مقطع من فيديو أو صوت وحفظه وحده. وتصغير الملف للإرسال إلى 16 أو 50 م.ب أو نصف الحجم.\n\n5.3   مكتبة مرتبة: كل قائمة تحمّلها مجموعة وحدها وتكمل من حيث وقفت، ومجموعات تصنعها أنت. بحث في الأسماء وداخل الكلام. ضغط مطوّل يختار أكثر من ملف. وصفحة للمساحة. وتحميل كل ملفات PDF أو Word أو غيرها من صفحة واحدة. واختيار واضح: فيديو أو صوت أو نص أو ملفات. والقوائم تعرض صور مقاطعها.\n\n5.2   إرسال من سحاب إلى سحاب مباشرة دون إنترنت. وتكرار مقطع، والتالي من القائمة وحده، وحفظ لقطة من الفيديو.\n\n5.1   مشغّل فيديو وصوت يتذكر مكانك، والنص يمشي مع الكلام. سحب للتقديم والصوت والإضاءة. نافذة صغيرة فوق التطبيقات، والصوت يكمل والشاشة مقفلة، وصورة مصغّرة عند تمرير الشريط، وطرق لعرض الفيديو، وعرضه على شاشة خارجية. وتضيف ملف ترجمة من جوالك وتضبط توقيته. وحفظ النص والترجمة وحدهما.\n\n5.0   قوائم التشغيل: الكل أو ما تختاره. صور وملفات. وترجمة داخل الفيديو، وبرق في السحابة ما دام التحميل يعمل.\n\n4.6   تحميل الصوت وحده. شريط تقدّم للتحديث ويكمل في الخلفية، وتقدّم لتجهيز المحرك والحفظ\n\n4.5   يبدأ التحميل فور المشاركة، وعدة روابط معًا، ويكمل ما انقطع. أرشيف بالصور مع حذف وتراجع. محرك يتحدّث وحده.\n\n4.3   يكمل التحميل بعد الخروج من سحاب، وزر للإلغاء\n\n4.2   محرك تحميل أحدث\n\n4.1   التحديث من داخل التطبيق",15,ink);
   news.setVisibility(8);news.setLineSpacing(dp(3),1);
   TextView more=button("ما الجديد   ▾",false,null);
   more.setOnClickListener(v->{boolean on=news.getVisibility()!=0;news.setVisibility(on?0:8);more.setText(on?"ما الجديد   ▴":"ما الجديد   ▾");});
@@ -246,8 +246,11 @@ public class Main extends Archive {
     percent=label("",22,ink);percent.setTypeface(bold);foot.addView(percent,new LinearLayout.LayoutParams(0,-2,1));
     add(foot,button(CROSS,"إلغاء",false,()->Work.cancel(Main.this,j)),1);
    }else if(j.state==Work.FAIL){
-    {boolean mute=j.words()&&"words".equals(j.kind);add(foot,button(mute?DOWN:AGAIN,mute?"حمّل الفيديو":"أعد المحاولة",true,()->{if(mute){j.q=video(prefs);j.lang="";j.form="";}Work.retry(Main.this,j);}),1);}
-    if(!j.edit())add(foot,button(FLAG,"أبلغنا",false,()->report(j)),1);
+    boolean site=!j.edit()&&Sites.can(j.url),asks=site&&"login".equals(j.kind),maybe=site&&!asks&&Sites.known(Sites.site(j.url))!=null&&j.kind.matches("other|gone|link");
+    if(asks)add(foot,button(LOCK,"سجّل الدخول",true,()->sign(Sites.site(j.url),j)),1);
+    {boolean mute=j.words()&&"words".equals(j.kind);add(foot,button(mute?DOWN:AGAIN,mute?"حمّل الفيديو":"أعد المحاولة",!asks,()->{if(mute){j.q=video(prefs);j.lang="";j.form="";}Work.retry(Main.this,j);}),1);}
+    if(maybe)add(card,button(LOCK,"قد يتطلب حسابًا، سجّل الدخول",false,()->sign(Sites.site(j.url),j)),0);
+    if(!j.edit()&&!asks)add(foot,button(FLAG,"أبلغنا",false,()->report(j)),1);
    }else if(j.state==Work.ASK){
     List<JSONObject> left=Work.news(Main.this,j);int all=j.choice.length();
     if(words(j)){languages(card,j);
@@ -278,7 +281,7 @@ public class Main extends Archive {
   }
   void show(){
    name.setText(job.name());
-   line.setText(job.state==Work.FAIL?job.why:job.state==Work.ASK?(sounds(job)?"فيه صوتان، أيهما تريد؟"+(job.choice.optJSONObject(1).optString("title").isEmpty()?"":"\nالموسيقى: "+job.choice.optJSONObject(1).optString("title")):words(job)?job.choice.length()==1?"وجدت نصًا واحدًا":"وجدت "+job.choice.length()+" نصوص، اختر":files(job)?"في الصفحة "+Archive.files(job.choice.length()):pictures(job)?job.choice.length()==1?"لا فيديو هنا، وفيه صورة":"لا فيديو هنا، وفيه "+job.choice.length()+" صور":"قائمة  ·  "+(job.choice.length()==200?"أول ":"")+clips(job.choice.length())):job.state==Work.WAIT?(job.line.isEmpty()?"في الانتظار":job.line):job.state==Work.DONE?(job.series()?"✓ "+clips(job.pieces.size())+" بالترتيب  ·  ":!job.parts.isEmpty()?"✓ حُفظ الملف الجديد  ·  ":job.edit()?job.limit<0?"✓ حُفظ الصوت  ·  ":job.limit>0?"✓ صار أصغر  ·  ":"✓ حُفظ المقطع  ·  ":job.words()?"✓ حُفظ النص  ·  ":job.type.startsWith("audio")?"✓ حُفظ الصوت في الأرشيف  ·  ":!job.subs.isEmpty()?"✓ حُفظ مع الترجمة  ·  ":"✓ حُفظ في الأرشيف  ·  ")+Engine.mb(job.size):job.line);
+   line.setText(job.state==Work.FAIL?!"login".equals(job.kind)?job.why:Sites.google(Sites.site(job.url))?"يطلب يوتيوب تسجيل الدخول، ولا تسمح به جوجل داخل التطبيقات.":Sites.in(Main.this,Sites.site(job.url))?"حسابك لا يرى هذا الفيديو، أو انتهى دخولك.":job.why:job.state==Work.ASK?(sounds(job)?"فيه صوتان، أيهما تريد؟"+(job.choice.optJSONObject(1).optString("title").isEmpty()?"":"\nالموسيقى: "+job.choice.optJSONObject(1).optString("title")):words(job)?job.choice.length()==1?"وجدت نصًا واحدًا":"وجدت "+job.choice.length()+" نصوص، اختر":files(job)?"في الصفحة "+Archive.files(job.choice.length()):pictures(job)?job.choice.length()==1?"لا فيديو هنا، وفيه صورة":"لا فيديو هنا، وفيه "+job.choice.length()+" صور":"قائمة  ·  "+(job.choice.length()==200?"أول ":"")+clips(job.choice.length())):job.state==Work.WAIT?(job.line.isEmpty()?"في الانتظار":job.line):job.state==Work.DONE?(job.series()?"✓ "+clips(job.pieces.size())+" بالترتيب  ·  ":!job.parts.isEmpty()?"✓ حُفظ الملف الجديد  ·  ":job.edit()?job.limit<0?"✓ حُفظ الصوت  ·  ":job.limit>0?"✓ صار أصغر  ·  ":"✓ حُفظ المقطع  ·  ":job.words()?"✓ حُفظ النص  ·  ":job.type.startsWith("audio")?"✓ حُفظ الصوت في الأرشيف  ·  ":!job.subs.isEmpty()?"✓ حُفظ مع الترجمة  ·  ":"✓ حُفظ في الأرشيف  ·  ")+Engine.mb(job.size):job.line);
    if(bar!=null){bar.setProgress(job.percent,fx);percent.setText(job.percent>0?job.percent+"%":"");}
    if(job.pic!=null)pic.pic.setImageBitmap(job.pic);else if(job.uri!=null)pic.load(job.uri);else if(job.src!=null&&!job.type.startsWith("audio"))pic.load(job.src);
    pic.length(job.length);
@@ -405,6 +408,29 @@ public class Main extends Archive {
   if(Work.arrived&&Work.visible){Work.arrived=false;installUpdate();}
  }
  static boolean waitsFiles(){for(Work.Job j:Work.jobs)if(j.state==Work.WAIT&&!j.file)return false;return true;}
+ /** To the site's own page. What it means is said once, before the first time. */
+ void sign(String site,Work.Job j){
+  Runnable go=()->startActivity(Sign.of(this,site,j));if(prefs.getBoolean("signing",false)){go.run();return;}
+  Sheet s=new Sheet("قبل أن تسجّل الدخول");
+  for(String x:new String[]{"تكتب كلمة السر في صفحة الموقع نفسه، ولا يقرؤها سحاب ولا يحفظها.","يبقى دخولك في جوالك وحده، ولا يُرسل إلا إلى الموقع نفسه. وتخرج منه متى شئت من الإعدادات.","قد يوقف بعض المواقع حسابًا يحمّل كثيرًا. الأفضل أن تستعمل حسابًا ثانويًا.","يفتح لك ما يراه حسابك فقط، لا المحمي."}){TextView t=label(x,16,ink);t.setLineSpacing(dp(3),1);t.setPadding(dp(6),dp(8),dp(6),dp(8));s.view(t);}
+  s.buttons("افتح الصفحة",()->{prefs.edit().putBoolean("signing",true).apply();go.run();},"رجوع").show();
+ }
+ TextView signs;
+ void signed(LinearLayout card){
+  rule(card);LinearLayout r=box(true);r.setMinimumHeight(dp(54));r.addView(label("تسجيل الدخول في المواقع",16,ink),new LinearLayout.LayoutParams(0,-2,1));signs=label("",16,ink);r.addView(signs,-2,-2);
+  r.setBackground(touch());r.setOnClickListener(x->accounts());card.addView(r,-1,-2);count();
+ }
+ void count(){if(signs==null)return;int n=Sites.all(this).size();signs.setText(n==0?"لا شيء":n==1?"موقع واحد":n==2?"موقعان":n<11?n+" مواقع":n+" موقعًا");signs.setTextColor(n==0?secondary():ink);((View)signs.getParent()).setContentDescription("تسجيل الدخول في المواقع، "+signs.getText());}
+ void accounts(){
+  Set<String> in=Sites.all(this),l=new LinkedHashSet<>(in);for(String[] k:Sites.KNOWN)l.add(k[0]);Sheet s=new Sheet("تسجيل الدخول في المواقع");
+  for(String x:l){
+   boolean on=in.contains(x);LinearLayout r=box(true);r.setMinimumHeight(dp(56));LinearLayout w=box(false);TextView a=label(x,16,ink);a.setTypeface(bold);a.setTextDirection(View.TEXT_DIRECTION_LTR);a.setGravity(Gravity.RIGHT);w.addView(a,-1,-2);
+   if(on){TextView t=label("مسجّل في هذا الجوال",13,green());t.setPadding(dp(6),0,dp(6),dp(4));w.addView(t,-1,-2);}r.addView(w,new LinearLayout.LayoutParams(0,-2,1));
+   TextView b=label(on?"خروج":"دخول",15,on?red():orange);b.setTypeface(bold);b.setGravity(Gravity.CENTER);b.setMinHeight(dp(48));b.setMinWidth(dp(76));b.setBackground(touch());b.setContentDescription((on?"الخروج من ":"الدخول إلى ")+x);
+   b.setOnClickListener(v->{s.dismiss();if(on){Sites.out(this,x);count();snack("خرجت من "+x+" في سحاب.",null,null,null);}else sign(x,null);});r.addView(b);s.view(r);
+  }
+  TextView t=label("أي موقع آخر يطلب الدخول يظهر زره على بطاقة التحميل نفسها. ولا تسمح جوجل بالدخول إلى يوتيوب داخل التطبيقات.",13,secondary());t.setLineSpacing(dp(3),1);t.setPadding(dp(6),dp(10),dp(6),dp(6));s.view(t);s.buttons(null,null,"إغلاق").show();
+ }
  /** How many links were saved at the first try. */
  void tally(LinearLayout card){
   int[] n=Tally.sum(Tally.read(this));rule(card);LinearLayout r=box(true);r.setMinimumHeight(dp(54));
@@ -511,7 +537,7 @@ public class Main extends Archive {
   settings=box(false);add(root,settings,0);
   LinearLayout speed=group("التحميل");
   pick(speed,"speed","السرعة",new Drawable[]{signs(BOLT,1,Color.WHITE),signs(BOLT,2,Color.WHITE),signs(BOLT,3,Color.WHITE)},new String[]{"عادية","سريعة","أسرع"},1,()->{});
-  pick(speed,"now","عند المشاركة",new Object[]{"يسألني","فورًا"},new String[]{"يسألني ماذا أريد","يبدأ التحميل فورًا"},0,()->{});toggle(speed,"subs","ترجمة داخل الفيديو إن وُجدت",0);tally(speed);
+  pick(speed,"now","عند المشاركة",new Object[]{"يسألني","فورًا"},new String[]{"يسألني ماذا أريد","يبدأ التحميل فورًا"},0,()->{});toggle(speed,"subs","ترجمة داخل الفيديو إن وُجدت",0);signed(speed);tally(speed);
   LinearLayout look=group("المظهر والحركة");
   pick(look,"mode","المظهر",new Drawable[]{symbol(AUTO),symbol(SUN),symbol(MOON)},new String[]{"تلقائي","صباحي","مسائي"},0,()->clock.postDelayed(this::render,fx?320:0));
   toggle(look,"motion","حركة السحب");toggle(look,"fx","المؤثرات البصرية");
@@ -543,7 +569,7 @@ public class Main extends Archive {
   }
  }
  protected void onNewIntent(Intent i){super.onNewIntent(i);receive(i);}
- protected void onResume(){super.onResume();Work.screen=own;Work.visible=true;Work.seen(this);readClip=!given;given=false;refresh();sync();mini();Work.go(this);
+ protected void onResume(){super.onResume();Work.screen=own;Work.visible=true;Work.seen(this);readClip=!given;given=false;refresh();sync();count();mini();Work.go(this);
   if(waitingPermission){waitingPermission=false;if(getPackageManager().canRequestPackageInstalls())installUpdate();else{news="لم يُسمح لسحاب بالتثبيت.";updates();}}
   else checkUpdate(false);
  }

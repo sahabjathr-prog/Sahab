@@ -29,7 +29,7 @@ WRITE,HEAD,BODY_SIZE=20011,20079,30120
 CODE=0x200002
 # the ones this library knows; the first that fits is taken
 BROWSERS={'chrome152_macos':('chrome','152','macos','26'),'chrome146':('chrome','146','macos','26'),'chrome142':('chrome','142','macos','26'),'safari270':('safari','27.0','macos','27'),'safari260':('safari','26.0','macos','26'),
-    'firefox155':('firefox','155','windows','10'),'firefox147':('firefox','147','macos','26'),'edge101':('edge','101','windows','10'),'safari270_ios':('safari','27.0','ios','27.0'),'chrome131_android':('chrome','131','android','14')}
+    'firefox155':('firefox','155','windows','10'),'firefox147':('firefox','147','macos','26'),'chrome99':('chrome','99','windows','10'),'edge101':('edge','101','windows','10'),'safari270_ios':('safari','27.0','ios','27.0'),'chrome131_android':('chrome','131','android','14')}
 def known():
     e=C.curl_easy_init()
     try:return {ImpersonateTarget(*t):n for n,t in BROWSERS.items() if C.curl_easy_impersonate(e,n.encode(),1)==0}

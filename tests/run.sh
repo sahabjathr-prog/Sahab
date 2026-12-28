@@ -13,6 +13,7 @@ ln -s "$(command -v ffmpeg)" "$t/libffmpeg.so"
 ln -s "$(command -v ffprobe)" "$t/libffprobe.so"
 python3 -c "import sys;sys.path.insert(0,'tools');from fetch_engine import fetch;open('$t/curl.so','wb').write(fetch('curl_test').read('curl_cffi/_wrapper.abi3.so'))"
 SAHAB_CURL="$t/curl.so" PYTHONPATH="$t" python3 tests/browser.py 2>/dev/null | tail -1
+PYTHONPATH="$t" python3 tests/signed.py
 cp android/browser.py "$t"
 cd "$t"
 python3 check.py

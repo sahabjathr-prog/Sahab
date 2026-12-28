@@ -20,6 +20,12 @@ bin,quality,url,item=job['bin'],job['quality'],job['url'],job.get('item') or 0
 workers=job.get('parts') or 4
 # page = what the phone's own browser was given, for a site that did not answer us: its address, cookies, the films it asked for; its text is in page.html
 page=job.get('page') or {}
+# What the sites gave the person who signed in to them, in the app's own page of the site; each goes to its site only.
+signed=[]
+try:
+    with open('signed.json',encoding='utf-8') as f:signed=json.load(f)
+    os.remove('signed.json')
+except FileNotFoundError:pass
 # "Cancel" in the app: yt-dlp then closes its connections and FFmpeg by itself.
 def stop(*_):
     signal.signal(signal.SIGTERM,signal.SIG_IGN)
@@ -84,6 +90,10 @@ def seen_page():
     text=open('page.html',encoding='utf-8',errors='replace').read() if os.path.exists('page.html') else ''
     # the same data under the name it has on a phone
     return text if '"webapp.video-detail"' in text else text.replace('"webapp.reflow.video.detail"','"webapp.video-detail"')
+def sign(y):
+    from http.cookiejar import Cookie
+    for s in signed:
+        for k,v in s['cookies'].items():y.cookiejar.set_cookie(Cookie(0,k,v,None,False,'.'+s['site'],True,True,'/',True,True,None,False,None,None,{}))
 def use_page(y):
     """What the browser was given is read instead of asking the site again."""
     global url
@@ -414,6 +424,7 @@ def attempt():
     global url
     files.clear()
     with YoutubeDL(copy.copy(opts)) as y:
+        sign(y)
         if page:use_page(y)
         try:return main(y)
         except Exception as e:

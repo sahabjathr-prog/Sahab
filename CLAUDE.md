@@ -1,6 +1,6 @@
 # سحاب (Sahab): notes for Claude
 
-Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 5.9 (versionCode 31), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
+Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 6.0 (versionCode 32), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
 
 ## Rules
 - Always reply to the owner in Arabic, short and in plain words.
@@ -43,7 +43,7 @@ Arabic Android app that downloads videos and files on the phone itself (yt-dlp, 
 3. (5.0) sound only (WRITTEN in 4.6: fifth quality cell, a note), playlists, subtitles, pictures and other files.
 4. (5.x) library: search, folders, a player that remembers the place, shrinking for WhatsApp, storage reminder.
 5. Reach: own page (Google Play forbids YouTube downloaders), a line on content rights, no ads. Check Google's developer verification for apps outside the store.
-NOT: a browser inside, accounts, breaking a site's protection. Measure: 9 of 10 shared links saved at the first try before stage 3.
+NOT: a browser inside, accounts of our own (signing in to the sites came with 6.0, on the owner's word), breaking a site's protection. Measure: 9 of 10 shared links saved at the first try before stage 3.
 
 ## NOW (2026-12-26)
 - 4.5 (18) PUBLISHED on the owner's word (release v4.5 from build 52008518897), the first public release, to try the update button. Checked: file, SHA-256 and signature are right.
@@ -85,5 +85,6 @@ NOT: a browser inside, accounts, breaking a site's protection. Measure: 9 of 10 
 - THE ENGINE ON ANDROID WITHOUT A PHONE: `tests/android.sh` runs it on Google's own system images here (qemu-user). 2026-12-27: Android 10 and 11 (64-bit) and Android 7 (32-bit) all save and cut a film; the 64-bit one opens a site that lets browsers only, the 32-bit one can not (no such library exists). The emulator on GitHub (x86 with a translator of ARM) installs and opens the app but can never run the engine: do not try it again. What is still unknown: the screens on an old phone.
 - «Cancel» while curl is calling Python is kept and goes on afterwards (`safe` in browser.py); whatever is lost ends by itself after 6 s (engine.py).
 - After 5.9 (written, for the next version): the home page went deaf when the app had been opened twice over itself (the installer's «open», then the icon): × on a card took it away unseen, and the progress stood still. The page in front now always listens (`onResume` sets `Work.screen`), and the second one closes itself (test `twice`).
-- Owner's try of 5.9, 2026-12-28: Dailymotion and a public Vimeo film work. A page of daily.bandcamp.com (an article, not a song) found nothing: a song's or album's own link is to be tried. He asks for signing in to sites; the plan said no accounts: proposed (the site's own page in Sahab, only its cookies kept, a row to sign out), waits for his word.
+- Owner's try of 5.9, 2026-12-28: Dailymotion and a public Vimeo film work. A page of daily.bandcamp.com (an article, not a song) found nothing: a song's or album's own link is to be tried.
+- 6.0 (32) WRITTEN 2026-12-28, on his word: SIGNING IN to a site. `Sites` (which, their cookies, out), `Sign` (the site's own page; closes itself when the site's own sign of it is there, the button for the rest), the button on a failed card, a row in the settings. The cookies stay in the browser's own store, reach the engine in `signed.json` (read once, taken away), go only to their site and only over https (tests/signed.py, test `signing`). Never read a password, put nothing into the page, never imitate another browser to get past Google (YouTube: said plainly that it is not possible). Not known until the owner tries: every real site.
 - NEXT: stage 5.
