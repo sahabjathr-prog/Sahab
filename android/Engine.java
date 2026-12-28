@@ -320,7 +320,7 @@ class Engine {
  /** What a link has. Never throws: null when it can not be known; {"fail": cause} when the site said why. */
  static JSONObject look(Context c,Peek k,Browse.Page page){
   try{
-   File home=runtime(c,null);k.dir.mkdirs();if(page!=null)java.nio.file.Files.write(new File(k.dir,"page.html").toPath(),page.html.getBytes("UTF-8"));ProcessBuilder pb=engine(c,home,k.dir,new JSONObject().put("quality","look").put("url",k.url).put("page",page==null?null:page.json()));java.lang.Process p;
+   File home=runtime(c,null);k.dir.mkdirs();if(page!=null)java.nio.file.Files.write(new File(k.dir,"page.html").toPath(),page.html.getBytes("UTF-8"));ProcessBuilder pb=engine(c,home,k.dir,new JSONObject().put("quality",k.want).put("url",k.url).put("page",page==null?null:page.json()));java.lang.Process p;
    synchronized(k){if(k.over)return null;p=k.process=pb.start();}
    JSONObject o=null;
    try(BufferedReader r=new BufferedReader(new InputStreamReader(p.getInputStream(),"UTF-8"))){String l;while((l=r.readLine())!=null){if(l.startsWith("LOOK "))o=new JSONObject(l.substring(5));else if(l.startsWith("FAIL "))o=new JSONObject().put("fail",l.substring(5).trim().split(" ")[0]);}}

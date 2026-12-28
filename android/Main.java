@@ -218,7 +218,7 @@ public class Main extends Archive {
   brand.setScaleType(ImageView.ScaleType.FIT_CENTER);brand.setPadding(dp(12),dp(6),dp(12),dp(6));card.addView(brand,-1,dp(90));
   TextView right=label("احفظ ما تملكه أو ما أذن لك صاحبه. لا يفتح سحاب المحتوى المدفوع ولا المحمي.\nبلا إعلانات ولا حساب، ولا يجمع شيئًا عنك. يعدّ الجوالات التي تستعمله مرة في اليوم، دون اسم ولا رقم ولا رابط. وإن سجّلت الدخول في موقع بقي دخولك في جوالك.",14,secondary());right.setGravity(Gravity.CENTER);right.setLineSpacing(dp(3),1);right.setPadding(dp(8),0,dp(8),dp(10));card.addView(right);
   add(card,button("التراخيص",false,this::licences),0);
-  TextView news=label("6.4   صار سحاب يعدّ الجوالات التي تستعمله، دون أن يعرف أصحابها ولا ما يحفظونه. وتستطيع إيقاف ذلك من الإعدادات.\n\n6.3   يظهر اسم الرابط وصورته أسرع، ويعرف سحاب ما في المواقع التي لا تفتح إلا لمتصفح، مثل باندكامب.\n\n6.2   عند المشاركة يعرف سحاب ما في الرابط ويعرض اسمه، ويبهت ما ليس فيه. ولا تنتظر الفحص: اختر متى شئت.\n\n6.1   إشعار حين تتوفر نسخة جديدة من سحاب، ولو كان مغلقًا. مرة واحدة لكل نسخة، ويمكن إيقافه من الإعدادات.\nروابطك أولًا: لا تنتظر حتى ينتهي تنزيل تحديث سحاب.\nبطاقة ما حُفظ تغادر الرئيسية حين تعود إليها، وعليها × لإخفائها. ولا يعرض سحاب رابطًا أعطيته له من قبل.\n\n6.0   سجّل الدخول في موقع يتطلبه، في صفحته نفسها داخل سحاب، فيحفظ لك ما يراه حسابك. يظهر الزر على بطاقة التحميل، والخروج من الإعدادات.\nإصلاح زر × الذي كان لا يزيل البطاقة أحيانًا.\n\n5.9   محرك أقوى: يخاطب المواقع كما يخاطبها المتصفح، فيفتح مواقع كانت ترفضه مثل ديلي موشن. وإن رفض موقع الرابط أول مرة، يجرّب بهذه الطريقة وحده.\nمقاطع السلسلة أقصر من حد واتساب بثانية، فلا يضيع شيء بين مقطع وآخر.\n\n5.8   المقص في المشغّل صار محررًا بسيطًا: احفظ مقطعًا، أو احذف أجزاء من الوسط، أو قسّم الفيديو إلى سلسلة لحالة واتساب تُقص عند نهاية الجملة أو السكوت.\n\n5.7   «نجاح الروابط» في الإعدادات: كم رابطًا نجح من أول مرة في كل موقع. يبقى العدّ في جوالك.\nإن تعطل محرك متجدد، يعود سحاب وحده إلى المحرك السليم.\nللتحديثات عنوان ثانٍ إن تعذّر الأول.\n\n5.6   نقل أسرع بين الجوالين، خصوصًا الصور الكثيرة، مع سطر يبين سبب البطء إن حدث.\nنسخة من سحاب للجوالات القديمة (32 بت)، ويحدّث كل جوال نفسه بالنسخة التي تناسبه.\nعلامات المشغل انتقلت إلى أعلى الفيديو فلا تغطيه.\n\n5.5   أرسل أي شيء من جوالك إلى جوال قريب: صور وفيديو وتطبيقات وملفات، ومن أي تطبيق بزر المشاركة. والتطبيق الذي يصلك يُثبَّت بلمسة.\n\n5.4.2   في المشغل: اضغط مطوّلًا يسار الفيديو ليسرع، ويمينه ليرجع، واسحب إصبعك وأنت ضاغط لتزيد السرعة أو تنقصها.\nإصلاح فيديوهات من تيك توك كانت تنزل بموسيقى بدل صوتها. حمّلها من جديد من قائمة الملف في الأرشيف.\n«حفظ الصوت وحده» يأخذ صوت الفيديو المحفوظ نفسه وبلا إنترنت، وإن كان مع الفيديو موسيقى منفصلة كما في تيك توك، يسألك أيهما تريد.\n\n5.4.1   جلب النص من مواقع كان سحاب يقول إنه لا نص فيها، مثل النص الآلي في تيك توك.\n\n5.4   إصلاح فيديوهات تيك توك ومواقع أخرى كانت ترفض التحميل: إن رفض الموقع، يجرّب سحاب نسخة أخرى من الفيديو، ثم يفتح الصفحة بمتصفح الجوال.\nقص مقطع من فيديو أو صوت وحفظه وحده. وتصغير الملف للإرسال إلى 16 أو 50 م.ب أو نصف الحجم.\n\n5.3   مكتبة مرتبة: كل قائمة تحمّلها مجموعة وحدها وتكمل من حيث وقفت، ومجموعات تصنعها أنت. بحث في الأسماء وداخل الكلام. ضغط مطوّل يختار أكثر من ملف. وصفحة للمساحة. وتحميل كل ملفات PDF أو Word أو غيرها من صفحة واحدة. واختيار واضح: فيديو أو صوت أو نص أو ملفات. والقوائم تعرض صور مقاطعها.\n\n5.2   إرسال من سحاب إلى سحاب مباشرة دون إنترنت. وتكرار مقطع، والتالي من القائمة وحده، وحفظ لقطة من الفيديو.\n\n5.1   مشغّل فيديو وصوت يتذكر مكانك، والنص يمشي مع الكلام. سحب للتقديم والصوت والإضاءة. نافذة صغيرة فوق التطبيقات، والصوت يكمل والشاشة مقفلة، وصورة مصغّرة عند تمرير الشريط، وطرق لعرض الفيديو، وعرضه على شاشة خارجية. وتضيف ملف ترجمة من جوالك وتضبط توقيته. وحفظ النص والترجمة وحدهما.\n\n5.0   قوائم التشغيل: الكل أو ما تختاره. صور وملفات. وترجمة داخل الفيديو، وبرق في السحابة ما دام التحميل يعمل.\n\n4.6   تحميل الصوت وحده. شريط تقدّم للتحديث ويكمل في الخلفية، وتقدّم لتجهيز المحرك والحفظ\n\n4.5   يبدأ التحميل فور المشاركة، وعدة روابط معًا، ويكمل ما انقطع. أرشيف بالصور مع حذف وتراجع. محرك يتحدّث وحده.\n\n4.3   يكمل التحميل بعد الخروج من سحاب، وزر للإلغاء\n\n4.2   محرك تحميل أحدث\n\n4.1   التحديث من داخل التطبيق",15,ink);
+  TextView news=label("6.4   صار سحاب يعدّ الجوالات التي تستعمله، دون أن يعرف أصحابها ولا ما يحفظونه. وتستطيع إيقاف ذلك من الإعدادات.\n•  تابِع قناة أو قائمة، فيخبرك سحاب حين ينزل فيها جديد، أو يحفظه وحده.\n•  يظهر اسم الرابط القصير أسرع، وتُعرض مقاطع مقالات باندكامب.\n\n6.3   يظهر اسم الرابط وصورته أسرع، ويعرف سحاب ما في المواقع التي لا تفتح إلا لمتصفح، مثل باندكامب.\n\n6.2   عند المشاركة يعرف سحاب ما في الرابط ويعرض اسمه، ويبهت ما ليس فيه. ولا تنتظر الفحص: اختر متى شئت.\n\n6.1   إشعار حين تتوفر نسخة جديدة من سحاب، ولو كان مغلقًا. مرة واحدة لكل نسخة، ويمكن إيقافه من الإعدادات.\nروابطك أولًا: لا تنتظر حتى ينتهي تنزيل تحديث سحاب.\nبطاقة ما حُفظ تغادر الرئيسية حين تعود إليها، وعليها × لإخفائها. ولا يعرض سحاب رابطًا أعطيته له من قبل.\n\n6.0   سجّل الدخول في موقع يتطلبه، في صفحته نفسها داخل سحاب، فيحفظ لك ما يراه حسابك. يظهر الزر على بطاقة التحميل، والخروج من الإعدادات.\nإصلاح زر × الذي كان لا يزيل البطاقة أحيانًا.\n\n5.9   محرك أقوى: يخاطب المواقع كما يخاطبها المتصفح، فيفتح مواقع كانت ترفضه مثل ديلي موشن. وإن رفض موقع الرابط أول مرة، يجرّب بهذه الطريقة وحده.\nمقاطع السلسلة أقصر من حد واتساب بثانية، فلا يضيع شيء بين مقطع وآخر.\n\n5.8   المقص في المشغّل صار محررًا بسيطًا: احفظ مقطعًا، أو احذف أجزاء من الوسط، أو قسّم الفيديو إلى سلسلة لحالة واتساب تُقص عند نهاية الجملة أو السكوت.\n\n5.7   «نجاح الروابط» في الإعدادات: كم رابطًا نجح من أول مرة في كل موقع. يبقى العدّ في جوالك.\nإن تعطل محرك متجدد، يعود سحاب وحده إلى المحرك السليم.\nللتحديثات عنوان ثانٍ إن تعذّر الأول.\n\n5.6   نقل أسرع بين الجوالين، خصوصًا الصور الكثيرة، مع سطر يبين سبب البطء إن حدث.\nنسخة من سحاب للجوالات القديمة (32 بت)، ويحدّث كل جوال نفسه بالنسخة التي تناسبه.\nعلامات المشغل انتقلت إلى أعلى الفيديو فلا تغطيه.\n\n5.5   أرسل أي شيء من جوالك إلى جوال قريب: صور وفيديو وتطبيقات وملفات، ومن أي تطبيق بزر المشاركة. والتطبيق الذي يصلك يُثبَّت بلمسة.\n\n5.4.2   في المشغل: اضغط مطوّلًا يسار الفيديو ليسرع، ويمينه ليرجع، واسحب إصبعك وأنت ضاغط لتزيد السرعة أو تنقصها.\nإصلاح فيديوهات من تيك توك كانت تنزل بموسيقى بدل صوتها. حمّلها من جديد من قائمة الملف في الأرشيف.\n«حفظ الصوت وحده» يأخذ صوت الفيديو المحفوظ نفسه وبلا إنترنت، وإن كان مع الفيديو موسيقى منفصلة كما في تيك توك، يسألك أيهما تريد.\n\n5.4.1   جلب النص من مواقع كان سحاب يقول إنه لا نص فيها، مثل النص الآلي في تيك توك.\n\n5.4   إصلاح فيديوهات تيك توك ومواقع أخرى كانت ترفض التحميل: إن رفض الموقع، يجرّب سحاب نسخة أخرى من الفيديو، ثم يفتح الصفحة بمتصفح الجوال.\nقص مقطع من فيديو أو صوت وحفظه وحده. وتصغير الملف للإرسال إلى 16 أو 50 م.ب أو نصف الحجم.\n\n5.3   مكتبة مرتبة: كل قائمة تحمّلها مجموعة وحدها وتكمل من حيث وقفت، ومجموعات تصنعها أنت. بحث في الأسماء وداخل الكلام. ضغط مطوّل يختار أكثر من ملف. وصفحة للمساحة. وتحميل كل ملفات PDF أو Word أو غيرها من صفحة واحدة. واختيار واضح: فيديو أو صوت أو نص أو ملفات. والقوائم تعرض صور مقاطعها.\n\n5.2   إرسال من سحاب إلى سحاب مباشرة دون إنترنت. وتكرار مقطع، والتالي من القائمة وحده، وحفظ لقطة من الفيديو.\n\n5.1   مشغّل فيديو وصوت يتذكر مكانك، والنص يمشي مع الكلام. سحب للتقديم والصوت والإضاءة. نافذة صغيرة فوق التطبيقات، والصوت يكمل والشاشة مقفلة، وصورة مصغّرة عند تمرير الشريط، وطرق لعرض الفيديو، وعرضه على شاشة خارجية. وتضيف ملف ترجمة من جوالك وتضبط توقيته. وحفظ النص والترجمة وحدهما.\n\n5.0   قوائم التشغيل: الكل أو ما تختاره. صور وملفات. وترجمة داخل الفيديو، وبرق في السحابة ما دام التحميل يعمل.\n\n4.6   تحميل الصوت وحده. شريط تقدّم للتحديث ويكمل في الخلفية، وتقدّم لتجهيز المحرك والحفظ\n\n4.5   يبدأ التحميل فور المشاركة، وعدة روابط معًا، ويكمل ما انقطع. أرشيف بالصور مع حذف وتراجع. محرك يتحدّث وحده.\n\n4.3   يكمل التحميل بعد الخروج من سحاب، وزر للإلغاء\n\n4.2   محرك تحميل أحدث\n\n4.1   التحديث من داخل التطبيق",15,ink);
   news.setVisibility(8);news.setLineSpacing(dp(3),1);
   TextView more=button("ما الجديد   ▾",false,null);
   more.setOnClickListener(v->{boolean on=news.getVisibility()!=0;news.setVisibility(on?0:8);more.setText(on?"ما الجديد   ▴":"ما الجديد   ▾");});
@@ -238,6 +238,14 @@ public class Main extends Archive {
    top.addView(words,new LinearLayout.LayoutParams(0,-2,1));
    if(j.state==Work.WAIT||j.state==Work.FAIL||j.state==Work.ASK||j.state==Work.DONE)top.addView(corner(CROSS,j.state==Work.DONE?"إخفاء البطاقة، ويبقى الملف في الأرشيف":"إزالة من القائمة",()->Work.cancel(Main.this,j)),dp(48),dp(48));
    card.addView(top);
+   if(j.state==Work.ASK&&Follow.can(j)){
+    boolean is=Follow.of(Main.this,j.url)!=null,row=j.url.matches(".*([?&]list=|/playlists?[/?]|/sets/|/album/|/showcase/).*");
+    add(card,button(is?OK:BELL,is?"تتابعها":row?"تابِع القائمة":"تابِع القناة",false,()->{
+     if(Follow.of(Main.this,j.url)!=null){mine();return;}ask();
+     if(!Follow.add(Main.this,j)){snack("تتابع "+Follow.MOST+"، وهذا أقصى عدد. ألغِ واحدة لتضيف غيرها.","متابعاتي",Main.this::mine,null);return;}
+     shape="";sync();snack("يخبرك سحاب حين ينزل فيها جديد.","تراجع",()->{Follow.One f=Follow.of(Main.this,j.url);if(f!=null)Follow.drop(Main.this,f);shape="";sync();},null);
+    }),0);
+   }
    LinearLayout foot=box(true);
    if(j.state==Work.RUN){
     bar=bar();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(8));p.setMargins(dp(2),dp(12),dp(2),dp(4));card.addView(bar,p);
@@ -373,6 +381,16 @@ public class Main extends Archive {
   add(line,go[0],2);add(line,button("إلغاء",false,s::dismiss),1);((LinearLayout)((View)roll).getParent()).addView(line,-1,-2);
   count.run();s.show();
  }
+ // ---- one line for all that is followed
+ LinearLayout follows;String told="";
+ void mine(){startActivity(new Intent(this,Mine.class));}
+ void following(){
+  if(follows==null)return;List<Follow.One> l=Follow.all(this);int n=Follow.news(this);String s=l.size()+" "+n;if(s.equals(told))return;told=s;follows.removeAllViews();if(l.isEmpty())return;
+  LinearLayout r=box(true);panel(r);r.setPadding(dp(14),dp(8),dp(12),dp(8));r.setMinimumHeight(dp(64));ImageView b=new ImageView(this);b.setImageDrawable(symbol(BELL,24,ink));r.addView(b,dp(26),dp(26));
+  LinearLayout w=box(false);TextView t=label("متابعاتي",16,ink),x=label(n>0?Follow.fresh(n):"لا جديد",14,secondary());t.setTypeface(bold);for(TextView v:new TextView[]{t,x}){v.setPadding(dp(4),dp(1),dp(11),dp(1));w.addView(v,-1,-2);}r.addView(w,new LinearLayout.LayoutParams(0,-2,1));
+  if(n>0){TextView c=label(String.valueOf(n),15,Color.WHITE);c.setTypeface(bold);c.setGravity(Gravity.CENTER);c.setPadding(0,0,0,0);c.setBackground(metal(true));c.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);r.addView(c,dp(32),dp(32));}
+  r.setOnClickListener(v->mine());add(follows,r,0);
+ }
  final Map<String,Card> works=new HashMap<>();
  String shape="",lit;Runnable own;
  /** Shows what the list says; the cards are made anew only when one comes, goes or changes its state. */
@@ -401,7 +419,7 @@ public class Main extends Archive {
    for(Work.Job j:order)if(j.state==Work.DONE&&j.send){j.send=false;if(page==0&&Work.visible&&hasWindowFocus())share(null,j.title,()->startActivity(Send.of(this,j.uri)),()->open(j.uri,j.type,true));}
   }else for(Card c:works.values())c.show();
   int p=-1;for(Work.Job j:Work.jobs)if(j.state==Work.RUN&&!j.app())p=j.percent;
-  mark.now(p);
+  mark.now(p);following();
   nav.progress(p);updates();
   if(Work.arrived&&Work.visible){Work.arrived=false;installUpdate();}
  }
@@ -530,7 +548,7 @@ public class Main extends Archive {
   turn[0]=()->{int k=prefs.getInt("kind",0);deep.setVisibility(k==0?0:4);only.setVisibility(k==0?4:0);only.setText(k==1?"الصوت وحده دون الصورة":k==2?"الكلام المكتوب دون الفيديو":"مثل PDF وWord والصور من صفحة واحدة");if(k==0||!fx)return;only.setAlpha(0);only.animate().alpha(1).setDuration(180).start();};turn[0].run();
   TextView go=button(DOWN,"تحميل",true,this::download);go.setTextSize(20);go.setMinHeight(dp(60));add(home,go,0);
   hint=label("",15,secondary());hint.setGravity(Gravity.CENTER);add(home,hint,0);
-  list=box(false);home.addView(list,-1,-2);
+  list=box(false);home.addView(list,-1,-2);follows=box(false);home.addView(follows,-1,-2);told="";
   history=box(false);add(root,history,0);
 
   settings=box(false);add(root,settings,0);
@@ -562,6 +580,7 @@ public class Main extends Archive {
   String act=String.valueOf(i.getAction()),link=i.getStringExtra("link");
   if(act.matches("page[0-2]"))select(act.charAt(4)-'0');
   else if(act.equals("new")){select(2);scroll.post(()->scroll.requestChildFocus(updateBox,updateBox));}
+  else if(act.equals("follows")){select(0);mine();}
   else if(act.equals("install")){select(2);if(fetched())installUpdate();}
   else if(link!=null&&(act.equals("add")||act.equals("fill"))){
    given=true;select(0);
@@ -576,7 +595,7 @@ public class Main extends Archive {
  protected void onResume(){super.onResume();Work.screen=own;Work.visible=true;Work.seen(this);readClip=!given;given=false;refresh();sync();count();mini();Work.go(this);
   if(waitingPermission){waitingPermission=false;if(getPackageManager().canRequestPackageInstalls())installUpdate();else{news="لم يُسمح لسحاب بالتثبيت.";updates();}}
   else checkUpdate(false);
-  Fresh.plan(this);
+  Fresh.plan(this);Follow.look(this,false);getSystemService(NotificationManager.class).cancel(Follow.TOLD,Follow.ID);
  }
  public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);if(f&&readClip){readClip=false;clip(false);}}
  void clip(boolean manual){

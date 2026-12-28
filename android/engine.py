@@ -76,14 +76,14 @@ def kind(e):
     return next((k for k,p in KINDS if re.search(p,text)),'other')
 # "res" is the short side, so 720 is also right for a video filmed upright: the best up to it, else the nearest above.
 sound=quality=='audio'
-res='res' if quality in ('best','text','files','look') else 'res:360' if sound else f'res:{int(quality)}'
+res='res' if quality in ('best','text','files','look','news') else 'res:360' if sound else f'res:{int(quality)}'
 opts=dict(concurrent_fragment_downloads=workers,skip_unavailable_fragments=False,noprogress=True,noplaylist=True,playlistend=1,quiet=True,no_warnings=True,socket_timeout=25,retries=3,fragment_retries=5,continuedl=True,
     js_runtimes={'quickjs':{'path':bin+'/libqjs.so'}},ffmpeg_location=bin+'/libffmpeg.so',
     format='bv*+ba/b/bv',format_sort=[res,'ext:mp4:m4a'],merge_output_format='mp4/mkv',
     match_filter=lambda d,**kw:'live' if d.get('is_live') else None,
     outtmpl='clip.%(ext)s',progress_hooks=[progress],postprocessor_hooks=[after])
 # many sites say which words they have only when they are asked for from the beginning
-if quality=='look':opts.update(socket_timeout=12,retries=1,extractor_retries=1)
+if quality in ('look','news'):opts.update(socket_timeout=12,retries=1,extractor_retries=1)
 if quality=='text' or job.get('subs'):opts.update(writesubtitles=True,writeautomaticsub=True)
 def fail(k,e=None):
     """The kind, then the engine's own words, for the report to the studio."""
@@ -220,7 +220,7 @@ def line(n,e):
     u=e.get('url') if e.get('_type') in ('url','url_transparent') else None
     if not re.match(r'https?://',u or ''):u=None
     pics=[t.get('url') for t in e.get('thumbnails') or () if t.get('url')]
-    return dict(url=u or url,item=0 if u else n,title=e.get('title') or '',length=e.get('duration') or 0,pic=e.get('thumbnail') or (pics[len(pics)//2] if pics else ''))
+    return dict({'tab':True} if e.get('ie_key')=='YoutubeTab' else {},url=u or url,item=0 if u else n,title=e.get('title') or '',length=e.get('duration') or 0,pic=e.get('thumbnail') or (pics[len(pics)//2] if pics else ''))
 def save_file(y,u):
     """Whatever is not a page: a picture, a document, an archive. False for a page."""
     with y.urlopen(Request(u)) as h:
@@ -512,8 +512,21 @@ def look(y):
     high=max((min(f['width'],f['height']) if f.get('width') and f.get('height') else f.get('height') or 0 for f in seen),default=0)
     if not r.get('is_live') and (form or r.get('_type')):keep_look(y,info=r)
     say('LOOK',dict(type='audio' if heard else 'video',title=r.get('title') or '',pic=pic(r),length=r.get('duration') or 0,high=high,live=bool(r.get('is_live')),no=['video'] if heard else []))
+def news(y):
+    """For what the person follows: the first of a channel, all of a list (the new ones may be at its end). The parts of a channel are opened."""
+    r=open_page(y,url)
+    if not several(r):fail('link')
+    out=[];many=500 if re.search(r'[?&]list=|/playlists?[/?]|/sets/|/album/|/showcase/',url) else 60
+    for n,e in enumerate(islice(r['entries'],many),1):
+        if not e:continue
+        if e.get('ie_key')!='YoutubeTab':out.append(line(n,e));continue
+        try:t=open_page(y,e['url'])
+        except Exception:continue # a part without anything in it
+        if several(t):out+=[line(0,x) for x in islice(t['entries'],30) if x and x.get('ie_key')!='YoutubeTab']
+    say('LOOK',dict(type='news',title=r.get('title') or '',entries=out))
 def main(y):
     if quality=='look':return look(y)
+    if quality=='news':return news(y)
     if quality=='files' and not job.get('file'):
         if not page and save_file(y,url):return
         title,found=page_files(y)
@@ -568,7 +581,7 @@ def attempt():
         if page and quality=='text' and not item and kind(error) in ('link','other') and caught():
             t=re.search(r'<title[^>]*>([^<]*)',seen_page(),re.I)
             return words(y,dict(id='page',title=html.unescape(t[1]).strip() if t else '',webpage_url=url,extractor='generic',extractor_key='Generic',formats=[]),None)
-        if quality in ('text','look') or kind(error)!='link' or item or job.get('file'):raise error
+        if quality in ('text','look','news') or kind(error)!='link' or item or job.get('file'):raise error
         if not page and save_file(y,url):sys.exit(0)
         title,found=([],[]) if sound or page else pictures(y)
         found=[dict(url=u,item=0,title='',length=0,pic=u,file=True,ext='jpg') for u in found]
@@ -591,7 +604,7 @@ for last in turns:
         if reached and k=='gone' and refused(e):k='other'
         if as_browser and not last and not page and walled(e) and k in ('other','login','net','gone'):
             opts['impersonate']=ImpersonateTarget('chrome');say('LOG','as a browser');continue
-        if quality=='look':fail(k,e)
+        if quality in ('look','news'):fail(k,e)
         # sites that answer oddly once often answer rightly the second time
         if not last and k=='other' and not page:time.sleep(1.5);continue
         fail(k,e)

@@ -1,6 +1,6 @@
 package app.sahab.video;
 import android.content.Context;
-import android.graphics.Bitmap;
+import android.os.SystemClock;
 import java.io.File;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -11,9 +11,20 @@ import org.json.*;
 final class Peek{
  /** The last links that were looked at, while the app lives. */
  private static final Map<String,JSONObject> seen=Collections.synchronizedMap(new LinkedHashMap<String,JSONObject>(){protected boolean removeEldestEntry(Map.Entry<String,JSONObject> e){return size()>20;}});
- final String url;final File dir;volatile boolean over;java.lang.Process process;boolean done;
+ final String url;final File dir;String want="look";volatile boolean over;java.lang.Process process;boolean done;
  private Peek(Context c,String url){this.url=url;dir=new File(c.getFilesDir(),"peek/"+Long.toString(System.nanoTime(),36));}
  interface Told{void told(JSONObject what);}
+ /** One look without a window; the caller waits. */
+ static JSONObject once(Context c,String url,String want,java.util.function.BooleanSupplier stop){
+  Peek k=new Peek(c.getApplicationContext(),url);k.want=want;long till=SystemClock.elapsedRealtime()+90000;
+  Thread watch=new Thread(()->{while(!k.done&&!k.over){if(stop.getAsBoolean()||SystemClock.elapsedRealtime()>till){k.end();return;}SystemClock.sleep(500);}});watch.start();
+  try{
+   JSONObject o=Engine.look(c,k,null);
+   // a hidden browser only while the person is here
+   if(!k.over&&Work.visible&&o!=null&&o.optString("fail").matches("other|login")){Browse.Page p=Browse.look(c,url,()->k.over);if(p!=null&&!k.over)o=Engine.look(c,k,p);}
+   return o;
+  }finally{k.done=true;Engine.wipe(k.dir);}
+ }
  static JSONObject known(String url){return seen.get(url);}
  /** Sites of sound alone: known by the address, before anything is asked. */
  static boolean heard(String url){return host(url).matches("(.+\\.)?(bandcamp\\.com|soundcloud\\.com|mixcloud\\.com|audiomack\\.com)|podcasts\\.apple\\.com")&&!host(url).equals("daily.bandcamp.com");}

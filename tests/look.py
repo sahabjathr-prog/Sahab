@@ -59,5 +59,15 @@ for name,text,n,first in (('players',f"<title>Winter Songs | Bandcamp Daily</tit
         if name!='links':
             assert r['entries'][1]['item']==2 and r['entries'][0]['length']==2;k,r=go('audio',item=2);assert k=='RESULT' and r['title']=='Rawppl - Song 2' and any(x.startswith('clip.') for x in os.listdir(f)),(r,os.listdir(f))
         else:assert r['entries'][0]['url']=='https://one.bandcamp.com/album/first-snow'
+# what is read once a day for a channel that is followed: its parts are opened, a list is read further than a channel
+code='''import sys,json;s=open(sys.argv[2]).read().split('turns=[False,True]')[0];U=sys.argv[3];sys.argv=['e',json.dumps(dict(bin='',url=U,quality='news'))];exec(s)
+P=lambda l:dict(_type='playlist',title='Kitchen - Videos',entries=iter(l));V=lambda n:dict(_type='url',url=f'https://www.youtube.com/watch?v={n:011}',ie_key='Youtube',title=str(n),duration=5)
+T=lambda n:dict(_type='url',url='https://www.youtube.com/@k/'+n,ie_key='YoutubeTab',title=n)
+def open_page(y,u):
+    if u.endswith('/live'):raise Exception('nothing in it')
+    return P([T('videos'),T('live'),T('shorts')]) if u.endswith('@k') else P([V(i) for i in range(700)])
+news(None)'''
+for u,n in (('https://www.youtube.com/@k',60),('https://www.youtube.com/@k/videos',60),('https://www.youtube.com/playlist?list=PL1',500)):
+    o=subprocess.run([sys.executable,'-c',code,'',engine,u],cwd=d,capture_output=True,text=True);r=json.loads(o.stdout.split(' ',1)[1]);assert len(r['entries'])==n and r['entries'][0]['item']==0 and r['entries'][0]['length']==5 and not any(e.get('tab') for e in r['entries']),(u,len(r['entries']),o.stderr[-300:])
 assert subprocess.run([sys.executable,engine,json.dumps(dict(bin=bin,url='',quality='warm'))],cwd=d).returncode==0
 print('The look is right')

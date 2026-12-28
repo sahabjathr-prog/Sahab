@@ -12,7 +12,7 @@ public class Fresh extends JobService{
  /** Follows the switch in the settings; called whenever the app is opened. */
  static void plan(Context c){
   JobScheduler s=c.getSystemService(JobScheduler.class);if(s==null)return;
-  if(c.getSharedPreferences("local",0).getInt("tell",1)==0){s.cancel(ID);return;}
+  if(c.getSharedPreferences("local",0).getInt("tell",1)==0&&Follow.all(c).isEmpty()){s.cancel(ID);return;}
   if(s.getPendingJob(ID)==null)s.schedule(new JobInfo.Builder(ID,new ComponentName(c,Fresh.class)).setPeriodic(86400000L).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build());
  }
  /** Reads what the studio published last, and remembers it. */
@@ -31,8 +31,24 @@ public class Fresh extends JobService{
    .setContentIntent(PendingIntent.getActivity(c,ID,new Intent(c,Main.class).setAction("new").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE)).build());
   p.edit().putLong("told",v).commit();
  }
+ private volatile boolean stop;
  public boolean onStartJob(JobParameters a){
-  new Thread(()->{try{Work.load(this);tell(this,look(this));}catch(Exception ignored){} /* tomorrow again */ jobFinished(a,false);}).start();return true;
+  stop=false;
+  new Thread(()->{
+   Work.load(this);
+   if(getSharedPreferences("local",0).getInt("tell",1)!=0)try{tell(this,look(this));}catch(Exception ignored){} // tomorrow again
+   try{Follow.tell(this,Follow.look(this,false,()->stop));quietly();}catch(RuntimeException ignored){}
+   if(!stop)jobFinished(a,false);
+  }).start();return true;
  }
- public boolean onStopJob(JobParameters a){return true;}
+ public boolean onStopJob(JobParameters a){stop=true;return false;}
+ /** What was put into the list by itself is saved while this job lives (Android gives it ten minutes); the rest waits for the next time. */
+ void quietly(){
+  if(stop||Work.visible||Work.running||!Work.link()||!Follow.wifi(this))return;boolean any=false;for(Work.Job j:Work.jobs)any|=j.quiet&&j.state==Work.WAIT;if(!any)return;
+  ServiceConnection w=new ServiceConnection(){public void onServiceConnected(ComponentName n,android.os.IBinder b){}public void onServiceDisconnected(ComponentName n){}};
+  if(!bindService(new Intent(this,Work.class),w,Context.BIND_AUTO_CREATE))return;
+  long till=android.os.SystemClock.elapsedRealtime()+8*60000L;android.os.SystemClock.sleep(3000);
+  while(!stop&&Work.running&&android.os.SystemClock.elapsedRealtime()<till)android.os.SystemClock.sleep(1000);
+  unbindService(w);
+ }
 }

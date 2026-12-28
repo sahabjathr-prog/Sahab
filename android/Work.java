@@ -23,6 +23,8 @@ public class Work extends Service {
   String lang="",form="";
   /** Which list it came from and its place there, so that the player can go on to the next. */
   String list="",listed="";int place;/** Which of a short list are marked, while its card is on the page. */boolean[] on;
+  /** Saved by itself for something that is followed: told once with the rest, not one by one. */
+  boolean quiet;
   /** A new file made of a saved one (q "edit"): of which, from and to in thousandths (to = 0: all of it), not larger than limit
    (0 = as it is), and whether it is offered for sending when it is ready. `words` = where its words are kept. */
   /** What the phone's own browser was given, after the site refused the engine; the engine's own words about a failure. */
@@ -59,7 +61,7 @@ public class Work extends Service {
     JSONObject o=a.getJSONObject(i);Job j=new Job();
     j.id=o.getString("id");j.url=o.getString("url");j.q=o.getString("q");j.title=o.optString("title");
     j.kind=o.optString("kind");j.item=o.optInt("item");j.file=o.optBoolean("file");j.choice=o.optJSONArray("choice");j.lang=o.optString("lang");j.form=o.optString("form");j.list=o.optString("list");j.listed=o.optString("listed");j.place=o.optInt("place");j.length=o.optLong("length");
-    j.pick=o.optString("pick");if(o.has("src")){j.src=Uri.parse(o.optString("src"));j.from=o.optInt("from");j.to=o.optInt("to");j.limit=o.optLong("limit");j.send=o.optBoolean("send");j.key=o.optString("key");j.parts=o.optString("parts");j.each=o.optInt("each");}
+    j.pick=o.optString("pick");j.quiet=o.optBoolean("quiet");if(o.has("src")){j.src=Uri.parse(o.optString("src"));j.from=o.optInt("from");j.to=o.optInt("to");j.limit=o.optLong("limit");j.send=o.optBoolean("send");j.key=o.optString("key");j.parts=o.optString("parts");j.each=o.optInt("each");}
     j.state=FAIL.equals(o.optString("state"))?FAIL:j.choice!=null?ASK:WAIT;j.why=Engine.why(j.kind);j.counted=j.state==FAIL;
     jobs.add(j);
    }
@@ -71,7 +73,7 @@ public class Work extends Service {
  }
  static synchronized void keep(Context c){
   JSONArray a=new JSONArray();
-  try{for(Job j:jobs)if(j.state!=DONE)a.put(new JSONObject().put("id",j.id).put("url",j.url).put("q",j.q).put("title",j.title).put("kind",j.kind).put("state",j.state).put("item",j.item).put("file",j.file).put("length",j.length).put("choice",j.choice).put("lang",j.lang).put("form",j.form).put("list",j.list).put("listed",j.listed).put("place",j.place).put("src",j.src==null?null:j.src.toString()).put("from",j.from).put("to",j.to).put("limit",j.limit).put("send",j.send).put("key",j.key).put("parts",j.parts).put("each",j.each).put("pick",j.pick));}catch(JSONException ignored){}
+  try{for(Job j:jobs)if(j.state!=DONE)a.put(new JSONObject().put("id",j.id).put("url",j.url).put("q",j.q).put("title",j.title).put("kind",j.kind).put("state",j.state).put("item",j.item).put("file",j.file).put("length",j.length).put("choice",j.choice).put("lang",j.lang).put("form",j.form).put("list",j.list).put("listed",j.listed).put("place",j.place).put("quiet",j.quiet?true:null).put("src",j.src==null?null:j.src.toString()).put("from",j.from).put("to",j.to).put("limit",j.limit).put("send",j.send).put("key",j.key).put("parts",j.parts).put("each",j.each).put("pick",j.pick));}catch(JSONException ignored){}
   c.getSharedPreferences("local",0).edit().putString("queue",a.toString()).commit();
  }
  static Job find(String id){for(Job j:jobs)if(j.id.equals(id))return j;return null;}
@@ -127,7 +129,7 @@ public class Work extends Service {
  static void take(Context c,Job list,List<JSONObject> chosen){
   List<Job> all=new ArrayList<>();
   for(JSONObject o:chosen){
-   Job j=fresh();j.url=o.optString("url");j.item=o.optInt("item");j.file=o.optBoolean("file");j.q=list.q;if(j.words()){j.lang="best";j.form="txt";}j.length=o.optLong("length");
+   Job j=fresh();j.url=o.optString("url");j.item=o.optInt("item");j.file=o.optBoolean("file");j.q=list.q;if(j.words()){j.lang="best";j.form="txt";}j.length=o.optLong("length");j.quiet=list.quiet;
    j.title=o.optString("title");if(j.title.isEmpty())j.title=chosen.size()>1?list.title+" "+(all.size()+1):list.title;
    if(list.choice!=null&&list.choice.length()>1){j.list=list.url;j.listed=list.title;for(int k=0;k<list.choice.length();k++)if(list.choice.opt(k)==o)j.place=k;}
    boolean twice=false;for(Job x:jobs)twice|=x.url.equals(j.url)&&x.item==j.item&&x.q.equals(j.q)&&(x.state==WAIT||x.state==RUN);
@@ -169,12 +171,16 @@ public class Work extends Service {
  }
  /** Starts whatever waits. The app must be in front, or Android refuses. */
  static void go(Context c){
-  load(c);if(running||!pending())return;
+  load(c);if(running?!quietly||!visible:!pending())return;
   try{c.startForegroundService(new Intent(c,Work.class).setAction("go"));}catch(RuntimeException ignored){}
  }
 
  // ---- the service
- public IBinder onBind(Intent i){return null;}
+ /** Android lets nothing begin in front from behind. While the daily job runs, the list is worked through quietly, bound to that job;
+  when the app is opened in the meantime it goes on in front as ever. */
+ static volatile boolean quietly;
+ public IBinder onBind(Intent i){load(this);if(!running&&pending()){running=quietly=true;new Thread(this::loop).start();}return new Binder();}
+ public boolean onUnbind(Intent i){if(quietly){over=true;Job j=now;if(j!=null){java.lang.Process p;synchronized(j){p=j.process;}if(p!=null)p.destroy();}}return false;}
  public void onCreate(){
   super.onCreate();
   NotificationManager nm=getSystemService(NotificationManager.class);
@@ -209,6 +215,7 @@ public class Work extends Service {
   }
   load(this);Count.me(this);
   startForeground(1,card(),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+  if(running&&quietly)main.postDelayed(tick,1000);quietly=false;
   if(!running){running=true;main.postDelayed(tick,1000);new Thread(this::loop).start();}
   return START_NOT_STICKY;
  }
@@ -234,8 +241,8 @@ public class Work extends Service {
   main.post(()->{
    running=false;
    // one that was added while the last was closing
-   if(!over&&pending()){running=true;main.postDelayed(tick,1000);new Thread(this::loop).start();return;}
-   stopForeground(true);stopSelf();changed();
+   if(!over&&pending()){running=true;if(!quietly)main.postDelayed(tick,1000);new Thread(this::loop).start();return;}
+   quietly=false;stopForeground(true);stopSelf();changed();
   });
  }
  void work(Job j){
@@ -404,7 +411,7 @@ public class Work extends Service {
   ClipData c=ClipData.newRawUri("files",l.get(0));for(int k=1;k<l.size();k++)c.addItem(new ClipData.Item(l.get(k)));i.setClipData(c);return Intent.createChooser(i,"مشاركة");
  }
  void tell(Job j){
-  if(visible)return;
+  if(visible||j.quiet)return;
   if(j.app()&&j.state!=FAIL){
    getSystemService(NotificationManager.class).notify("done",7,note(DONE,j.title+" جاهز","المس للتثبيت").setAutoCancel(true).setSmallIcon(android.R.drawable.stat_sys_download_done)
     .setContentIntent(PendingIntent.getActivity(this,7,new Intent(this,Main.class).setAction("install").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE)).build());

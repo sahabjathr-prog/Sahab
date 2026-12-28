@@ -438,6 +438,47 @@ public class ShotTest{
   if(p.getInt("tell",1)==1)((View)find(a.getWindow().getDecorView(),"إشعار عند توفر").getParent()).performClick();idle();
   Assert.assertEquals(0,p.getInt("tell",1));Assert.assertNull(s.getPendingJob(6));p.edit().remove("told").commit();tell.invoke(null,app,j);Assert.assertEquals(0,nm.getActiveNotifications().length);
  }
+ static org.json.JSONArray films(int from,int to)throws Exception{String[] n={"كعك العيد بالسمسم","مربى المشمش بلا سكر","وصفة خبز الطابون في البيت","أسرار العجين الطري","شوربة العدس في عشر دقائق","مقلوبة الباذنجان","خبز الصاج"};org.json.JSONArray a=new org.json.JSONArray();for(int i=from;i>=to;i--)a.put(new org.json.JSONObject().put("url","https://www.youtube.com/watch?v="+String.format(Locale.ROOT,"%011d",i)).put("item",0).put("title",n[i%7]).put("length",120+i*37).put("pic",""));return a;}
+ @Test public void follow()throws Exception{ // a channel is followed; what comes later is new, is chosen, told once, or saved by itself
+  Class<?> k=Class.forName("app.sahab.video.Follow");java.lang.reflect.Method learn=null,look=null,save=null,tell=null;for(java.lang.reflect.Method m:k.getDeclaredMethods()){m.setAccessible(true);if(m.getName().equals("learn"))learn=m;if(m.getName().equals("save"))save=m;if(m.getName().equals("tell"))tell=m;}
+  Robolectric.setupContentProvider(Fake.class,"fake");
+  for(int mode=1;mode<3;mode++){
+   Application app=RuntimeEnvironment.getApplication();SharedPreferences p=app.getSharedPreferences("local",0);p.edit().clear().putBoolean("asked",true).commit();jobs().clear();java.lang.reflect.Field all=field(k,"all");all.setAccessible(true);all.set(null,null);
+   Object j=job("ASK","مطبخ أم خالد - Videos",0,"","");set0(j,"url","https://www.youtube.com/@kitchen/videos");set0(j,"length",0L);set0(j,"choice",films(9,1));jobs().add(j);
+   Activity a=open(mode,1f);View r=a.getWindow().getDecorView();shot(a,"follow_card"+mode,false);View f=find(r,"تابِع القناة");Assert.assertNotNull(f);f.performClick();idle();
+   Assert.assertNotNull(find(r,"تتابعها"));List<?> l=(List<?>)get(null,"Follow.all");Assert.assertEquals(1,l.size());Object one=l.get(0);Assert.assertEquals("مطبخ أم خالد",get(one,"title"));Assert.assertNotNull(find(r,"لا جديد"));
+   // the next day: two more, one of them the person has saved already
+   p.edit().putString("archive","[{\"uri\":\"content://fake/1\",\"name\":\"x\",\"url\":\"https://youtu.be/00000000010\",\"time\":1}]").commit();
+   learn.invoke(null,app,one,films(12,1),System.currentTimeMillis());Set<?> fresh=(Set<?>)get(one,"fresh");Assert.assertEquals(2,fresh.size());List<?> items=(List<?>)get(one,"items");Assert.assertEquals(12,items.size());Assert.assertTrue(items.get(0).toString().contains("00000000012"));
+   learn.invoke(null,app,one,films(12,1),System.currentTimeMillis());Assert.assertEquals(2,((Set<?>)get(one,"fresh")).size()); // still two
+   learn.invoke(null,app,one,new org.json.JSONArray(),1L);Assert.assertEquals(12,((List<?>)get(one,"items")).size()); // a page that failed takes nothing away
+   get0("Follow","keep",app);all.set(null,null);call(a,"sync",null,null);idle();l=(List<?>)get0("Follow","all",app);one=l.get(0);Assert.assertEquals(2,((Set<?>)get(one,"fresh")).size()); // kept over a restart
+   jobs().clear();call(a,"sync",null,null);idle();Assert.assertNotNull(find(r,"مقطعان جديدان"));shot(a,"follow_home"+mode,false);
+   NotificationManager nm=app.getSystemService(NotificationManager.class);Map<Object,Integer> m=new LinkedHashMap<>();m.put(one,2);set("visible",false);tell.invoke(null,app,m);Assert.assertEquals(1,nm.getActiveNotifications().length);Assert.assertEquals("مطبخ أم خالد: مقطعان",String.valueOf(nm.getActiveNotifications()[0].getNotification().extras.get("android.text")));
+   Intent go=Shadows.shadowOf(nm.getActiveNotifications()[0].getNotification().contentIntent).getSavedIntent();call(a,"receive",Intent.class,go);Assert.assertTrue(Shadows.shadowOf(a).getNextStartedActivity().getComponent().getClassName().endsWith(".Mine"));nm.cancelAll();
+   for(int i=0;i<2;i++){Object x=job("ASK",i==0?"تلاوات الحرم":"دروس الرياضيات للصف الرابع",0,"","");set0(x,"url","https://www.youtube.com/playlist?list=PL"+i);set0(x,"choice",films(40+i,38));Assert.assertEquals(true,get1("Follow","add",app,x));}
+   Activity b=Robolectric.buildActivity((Class<? extends Activity>)Class.forName("app.sahab.video.Mine")).setup().get();idle();View q=b.getWindow().getDecorView();shot(b,"follow_mine"+mode,false);Assert.assertNotNull(find(q,"افحص الآن"));
+   find(q,"خيارات مطبخ").performClick();idle();shot(b,"follow_menu"+mode,true);org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss();
+   ((View)find(q,"مطبخ أم خالد").getParent().getParent()).performClick();idle();q=b.getWindow().getDecorView();Assert.assertNotNull(find(q,"تحميل المختار  ·  2"));shot(b,"follow_one"+mode,false);
+   if(mode==1){b.onBackPressed();Assert.assertEquals(0,((Set<?>)get(one,"fresh")).size());Assert.assertFalse(b.isFinishing());}
+   else{find(q,"تحميل المختار").performClick();idle();Assert.assertEquals(2,jobs().size());Assert.assertEquals("مطبخ أم خالد",get(jobs().get(0),"listed"));Assert.assertTrue(b.isFinishing());jobs().clear();
+    // by itself: on Wi-Fi only, quietly
+    learn.invoke(null,app,one,films(14,1),2L);set0(one,"auto",true);android.net.ConnectivityManager cm=app.getSystemService(android.net.ConnectivityManager.class);android.net.NetworkCapabilities can=org.robolectric.shadows.ShadowNetworkCapabilities.newInstance();Shadows.shadowOf(can).addCapability(12);Shadows.shadowOf(can).addTransportType(0);Shadows.shadowOf(cm).setNetworkCapabilities(cm.getActiveNetwork(),can);
+    Assert.assertEquals(false,save.invoke(null,app));Assert.assertEquals(0,jobs().size());Shadows.shadowOf(can).addTransportType(1);Assert.assertEquals(true,save.invoke(null,app));Assert.assertEquals(2,jobs().size());Assert.assertEquals(true,get(jobs().get(0),"quiet"));Assert.assertEquals(0,((Set<?>)get(one,"fresh")).size());
+    jobs().clear();for(int i=0;i<30;i++){Object x=job("ASK","قناة "+i,0,"","");set0(x,"url","https://www.youtube.com/@c"+i+"/videos");set0(x,"choice",films(5,1));get1("Follow","add",app,x);}Assert.assertEquals(20,((List<?>)get0("Follow","all",app)).size());}
+   // songs of an album and parts of a page are not followed
+   Object x=job("ASK","ألبوم",0,"","");set0(x,"url","https://a.bandcamp.com/album/x");set0(x,"choice",films(3,1));Assert.assertEquals(false,((java.lang.reflect.Method)method("Follow","can")).invoke(null,x));
+   all.set(null,null);p.edit().clear().commit();jobs().clear();
+  }
+ }
+ static Object get0(String c,String m,Object a)throws Exception{for(java.lang.reflect.Method x:Class.forName("app.sahab.video."+c).getDeclaredMethods())if(x.getName().equals(m)&&x.getParameterCount()==1&&x.getParameterTypes()[0]==Context.class){x.setAccessible(true);return x.invoke(null,a);}throw new Exception(m);}
+ static Object get1(String c,String m,Object a,Object b)throws Exception{for(java.lang.reflect.Method x:Class.forName("app.sahab.video."+c).getDeclaredMethods())if(x.getName().equals(m)&&x.getParameterCount()==2){x.setAccessible(true);return x.invoke(null,a,b);}throw new Exception(m);}
+ @Test public void quietly()throws Exception{ // the daily job works through the list without a notification of its own, and leaves nothing running
+  Application app=RuntimeEnvironment.getApplication();app.getSharedPreferences("local",0).edit().clear().commit();jobs().clear();set("visible",false);set("running",false);Object j=job("WAIT","كعك العيد",0,"","");set0(j,"quiet",true);jobs().add(j);
+  Service w=(Service)Robolectric.buildService((Class<? extends Service>)Class.forName("app.sahab.video.Work")).create().get();Assert.assertNotNull(w.onBind(new Intent()));Assert.assertEquals(true,get(null,"Work.running"));
+  for(int i=0;i<200&&(Boolean)get(null,"Work.running");i++){Thread.sleep(50);Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200));}
+  Assert.assertEquals(false,get(null,"Work.running"));Assert.assertEquals(false,get(null,"Work.quietly"));Assert.assertNotEquals(get(null,"Work.WAIT"),get(j,"state"));Assert.assertEquals(0,app.getSystemService(NotificationManager.class).getActiveNotifications().length);w.onUnbind(new Intent());jobs().clear();
+ }
  @Test public void addresses()throws Exception{ // the short address of a «share» button, and what is asked for the name
   Class<?> k=Class.forName("app.sahab.video.Peek");for(String[] x:new String[][]{{"https://vt.tiktok.com/ZSabc/","true"},{"https://www.tiktok.com/t/ZTabc/","true"},{"https://pin.it/abc","true"},{"https://www.reddit.com/r/aww/s/AbC","true"},{"https://www.tiktok.com/@a/video/1","false"},{"https://youtu.be/abc","false"},{"https://nottiktok.com/t/x","false"}}){java.lang.reflect.Method m=k.getDeclaredMethod("brief",String.class);m.setAccessible(true);Assert.assertEquals(x[0],x[1],String.valueOf(m.invoke(null,x[0])));}
   java.lang.reflect.Method c=k.getDeclaredMethod("clean",String.class),n=k.getDeclaredMethod("namer",String.class);c.setAccessible(true);n.setAccessible(true);
