@@ -1,6 +1,6 @@
 # سحاب (Sahab): notes for Claude
 
-Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 6.3 (versionCode 35), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
+Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 6.4 (versionCode 36), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
 
 ## Rules
 - Always reply to the owner in Arabic, short and in plain words.
@@ -93,5 +93,5 @@ NOT: a browser inside, accounts of our own (signing in to the sites came with 6.
 - 6.2 (34) PUBLISHED 2026-12-28 on his word (build 52286329496, release run 52289587528), as drawn (docs/mockups/link_look_6.2.png): the window of a shared link knows what is in it. `Peek` looks behind the window (engine quality «look»), `Ask.told` shows it; nothing moves, only what is CERTAIN not to be there is put out, a touch never waits. What was read goes on in look.json (30 minutes, once, never for words or files); if it no longer opens, the page is read again. tests/look.py, test `asking`. On the real sites (sites.yml with «look», tests/looks.py): 17 of 24 answered GitHub, mostly in 1 to 3 s there, and the download went on from what was read.
 - Owner's try of 6.2, 2026-12-28: the update NOTIFICATION arrived on his Xiaomi; YouTube's name came, a little late; Bandcamp put nothing out: it wants a real browser, the download goes that way, the look did not.
 - 6.3 (35) PUBLISHED 2026-12-28 on his word (build 52292272624): the look also goes through the phone's own browser (`Peek.start`, fail other|login), and the page is kept 10 minutes for the download and the album's songs (`Browse.kept`); sites of sound alone are known by the address (`Peek.heard`); the name and picture come first from the site's own short answer (oEmbed, `Peek.NAMES`); after an update the engine is made ready when the app opens (`Engine.warm`).
-- ASKED by the owner 2026-12-28: how many people use it. Answer: nothing counts them; GitHub counts the downloads of each release. Proposed, waits for his word: a small file on GitHub that each phone fetches once a day (nothing about the person in it), its daily growth = phones in use, written daily by sites.yml.
+- 6.4 (36) WRITTEN 2026-12-28 on his word: the number of users. `Count.me` (app opened, or a download begins) fetches day.txt / month.txt / new.txt of the release «count» once a day / month / ever; GitHub's own count of them is all that is known. Switch «يُعدّ جوالي…». users.yml (hourly) and tools/users.py write the issue «عدد مستخدمي سحاب» (label users). NEVER delete the release «count»: the counts would begin again.
 - NEXT: stage 5.

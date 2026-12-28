@@ -207,7 +207,7 @@ public class Work extends Service {
    Job j=now;if(j!=null)cancel(this,j);else if(!running)stopSelf(id);
    return START_NOT_STICKY;
   }
-  load(this);
+  load(this);Count.me(this);
   startForeground(1,card(),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
   if(!running){running=true;main.postDelayed(tick,1000);new Thread(this::loop).start();}
   return START_NOT_STICKY;

@@ -438,6 +438,19 @@ public class ShotTest{
   if(p.getInt("tell",1)==1)((View)find(a.getWindow().getDecorView(),"إشعار عند توفر").getParent()).performClick();idle();
   Assert.assertEquals(0,p.getInt("tell",1));Assert.assertNull(s.getPendingJob(6));p.edit().remove("told").commit();tell.invoke(null,app,j);Assert.assertEquals(0,nm.getActiveNotifications().length);
  }
+ @Test public void counted()throws Exception{ // a phone is counted once a day, once a month, once ever; not at all when it is switched off
+  List<String> asked=Collections.synchronizedList(new ArrayList<>());java.net.ServerSocket h=new java.net.ServerSocket(0,9,java.net.InetAddress.getLoopbackAddress());boolean[] shut={true};
+  Thread t=new Thread(()->{try{while(true)try(java.net.Socket c=h.accept()){BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream()));String l=r.readLine();while(!r.readLine().isEmpty());asked.add(l);c.getOutputStream().write((shut[0]?"HTTP/1.1 404 N\r\nContent-Length: 0\r\nConnection: close\r\n\r\n":"HTTP/1.1 200 OK\r\nContent-Length: 1\r\nConnection: close\r\n\r\n1").getBytes());}}catch(Exception e){}});t.setDaemon(true);t.start();
+  Application app=RuntimeEnvironment.getApplication();SharedPreferences p=app.getSharedPreferences("local",0);p.edit().clear().putInt("count",0).commit();Class<?> k=Class.forName("app.sahab.video.Count");java.lang.reflect.Field f=field(k,"home");f.setAccessible(true);Object was=f.get(null);f.set(null,"http://127.0.0.1:"+h.getLocalPort()+"/");
+  java.lang.reflect.Method me=k.getDeclaredMethod("me",Context.class);me.setAccessible(true);
+  android.net.ConnectivityManager cm=app.getSystemService(android.net.ConnectivityManager.class);android.net.NetworkCapabilities can=org.robolectric.shadows.ShadowNetworkCapabilities.newInstance();for(int x:new int[]{12,16})Shadows.shadowOf(can).addCapability(x);Shadows.shadowOf(cm).setNetworkCapabilities(cm.getActiveNetwork(),can);
+  try{
+   me.invoke(null,app);Thread.sleep(400);Assert.assertEquals(0,asked.size());p.edit().remove("count").commit();
+   me.invoke(null,app);Thread.sleep(600);Assert.assertEquals(1,asked.size());Assert.assertEquals("",p.getString("count-day",""));asked.clear();shut[0]=false; // not there: again the next time
+   me.invoke(null,app);Thread.sleep(900);Assert.assertEquals(asked.toString(),3,asked.size());me.invoke(null,app);Thread.sleep(400);Assert.assertEquals(3,asked.size());
+   p.edit().putString("count-day","2020-01-01").commit();me.invoke(null,app);Thread.sleep(600);Assert.assertEquals(4,asked.size());Assert.assertTrue(asked.get(3).startsWith("GET /day.txt"));
+  }finally{f.set(null,was);h.close();}
+ }
  @Test public void homes()throws Exception{
   java.net.ServerSocket h=new java.net.ServerSocket(0,9,java.net.InetAddress.getLoopbackAddress());Thread t=new Thread(()->{try{while(true)try(java.net.Socket c=h.accept()){BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream()));String q=r.readLine(),l;while((l=r.readLine())!=null&&!l.isEmpty());String b=q!=null&&q.contains("/b/sahab.json")?"{\"versionCode\":99}":"";c.getOutputStream().write(("HTTP/1.1 "+(b.isEmpty()?"404 No":"200 OK")+"\r\nContent-Length: "+b.length()+"\r\nConnection: close\r\n\r\n"+b).getBytes());}}catch(IOException e){}});t.setDaemon(true);t.start();
   String at="http://127.0.0.1:"+h.getLocalPort();String[] two={at+"/a/",at+"/b/"};java.lang.reflect.Method m=method("Engine","fetch");int[] w={0};

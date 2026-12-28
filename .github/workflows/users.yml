@@ -1,0 +1,36 @@
+# Every hour: how many phones use the app, in the issue «عدد مستخدمي سحاب». Counts only what GitHub itself counts: how often three
+# small files were fetched. Never delete those files or their release: the counts would begin again.
+name: users
+on:
+  schedule:
+    - cron: '53 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: users
+jobs:
+  users:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: |
+          set -euo pipefail
+          if ! gh release view count >/dev/null 2>&1; then
+            for n in day month new; do echo 1 > $n.txt; done
+            gh release create count day.txt month.txt new.txt --prerelease --latest=false --title "عدّاد" --notes "ملفات صغيرة يعدّ بها سحاب الجوالات التي تستعمله. لا تنزّلها ولا تحذفها."
+          fi
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" | jq -s add > releases.json
+          n=$(gh api "repos/$GH_REPO/issues?state=open&labels=users&per_page=1" --jq '.[0].number // empty')
+          : > old.md; if [ -n "$n" ]; then gh api "repos/$GH_REPO/issues/$n" --jq .body > old.md; fi
+          python3 tools/users.py old.md releases.json > new.md; cat new.md
+          if [ -z "$n" ]; then
+            gh api "repos/$GH_REPO/labels" -f name=users -f color=ff7526 >/dev/null 2>&1 || true
+            gh api "repos/$GH_REPO/issues" -f title="عدد مستخدمي سحاب" -F body=@new.md -f 'labels[]=users' --jq .html_url
+          else gh api -X PATCH "repos/$GH_REPO/issues/$n" -F body=@new.md >/dev/null; fi
