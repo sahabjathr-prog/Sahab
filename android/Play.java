@@ -29,7 +29,7 @@ public class Play extends Service{
   mp=new MediaPlayer();MediaPlayer me=mp;
   try{
    mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(t.sound()?AudioAttributes.CONTENT_TYPE_MUSIC:AudioAttributes.CONTENT_TYPE_MOVIE).build());
-   mp.setDataSource(app,t.uri);mp.setWakeMode(app,PowerManager.PARTIAL_WAKE_LOCK);
+   if(Early.is(t.uri)){Early.set(app,mp,t.uri);main.postDelayed(()->{if(mp==me&&!ready)bad();},25000);}else mp.setDataSource(app,t.uri);mp.setWakeMode(app,PowerManager.PARTIAL_WAKE_LOCK);
    if(surface!=null&&!t.sound())mp.setSurface(surface);
    mp.setOnVideoSizeChangedListener((m,w,h)->{if(m==mp){width=w;height=h;tell();}});
    mp.setOnPreparedListener(m->{
@@ -80,7 +80,8 @@ public class Play extends Service{
  private static boolean more(){int n=times(app);inside=false;return n==0||++done<n;}
  static void part(int from,int to){a=from;b=to;done=0;inside=false;main.removeCallbacks(again);if(to>0){if(at()<from||at()>=to)go(from);main.post(again);}tell();}
  private static final Runnable again=new Runnable(){public void run(){if(b<=0)return;if(playing()&&run==0&&!seeking){if(at()<b)inside=true;else if(!inside||more())go(a);else{part(-1,0);return;}}main.postDelayed(this,40);}};
- private static void bad(){why="لا يستطيع مشغّل الجوال فتح هذا الملف.";ready=false;wants=false;if(mp!=null)mp.release();mp=null;tell();}
+ static Context app(){return app;}
+ private static void bad(){boolean early=now!=null&&Early.is(now.uri);why=early?"لا يُعرض هذا الفيديو قبل اكتماله. ابقَ هنا، فيبدأ حين يكتمل.":"لا يستطيع مشغّل الجوال فتح هذا الملف.";if(early){Early.last=Math.max(at(),Early.last);if(Early.now!=null)Early.now.close();}ready=false;wants=false;if(mp!=null)mp.release();mp=null;tell();}
  static boolean playing(){return ready&&wants;}
  static int at(){try{return run!=0?(int)place:aim>=0?aim:ready?mp.getCurrentPosition():0;}catch(IllegalStateException e){return 0;}}
  static int length(){try{return ready?Math.max(0,mp.getDuration()):now==null?0:(int)now.length*1000;}catch(IllegalStateException e){return 0;}}
@@ -125,7 +126,7 @@ public class Play extends Service{
  static boolean rushing(){return run!=0;}
  /** Exact, and never two at once: while one runs only the last wish is kept, so dragging stays smooth. */
  static void go(int ms){
-  if(!ready)return;ms=Math.max(0,Math.min(length(),ms));
+  if(!ready)return;ms=Math.max(0,Math.min(Early.now!=null?Early.limit(length()):length(),ms));
   if(seeking){aim=ms;return;}
   try{seeking=true;mp.seekTo(ms,Math.abs(run)>4?run<0?MediaPlayer.SEEK_PREVIOUS_SYNC:MediaPlayer.SEEK_CLOSEST_SYNC:MediaPlayer.SEEK_CLOSEST);}catch(IllegalStateException e){seeking=false;}
   main.removeCallbacks(stuck);main.postDelayed(stuck,2500);
@@ -135,7 +136,7 @@ public class Play extends Service{
  static void show(Surface s){surface=s;if(mp!=null&&now!=null&&!now.sound())try{mp.setSurface(s);}catch(RuntimeException ignored){}}
  /** Lets go of the file alone; the service and the phone's controls stay for the one that follows. */
  private static void drop(){
-  if(mp!=null){keep(false);mp.release();}
+  if(mp!=null)keep(false);Early.end();if(mp!=null)mp.release();
   run=0;main.removeCallbacks(roll);mp=null;now=null;next=null;ready=wants=seeking=false;aim=-1;why="";a=-1;b=0;main.removeCallbacks(beat);main.removeCallbacks(on);main.removeCallbacks(again);
  }
  /** Forgets it: the page of a video was left, or the small bar was closed. */
@@ -149,7 +150,7 @@ public class Play extends Service{
  private static final Runnable beat=new Runnable(){public void run(){if(playing()){keep(false);main.postDelayed(this,5000);}}};
  private static JSONObject places(Context c){try{return new JSONObject(c.getSharedPreferences("local",0).getString("places","{}"));}catch(JSONException e){return new JSONObject();}}
  private static void keep(boolean end){
-  if(now==null||app==null||!end&&!ready)return;int all=length(),at=end?all:at();if(all<=0||at<3000)return;
+  if(now==null||app==null||!end&&!ready||Early.is(now.uri))return;int all=length(),at=end?all:at();if(all<=0||at<3000)return;
   JSONObject o=places(app);String key=now.uri.toString();
   try{
    if(!o.has(key)&&o.length()>=300){Iterator<String> i=o.keys();if(i.hasNext()){i.next();i.remove();}}

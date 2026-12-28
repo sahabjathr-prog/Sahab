@@ -24,6 +24,8 @@ public class Watch extends Look{
   Play.Track t=new Play.Track();t.uri=i.getData();t.name=String.valueOf(i.getStringExtra("name"));t.type=String.valueOf(i.getStringExtra("type"));t.url=String.valueOf(i.getStringExtra("url"));t.item=i.getIntExtra("item",0);t.length=i.getLongExtra("length",0);t.from=i.getIntExtra("at",0);i.removeExtra("at");
   track=t;words=Words.get(this,key(),t.item);cc=prefs.getInt("cc",1)==1;Play.open(this,t);if(Play.now!=null)Play.now.heard=false;line=-2;
  }
+ boolean early(){return Early.is(track.uri);}
+ boolean peeks(){return !track.sound()&&!early();}
  boolean mine(){return Play.now!=null&&Play.now.uri.equals(track.uri);}
  // ---- leaving the page: in a small window over the other apps, or only heard, also with the screen locked
  boolean finishing,own,started;Surface face;
@@ -331,7 +333,7 @@ public class Watch extends Look{
    bar.setProgressDrawable(d);bar.setSplitTrack(false);
    GradientDrawable dot=round(Color.WHITE,11);dot.setSize(dp(22),dp(22));dot.setStroke(dp(4),accent);bar.setThumb(dot);bar.setPadding(dp(14),dp(12),dp(14),dp(12));
    bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-    public void onStartTrackingTouch(SeekBar b){dragging=true;clock.removeCallbacks(hide);if(!track.sound()&&Play.ready){if(peek!=null&&!peek.uri.equals(track.uri)){peek.end();peek=null;}if(peek==null)peek=new Peek();peek.at(b,Play.at());}}
+    public void onStartTrackingTouch(SeekBar b){dragging=true;clock.removeCallbacks(hide);if(peeks()&&Play.ready){if(peek!=null&&!peek.uri.equals(track.uri)){peek.end();peek=null;}if(peek==null)peek=new Peek();peek.at(b,Play.at());}}
     public void onStopTrackingTouch(SeekBar b){dragging=false;if(peek!=null)peek.hide();Play.go((int)(b.getProgress()*(long)Play.length()/1000));if(full)show(true);Watch.this.sync();}
     public void onProgressChanged(SeekBar b,int v,boolean user){if(user){int at=(int)(v*(long)Play.length()/1000);from.setText(time(at/1000));if(dragging&&peek!=null)peek.at(b,at);else if(!dragging)Play.go(at);}}
    });
@@ -388,7 +390,7 @@ public class Watch extends Look{
     float da=Math.abs(x-x(a)),db=Math.abs(x-x(b));hold=Math.min(da,db)>dp(26)?3:da==db?x>x(a)?1:2:da<db?1:2;gap=hold==3?0:x-x(hold==1?a:b);getParent().requestDisallowInterceptTouchEvent(true);dragging=true;clock.removeCallbacks(hide);
    }else if(k==MotionEvent.ACTION_MOVE&&held()){
     int t=Math.max(w0,Math.min(w1,ms(x-gap)));if(hold==1)a=Math.max(0,Math.min(b-700,t));else b=Math.max(a+700,t);
-    if(!track.sound()){if(peek==null||!peek.uri.equals(track.uri)){if(peek!=null)peek.end();peek=new Peek();}peek.over(this,x(hold==1?a:b),hold==1?a:b);}
+    if(peeks()){if(peek==null||!peek.uri.equals(track.uri)){if(peek!=null)peek.end();peek=new Peek();}peek.over(this,x(hold==1?a:b),hold==1?a:b);}
     invalidate();
    }else if(k==MotionEvent.ACTION_UP||k==MotionEvent.ACTION_CANCEL){
     int h=hold;hold=0;dragging=false;if(peek!=null)peek.hide();
@@ -408,7 +410,7 @@ public class Watch extends Look{
  }
  // ---- a part of it, kept as a file of its own
  Cutter cutter;Work.Job making;
- void cut(){if(cutter!=null){uncut();return;}if(!Play.ready||Play.length()<2000){snack("انتظر حتى يبدأ التشغيل.",null,null,null);return;}cutter=new Cutter();if(!Play.playing())Play.play();words();sync();}
+ void cut(){if(early()){snack("تقصّه حين يكتمل التحميل.",null,null,null);return;}if(cutter!=null){uncut();return;}if(!Play.ready||Play.length()<2000){snack("انتظر حتى يبدأ التشغيل.",null,null,null);return;}cutter=new Cutter();if(!Play.playing())Play.play();words();sync();}
  void uncut(){cutter=null;line=-2;words();sync();}
  class Cutter{
   final int all=Play.length();int a,b,w0,w1;boolean over;Bar bar;TextView from,to,go,plus,hint;LinearLayout sizes,taken;int size;
@@ -507,7 +509,7 @@ public class Watch extends Look{
     if(e.getAction()==MotionEvent.ACTION_DOWN){float da=Math.abs(x-x(a)),db=Math.abs(x-x(b));if(Math.min(da,db)>dp(44)){return false;}hold=da==db?(x>x(a)?1:2):da<db?1:2;gap=x-x(hold==1?a:b);getParent().requestDisallowInterceptTouchEvent(true);dragging=true;}
     else if(e.getAction()==MotionEvent.ACTION_MOVE&&hold>0){
      int t=Math.max(w0,Math.min(w1,ms(x-gap)));if(hold==1)a=Math.max(0,Math.min(b-1000,t));else b=Math.min(all,Math.max(a+1000,t));say();
-     if(!track.sound()){if(peek==null||!peek.uri.equals(track.uri)){if(peek!=null)peek.end();peek=new Peek();}peek.over(this,x(hold==1?a:b),hold==1?a:b);}
+     if(peeks()){if(peek==null||!peek.uri.equals(track.uri)){if(peek!=null)peek.end();peek=new Peek();}peek.over(this,x(hold==1?a:b),hold==1?a:b);}
     }else if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL){boolean f=hold==1;hold=0;dragging=false;if(peek!=null)peek.hide();window();hear(f);}
     return true;
    }
@@ -528,9 +530,16 @@ public class Watch extends Look{
  }
  // ---- the words under it
  EditText find;List<Integer> rows=new ArrayList<>();
+ TextView coming;
+ /** What is being watched, while it is not saved yet. */
+ void coming(){
+  Work.Job j=Early.job;if(coming==null||j==null||!mine())return;boolean stopped=j.cancelled||j.state==Work.FAIL;int at=Play.at();
+  coming.setText(stopped?"توقف التحميل.":(Early.more(j)?"نسخة أخف من الموقع، تستهلك إنترنت إضافيًا":Play.playing()&&Early.now!=null&&at>=Early.limit(Play.length())+1500?"ينتظر التحميل…":"يُعرض ما نزل منه")+"  ·  "+j.percent+"%");
+ }
  void words(){
-  card.removeAllViews();list=null;wait=null;
+  coming=null;  card.removeAllViews();list=null;wait=null;
   if(cutter!=null){card.addView(cutter.view(),-1,-1);return;}
+  if(early()){coming=label("",15,secondary());coming.setGravity(Gravity.CENTER);coming.setPadding(dp(14),dp(12),dp(14),dp(12));card.addView(coming,-1,-2);}
   if(words==null){
    if(track.sound()){TextView t=label("يكمل التشغيل ولو أُغلقت الشاشة أو خرجت من سحاب",15,secondary());t.setGravity(Gravity.CENTER);card.addView(t,-1,-2);if(track.url.isEmpty()||Work.fetching(track.url,track.item)==null)return;}
    if(!track.url.isEmpty()){wait=button(TEXT,"أحضر النص والترجمة",false,this::fetch);add(card,wait,0);}
@@ -589,10 +598,10 @@ public class Watch extends Look{
   if(making!=null&&(making.state==Work.DONE||making.state==Work.FAIL)){Work.Job j=making;making=null;if(j.state==Work.FAIL)snack(j.why,null,null,null);else snack((j.series()?"السلسلة جاهزة: "+Archive.clips(j.pieces.size())+"  ·  ":j.parts.isEmpty()?"حُفظ المقطع في الأرشيف  ·  ":"حُفظ الملف الجديد في الأرشيف  ·  ")+Engine.mb(j.size),"مشاركة",()->startActivity(j.series()?Work.send(j.pieces,j.type):Work.send(j.uri,j.type)),null);}
   if(!mine()){if(small()){finishing=true;finish();return;}if(Play.now==null&&!isFinishing()&&track.sound())finish();return;}
   if(!Play.why.isEmpty()&&stage.getTag()==null){
-   stage.setTag("x");String w=Play.why;snack(w,"تطبيق آخر",()->{try{startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(track.uri,track.type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));}catch(Exception e){}},null);
+   stage.setTag("x");String w=Play.why;if(early())snack(w,null,null,null);else snack(w,"تطبيق آخر",()->{try{startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(track.uri,track.type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));}catch(Exception e){}},null);
   }
   if(floats()&&started){String k=Play.playing()+" "+Play.width+"x"+Play.height+full;if(!k.equals(asked)){asked=k;try{setPictureInPictureParams(params());}catch(RuntimeException ignored){}}}
-  int at=Play.at(),all=Play.length();for(Panel p:panels)p.sync(at,all);
+  coming();int at=Play.at(),all=Play.length();for(Panel p:panels)p.sync(at,all);
   if(Play.playing())getWindow().addFlags(track.sound()?0:WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   if(screen!=null&&Play.width!=lastW){lastW=Play.width;place();if(tv!=null)tv.fit();}
   if(words==null)return;

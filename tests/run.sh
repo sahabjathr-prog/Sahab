@@ -16,6 +16,7 @@ python3 -c "import sys;sys.path.insert(0,'tools');from fetch_engine import fetch
 SAHAB_CURL="$t/curl.so" PYTHONPATH="$t" python3 tests/browser.py 2>/dev/null | tail -1
 PYTHONPATH="$t" python3 tests/signed.py
 PYTHONPATH="$t" python3 tests/look.py | tail -1
+PYTHONPATH="$t" python3 tests/pieces.py | tail -1
 cp android/browser.py "$t"
 cd "$t"
 python3 check.py

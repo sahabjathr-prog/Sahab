@@ -4,7 +4,9 @@ from urllib.parse import quote,unquote,urljoin,urlparse
 from yt_dlp import YoutubeDL
 from yt_dlp.extractor.common import InfoExtractor
 from yt_dlp.networking import Request,Response
+from yt_dlp.networking.exceptions import HTTPError,TransportError
 from yt_dlp.downloader.fragment import FragmentFD
+from yt_dlp.downloader.http import HttpFD
 from yt_dlp.postprocessor import FFmpegEmbedSubtitlePP
 from yt_dlp.networking.impersonate import ImpersonateTarget
 from yt_dlp.utils import GeoRestrictedError,UnsupportedError,MEDIA_EXTENSIONS,dfxp2srt
@@ -40,6 +42,7 @@ def stop(*_):
     raise KeyboardInterrupt
 signal.signal(signal.SIGTERM,stop)
 files=[]
+ydl=None;shown=False
 def say(word,d):
     print(word+' '+json.dumps(d),flush=True)
 def progress(d):
@@ -47,6 +50,7 @@ def progress(d):
     if (d.get('filename') or '').endswith(('.vtt','.srt','.ass','.ttml','.json3')):return
     i=d.get('info_dict') or {}
     if not files:say('INFO',dict(title=i.get('title') or '',duration=i.get('duration') or 0,thumbnail=i.get('thumbnail') or ''))
+    if not files:lighter(i)
     if d.get('filename') not in files:files.append(d.get('filename'))
     if d['status']!='downloading':return
     total=d.get('total_bytes') or d.get('total_bytes_estimate') or 0
@@ -56,6 +60,17 @@ def progress(d):
     if part>=0 and i.get('vcodec')!='none' and i.get('acodec')=='none':part*=.92
     elif part>=0 and i.get('vcodec')=='none' and len(files)>1:part=.92+part*.08
     print(f'PROGRESS {int(part*100) if part>=0 else -1} {int(n)} {int(total)}',flush=True)
+def lighter(i):
+    """Picture and sound come apart, or in small parts: nothing to be seen before the end. A copy in one, not large, from the site itself."""
+    global shown
+    if shown or sound or job.get('file') or i.get('vcodec')=='none':return
+    good=[f for f in i.get('formats') or () if f.get('vcodec')!='none' and f.get('acodec')!='none' and str(f.get('url')).startswith('https://') and not f.get('has_drm')
+        and (f.get('protocol')=='https' and f.get('ext') in ('mp4','webm','m4v') or str(f.get('protocol')).startswith('m3u8')) and (f.get('vcodec') or f.get('acodec') or f.get('protocol')=='https')]
+    if not good:return
+    side=lambda f:min(f.get('height') or 480,f.get('width') or 9999)
+    f=min(good,key=lambda f:(side(f)>720,abs(side(f)-480),f['protocol']!='https'));h=dict(f.get('http_headers') or i.get('http_headers') or {});c=ydl.cookiejar.get_cookie_header(f['url']) if ydl else None
+    if c:h['Cookie']=c
+    shown=True;say('WATCH',dict(url=f['url'],headers=h))
 def after(d):
     if d['status']=='started' and d.get('postprocessor') in ('Merger','ExtractAudio','EmbedSubtitle'):print('MERGE',flush=True)
 # The words of Engine.why() in the app; the first one that fits.
@@ -121,6 +136,105 @@ def read_state(self,ctx,old=FragmentFD._read_ytdl_file):
         if size is None:return
         if there<size:ctx['ytdl_corrupt']=True;size=0
     if there>size:os.truncate(part,size)
+# A film that is one file came over one connection, whatever speed was chosen. Now it is fetched in pieces, as many at once as the speed
+# says; the first and the last piece come first, so that it can be watched meanwhile. What is there is written down beside it (.map).
+class NoPieces(Exception):pass
+def in_pieces(self,filename,info,old=HttpFD.real_download):
+    if type(self) is not HttpFD:return old(self,filename,info) # a piece of a stream
+    part=self.temp_name(filename);note=part+'.map';h=dict(info.get('http_headers') or {})
+    known=os.path.exists(note)
+    if any(k.lower()=='range' for k in h) or info.get('request_data') or os.path.exists(part) and not known or 0<(info.get('filesize') or 0)<3000000:
+        return old(self,filename,info)
+    try:return pieces(self,filename,part,note,info,h)
+    except NoPieces:
+        for f in (part,note):
+            if os.path.exists(f):os.remove(f)
+        return old(self,filename,info)
+HttpFD.real_download=in_pieces
+def pieces(self,filename,part,note,info,h):
+    h['Accept-Encoding']='identity';target=self._get_impersonate_target(info);ext={'impersonate':target} if target is not None else {}
+    lock=threading.Lock();halt=threading.Event();left=[];mine={};errors=[];alive=[0]
+    def ask(a,z):
+        r=self.ydl.urlopen(Request(info['url'],headers={**h,'Range':f'bytes={a}-{z}'},extensions=ext))
+        m=re.match(r'bytes (\d+)-(\d+)/(\d+)',r.headers.get('Content-Range') or '')
+        if r.status!=206 or not m or int(m[1])!=a or r.headers.get('Content-Encoding') not in (None,'','identity'):r.close();raise NoPieces
+        return r,int(m[3])
+    first=None;all_=[]
+    try:
+        with open(note,encoding='utf-8') as f:d=json.load(f)
+        size=d['size'];all_=d['parts']
+        if os.path.getsize(part)!=size:all_=[]
+    except (OSError,ValueError,KeyError):pass
+    if all_:
+        # is it still the same file?
+        try:r,now=ask(size-1,size-1);r.close()
+        except HTTPError:raise NoPieces from None
+        if now!=size:raise NoPieces
+    else:
+        try:first,size=ask(0,1048575)
+        except (HTTPError,TransportError):raise NoPieces from None # the old way knows what to do, or says it better
+        one=max(1<<20,min(8<<20,size//(workers*6)));cuts=[0,*range(1<<20,size,one),size] if size>1<<20 else [0,size]
+        all_=[[a,z,a] for a,z in zip(cuts,cuts[1:]) if z>a]
+    fd=os.open(part,os.O_RDWR|os.O_CREAT,0o600)
+    def write():
+        with open(note+'.new','w',encoding='utf-8') as f:json.dump(dict(size=size,parts=[list(p) for p in all_]),f)
+        os.replace(note+'.new',note)
+    def work(r):
+        tries=0;p=None
+        try:
+            while not halt.is_set():
+                if not p:
+                    with lock:p=left.pop(0) if left else None
+                    if not p:return
+                try:
+                    if not r:
+                        r,n=ask(p[2],p[1]-1)
+                        if n!=size:raise TransportError('another file')
+                    while p[2]<p[1] and not halt.is_set():
+                        b=r.read(min(65536,p[1]-p[2]))
+                        if not b:raise TransportError('connection reset')
+                        k=0
+                        while k<len(b):k+=os.pwrite(fd,b[k:],p[2]+k)
+                        p[2]+=len(b);tries=0
+                    if p[2]>=p[1]:p=None
+                except (HTTPError,TransportError,NoPieces) as e:
+                    tries+=1
+                    with lock:
+                        # a site that does not want so many at once: those that it lets go on do the rest
+                        if alive[0]>1 and (tries>2 or not isinstance(e,TransportError)):left.insert(0,p);p=None;return
+                    if tries>5:raise
+                    halt.wait(min(8,.5*2**tries))
+                finally:
+                    if r:r.close();r=None
+        except Exception as e:errors.append(e);halt.set()
+        finally:
+            with lock:
+                alive[0]-=1
+                if p:left.insert(0,p)
+    try:
+        os.truncate(fd,size);left=[p for p in all_ if p[2]<p[1]]
+        if len(left)>2:left.insert(1,left.pop()) # some films say only at their end how they are to be read
+        write()
+        if info.get('vcodec')!='none' and info.get('acodec')!='none' and not sound and not job.get('file'):global shown;shown=True;say('WATCH',dict(part=part,size=size))
+        n=min(workers,len(left));alive[0]=n;crew=[threading.Thread(target=work,args=(first if i==0 else None,),daemon=True) for i in range(n)]
+        for i,t in enumerate(crew):
+            t.start()
+            if i==0 and first:time.sleep(.02) # it takes the first piece, whose answer is open already
+        start=time.time();wrote=0
+        while any(t.is_alive() for t in crew):
+            time.sleep(.1);t=time.time()
+            if t-wrote>.5:
+                wrote=t;write();got=size-sum(p[1]-p[2] for p in all_)
+                self._hook_progress(dict(status='downloading',downloaded_bytes=got,total_bytes=size,tmpfilename=part,filename=filename,elapsed=t-start,speed=None,eta=None),info)
+        if errors:raise errors[0]
+        if any(p[2]<p[1] for p in all_):raise TransportError('connection reset')
+    finally:
+        halt.set()
+        for t in crew if 'crew' in locals() else ():t.join(3)
+        write();os.close(fd)
+    os.remove(note);self.try_rename(part,filename)
+    self._hook_progress(dict(status='finished',downloaded_bytes=size,total_bytes=size,filename=filename,elapsed=time.time()-start),info)
+    return True
 FragmentFD._append_fragment,FragmentFD._write_ytdl_file,FragmentFD._read_ytdl_file=keep_piece,write_state,read_state
 def sign(y):
     from http.cookiejar import Cookie
@@ -574,7 +688,7 @@ def attempt():
     global url
     files.clear()
     with YoutubeDL(copy.copy(opts)) as y:
-        sign(y)
+        global ydl;ydl=y;sign(y)
         if page:use_page(y)
         try:return main(y)
         except Exception as e:

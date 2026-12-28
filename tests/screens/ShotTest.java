@@ -497,6 +497,26 @@ public class ShotTest{
   }
   RuntimeEnvironment.setFontScale(1f);RuntimeEnvironment.setQualifiers("+port");play("close",new Class[0]);app.getSharedPreferences("local",0).edit().remove("times").putInt("mode",1).commit();
  }
+ /** A film is watched while it comes: what is there is read, the rest is waited for, and the saved one goes on from the same place. */
+ @Test public void early()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();Robolectric.setupContentProvider(Fake.class,"fake");play("close",new Class[0]);jobs().clear();app.getSharedPreferences("local",0).edit().remove("places").putInt("mode",1).putBoolean("asked",true).commit();
+  Object j=job("RUN","رحلة الشتاء إلى وادي رم",40,"40 من 100 م.ب","");jobs().add(j);File dir=(File)method("Work","dir").invoke(null,app,j);dir.mkdirs();File part=new File(dir,"clip.mp4.part"),note=new File(dir,"clip.mp4.part.map");byte[] b=new byte[1000];for(int i=0;i<1000;i++)b[i]=(byte)i;java.nio.file.Files.write(part.toPath(),b);
+  java.nio.file.Files.write(note.toPath(),"{\"size\":1000,\"parts\":[[0,300,300],[300,600,400],[600,900,600],[900,1000,1000]]}".getBytes());
+  Activity m=open(1,1f);Assert.assertNull(find(m.getWindow().getDecorView(),"شاهد الآن"));set0(j,"early",new org.json.JSONObject().put("part","clip.mp4.part").put("size",1000));set0(j,"since",-9999L);call(m,"sync",null,null);idle();shot(m,"early_card",false);
+  org.robolectric.shadows.ShadowMediaPlayer.setMediaInfoProvider(d->new org.robolectric.shadows.ShadowMediaPlayer.MediaInfo(100000,0));
+  find(m.getWindow().getDecorView(),"شاهد الآن").performClick();Intent to=Shadows.shadowOf(m).getNextStartedActivity();Assert.assertEquals("sahab",to.getData().getScheme());set("running",true);
+  org.robolectric.android.controller.ActivityController<? extends Activity> c=Robolectric.buildActivity((Class<? extends Activity>)Class.forName("app.sahab.video.Watch"),to).setup();Activity a=c.get();idleFor(700);View r=a.getWindow().getDecorView();Assert.assertEquals(true,play("playing",new Class[0]));Assert.assertNotNull(find(r,"يُعرض ما نزل منه"));shot(a,"early",false);
+  play("go",new Class[]{int.class},90000);idleFor(200);int at=(Integer)play("at",new Class[0]);Assert.assertTrue("not further than what is there: "+at,at>36000&&at<38500);
+  android.media.MediaDataSource e=(android.media.MediaDataSource)get(null,"Early.now");byte[] o=new byte[500];Assert.assertEquals(400,e.readAt(0,o,0,500));Assert.assertEquals((byte)399,o[399]);Assert.assertEquals(100,e.readAt(900,o,0,500));Assert.assertEquals(-1,e.readAt(1000,o,0,5));
+  int[] got={0};Thread t=new Thread(()->{try{got[0]=e.readAt(400,o,0,50);}catch(Exception x){got[0]=-9;}});t.start();Thread.sleep(300);Assert.assertEquals(0,got[0]);
+  java.nio.file.Files.write(note.toPath(),"{\"size\":1000,\"parts\":[[0,300,300],[300,600,450],[600,900,600],[900,1000,1000]]}".getBytes());note.setLastModified(5000);t.join(2000);Assert.assertEquals(50,got[0]);Assert.assertEquals((byte)400,o[0]);
+  // saved: the same page, the same place, the saved film
+  Thread w=new Thread(()->{try{got[0]=e.readAt(700,o,0,50);}catch(Exception x){got[0]=-9;}});w.start();Thread.sleep(150);at=(Integer)play("at",new Class[0]);
+  set0(j,"uri",android.net.Uri.parse("content://fake/7"));set0(j,"type","video/mp4");set0(j,"state",get(null,"Work.DONE"));get0n("Work","changed");idleFor(800);w.join(2000);Assert.assertFalse(w.isAlive());
+  Assert.assertEquals("content://fake/7",get(get(null,"Play.now"),"uri").toString());int then=(Integer)play("at",new Class[0]);Assert.assertTrue(at+" "+then,then>=at&&then<at+1500);Assert.assertEquals(true,play("playing",new Class[0]));Assert.assertNull(find(a.getWindow().getDecorView(),"يُعرض ما نزل منه"));Assert.assertNull(get(null,"Early.now"));
+  a.finish();c.pause().stop().destroy();org.robolectric.shadows.ShadowMediaPlayer.setMediaInfoProvider(d->null);play("close",new Class[0]);set("running",false);jobs().clear();for(File x:dir.listFiles())x.delete();
+ }
+ static void get0n(String c,String m)throws Exception{java.lang.reflect.Method x=Class.forName("app.sahab.video."+c).getDeclaredMethod(m);x.setAccessible(true);x.invoke(null);}
  @Test public void quietly()throws Exception{ // the daily job works through the list without a notification of its own, and leaves nothing running
   Application app=RuntimeEnvironment.getApplication();app.getSharedPreferences("local",0).edit().clear().commit();jobs().clear();set("visible",false);set("running",false);Object j=job("WAIT","كعك العيد",0,"","");set0(j,"quiet",true);jobs().add(j);
   Service w=(Service)Robolectric.buildService((Class<? extends Service>)Class.forName("app.sahab.video.Work")).create().get();Assert.assertNotNull(w.onBind(new Intent()));Assert.assertEquals(true,get(null,"Work.running"));

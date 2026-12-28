@@ -25,6 +25,8 @@ public class Work extends Service {
   String list="",listed="";int place;/** Which of a short list are marked, while its card is on the page. */boolean[] on;
   /** Saved by itself for something that is followed: told once with the rest, not one by one. */
   boolean quiet;
+  /** How it can be watched before it is saved, and since when: see Early. */
+  volatile JSONObject early;long since;
   /** A new file made of a saved one (q "edit"): of which, from and to in thousandths (to = 0: all of it), not larger than limit
    (0 = as it is), and whether it is offered for sending when it is ready. `words` = where its words are kept. */
   /** What the phone's own browser was given, after the site refused the engine; the engine's own words about a failure. */
@@ -50,7 +52,7 @@ public class Work extends Service {
  /** The player, while it waits for the words. */
  static Runnable second;
  static final Handler main=new Handler(Looper.getMainLooper());
- static void changed(){main.post(()->{if(screen!=null)screen.run();if(second!=null)second.run();});}
+ static void changed(){main.post(()->{if(Early.job!=null)Early.check(Play.app());if(screen!=null)screen.run();if(second!=null)second.run();});}
 
  // ---- the list
  static synchronized void load(Context c){

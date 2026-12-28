@@ -330,7 +330,7 @@ class Engine {
  }
  /** Downloads job.url into dir. What was fetched before an interruption is kept and continued. */
  static JSONObject run(Context c,Work.Job job,File dir,int parts)throws Exception{
-  job.say("يجهّز المحرك…");File home=runtime(c,job);long v=version(c);String bin=c.getApplicationInfo().nativeLibraryDir;dir.mkdirs();
+  job.early=null;job.say("يجهّز المحرك…");File home=runtime(c,job);long v=version(c);String bin=c.getApplicationInfo().nativeLibraryDir;dir.mkdirs();
   JSONObject page=job.page==null?null:job.page.json();
   if(page!=null)java.nio.file.Files.write(new File(dir,"page.html").toPath(),job.page.html.getBytes("UTF-8"));
   ProcessBuilder pb=engine(c,home,dir,new JSONObject().put("quality",job.q).put("url",job.url).put("parts",parts).put("item",job.item).put("file",job.file).put("lang",job.lang)
@@ -346,6 +346,7 @@ class Engine {
     else if(l.startsWith("LIST "))result=new JSONObject(l.substring(5));
     else if(l.startsWith("DIRECT "))direct=new JSONObject(l.substring(7));
     else if(l.startsWith("FAIL "))fail=l.substring(5).trim();
+    else if(l.startsWith("WATCH ")){job.early=new JSONObject(l.substring(6));job.since=android.os.SystemClock.elapsedRealtime();}
     else if(l.startsWith("INFO "))info(job,new JSONObject(l.substring(5)));
     else if(at>=0&&!job.cancelled){
      String[] a=l.substring(at+9).trim().split(" ");
