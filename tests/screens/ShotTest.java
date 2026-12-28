@@ -94,6 +94,17 @@ public class ShotTest{
   find(org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView(),"الخروج من vimeo").performClick();idle();
   Assert.assertNull(json.invoke(null,a));Assert.assertFalse(String.valueOf(m.getCookie("https://vimeo.com/")).contains("secret"));
  }
+ @Test public void gone()throws Exception{ // a saved film leaves the home page once it was seen there; the clipboard does not offer a link twice
+  jobs().clear();Application app=RuntimeEnvironment.getApplication();SharedPreferences p=app.getSharedPreferences("local",0);p.edit().clear().putBoolean("asked",true).putInt("mode",1).putInt("auto",0).commit();
+  org.robolectric.android.controller.ActivityController<Main> k=Robolectric.buildActivity(Main.class).setup();Activity a=k.get();idle();View root=a.getWindow().getDecorView();
+  k.pause().stop();jobs().add(job("DONE","أغنية",100,"",""));k.restart().start().resume();idle();Assert.assertNotNull("came while away",find(root,"أغنية"));shot(a,"gone_card",false);
+  k.pause().resume();idle();Assert.assertNotNull(find(root,"أغنية"));k.pause().stop().restart().start().resume();idle();Assert.assertNull(find(root,"أغنية"));Assert.assertEquals(0,jobs().size());
+  jobs().add(job("DONE","أغنية",100,"",""));call(a,"sync",null,null);idle();find(root,"إخفاء البطاقة").performClick();idle();Assert.assertNull(find(root,"أغنية"));
+  ClipboardManager c=app.getSystemService(ClipboardManager.class);android.widget.TextView in=(android.widget.TextView)get(a,"input");c.setPrimaryClip(ClipData.newPlainText("","https://a.bandcamp.com/album/x"));
+  call(a,"clip",boolean.class,false);Assert.assertEquals("https://a.bandcamp.com/album/x",in.getText().toString());
+  method("Work","add").invoke(null,app,"https://a.bandcamp.com/album/x","audio");jobs().clear();in.setText("");Activity b=Robolectric.buildActivity(Main.class).setup().get();in=(android.widget.TextView)get(b,"input");
+  call(b,"clip",boolean.class,false);Assert.assertEquals("",in.getText().toString());call(b,"clip",boolean.class,true);Assert.assertEquals("https://a.bandcamp.com/album/x",in.getText().toString());jobs().clear();
+ }
  @Test public void twice()throws Exception{ // Android may open the app a second time over itself: the one that stays still hears of its list
   Object[] keep={open(1,1f)};Activity a=(Activity)keep[0];jobs().clear();jobs().add(job("FAIL","مقطع خاص",0,"","لم أجد في هذا الرابط شيئًا يُحمَّل."));call(a,"sync",null,null);idle();
   org.robolectric.android.controller.ActivityController<Main> b=Robolectric.buildActivity(Main.class).setup();idle();b.pause().stop().destroy();idle();

@@ -80,9 +80,15 @@ public class Work extends Service {
  /** A link waits: the app's own update is never in its way. */
  static boolean link(){return waiting()>0;}
  static int waiting(){int n=0;for(Job j:jobs)if(j.state==WAIT&&!j.app())n++;return n;}
+ /** The last links that were given to Sahab, as numbers only, so that the clipboard does not offer them again. */
+ static boolean known(Context c,String url){return (" "+c.getSharedPreferences("local",0).getString("links","")+" ").contains(" "+Engine.same(url).hashCode()+" ");}
+ private static void know(Context c,String url){
+  if(known(c,url))return;SharedPreferences p=c.getSharedPreferences("local",0);List<String> l=new ArrayList<>(Arrays.asList(p.getString("links","").split(" ")));l.add(String.valueOf(Engine.same(url).hashCode()));
+  p.edit().putString("links",String.join(" ",l.subList(Math.max(0,l.size()-30),l.size())).trim()).apply();
+ }
  /** False when the link is already in the list. */
  static boolean add(Context c,String url,String q){
-  load(c);
+  load(c);know(c,url);
   for(Job j:jobs)if(j.url.equals(url)&&j.item==0&&j.state!=DONE){if(j.state==FAIL){j.q=q;retry(c,j);return true;}if(j.q.equals(q))return false;}
   for(Job j:jobs)if(j.state==DONE)jobs.remove(j);
   Job j=fresh();j.url=url;j.q=q;
