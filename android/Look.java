@@ -541,7 +541,7 @@ abstract class Look extends Activity {
    int left=Math.max(0,Math.min(all.getWidth()-wide,at[0]+(v.getWidth()-wide)/2)),y=at[1]-high;if(y<dp(24))y=at[1]+v.getHeight(); // over it, where the finger does not hide it
    w[0]=new PopupWindow(f,wide,high);w[0].setTouchable(false);w[0].setAnimationStyle(android.R.style.Animation_Toast);w[0].setClippingEnabled(false);
    try{w[0].showAtLocation(v,Gravity.NO_GRAVITY,left,y);}catch(WindowManager.BadTokenException e){w[0]=null;return false;}
-   v.postDelayed(off,5000);return true;
+   prefs.edit().putBoolean("named",true).apply();v.postDelayed(off,5000);return true;
   });
   v.setOnTouchListener((x,e)->{int a=e.getActionMasked();if(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_CANCEL)off.run();return false;});
   v.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View x){}public void onViewDetachedFromWindow(View x){off.run();}});
@@ -631,6 +631,12 @@ abstract class Look extends Activity {
  LinearLayout top(String name){
   LinearLayout l=box(true);ImageView back=corner(BACK,"رجوع",this::onBackPressed);back.setImageDrawable(symbol(BACK,24,Color.WHITE));l.addView(back,dp(48),dp(48));
   TextView t=label(name,18,Color.WHITE);t.setTypeface(bold);t.setMaxLines(2);t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setShadowLayer(dp(3),0,dp(1),0x55102a48);l.addView(t,new LinearLayout.LayoutParams(0,-2,1));return l;
+ }
+ void mail(String about,String text){
+  String own="";try{own=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException e){}
+  text+="\nسحاب "+own+" · المحرك "+Engine.versionName(this)+" · أندرويد "+Build.VERSION.RELEASE+"\n";
+  try{startActivity(new Intent(Intent.ACTION_SENDTO,android.net.Uri.parse("mailto:support@jathr.studio?subject="+android.net.Uri.encode(about)+"&body="+android.net.Uri.encode(text))));}
+  catch(Exception e){snack("لا يوجد تطبيق بريد في الجوال.",null,null,null);}
  }
  abstract void render();
  /** Reads what the user chose for the look; called before a page is built. */

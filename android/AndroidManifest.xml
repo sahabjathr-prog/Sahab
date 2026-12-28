@@ -33,6 +33,7 @@
 <service android:name=".Play" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
 <activity android:configChanges="uiMode|orientation|screenSize|smallestScreenSize|screenLayout" android:name=".Watch" android:exported="false" android:launchMode="singleTask" android:supportsPictureInPicture="true" android:resizeableActivity="true"/>
 <service android:name=".Near" android:exported="false" android:foregroundServiceType="dataSync"/>
+<activity android:configChanges="uiMode|orientation|screenSize" android:name=".Help" android:exported="false" android:launchMode="singleTop"/>
 <activity android:configChanges="uiMode|orientation|screenSize" android:name=".Mine" android:exported="false" android:launchMode="singleTop"/>
 <activity android:configChanges="uiMode|orientation|screenSize" android:name=".Send" android:exported="false" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize"/>
 <activity-alias android:name=".Give" android:targetActivity=".Send" android:exported="true" android:label="سحاب · إلى جوال قريب">

@@ -230,7 +230,7 @@ public class ShotTest{
  static void idleFor(int ms){Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms));}
  static Object play(String n,Class<?>[] c,Object... v)throws Exception{java.lang.reflect.Method m=Class.forName("app.sahab.video.Play").getDeclaredMethod(n,c);m.setAccessible(true);return m.invoke(null,v);}
  @Test public void player()throws Exception{
-  Application app=RuntimeEnvironment.getApplication();Shadows.shadowOf(app.getPackageManager()).setSystemFeature("android.software.picture_in_picture",true);Robolectric.setupContentProvider(Fake.class,"fake");jobs().clear();play("close",new Class[0]);app.getSharedPreferences("local",0).edit().remove("places").putInt("mode",1).putString("archive","[{\"uri\":\"content://fake/1\",\"name\":\"شرح درس الكسور للصف الرابع\",\"url\":\"https://youtu.be/abcdefghijk\",\"size\":45678901,\"length\":725},{\"uri\":\"content://fake/2\",\"name\":\"سورة الملك\",\"url\":\"\",\"size\":9678901,\"length\":820}]").commit();
+  Application app=RuntimeEnvironment.getApplication();Shadows.shadowOf(app.getPackageManager()).setSystemFeature("android.software.picture_in_picture",true);Robolectric.setupContentProvider(Fake.class,"fake");jobs().clear();play("close",new Class[0]);app.getSharedPreferences("local",0).edit().remove("places").putBoolean("named",true).putInt("mode",1).putString("archive","[{\"uri\":\"content://fake/1\",\"name\":\"شرح درس الكسور للصف الرابع\",\"url\":\"https://youtu.be/abcdefghijk\",\"size\":45678901,\"length\":725},{\"uri\":\"content://fake/2\",\"name\":\"سورة الملك\",\"url\":\"\",\"size\":9678901,\"length\":820}]").commit();
   Class<? extends Activity> W=(Class<? extends Activity>)Class.forName("app.sahab.video.Watch");
   org.robolectric.android.controller.ActivityController<? extends Activity> c=Robolectric.buildActivity(W,watch(app,1,"video/mp4","شرح درس الكسور للصف الرابع",725000)).setup();Activity a=c.get();idleFor(600);
   View root=a.getWindow().getDecorView();shot(a,"play_nowords",false);Assert.assertNotNull(find(root,"أحضر النص"));Assert.assertEquals(true,play("playing",new Class[0]));
@@ -517,6 +517,26 @@ public class ShotTest{
   a.finish();c.pause().stop().destroy();org.robolectric.shadows.ShadowMediaPlayer.setMediaInfoProvider(d->null);play("close",new Class[0]);set("running",false);jobs().clear();for(File x:dir.listFiles())x.delete();
  }
  static void get0n(String c,String m)throws Exception{java.lang.reflect.Method x=Class.forName("app.sahab.video."+c).getDeclaredMethod(m);x.setAccessible(true);x.invoke(null);}
+ /** The page of help: a question opens, the search finds answers and signs, a failure goes to its own answer. */
+ @Test public void help()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();jobs().clear();app.getSharedPreferences("local",0).edit().remove("named").putBoolean("asked",true).commit();Class<? extends Activity> H=(Class<? extends Activity>)Class.forName("app.sahab.video.Help");
+  for(int k=0;k<3;k++){
+   RuntimeEnvironment.setFontScale(k==2?2f:1f);app.getSharedPreferences("local",0).edit().putInt("mode",k==1?2:1).commit();Activity a=Robolectric.buildActivity(H).setup().get();idleFor(300);View r=a.getWindow().getDecorView();shot(a,"help"+k,false);
+   Assert.assertNull(find(r,"في الأرشيف داخل"));find(r,"أين تُحفظ").performClick();idleFor(600);Assert.assertNotNull(find(r,"في الأرشيف داخل"));shot(a,"help_open"+k,false);
+   find(r,"رموز المشغّل").performClick();idleFor(900);Assert.assertNull(find(r,"في الأرشيف داخل"));Assert.assertNotNull(find(r,"شاشة خارجية"));shot(a,"help_signs"+k,false);
+   android.widget.EditText e=(android.widget.EditText)get(a,"find");e.setText("كلمه السر");idleFor(300);Assert.assertNotNull(find(r,"لا. تكتبها في صفحة"));Assert.assertNull(find(r,"ماذا يفعل سحاب؟"));shot(a,"help_find"+k,false);
+   e.setText("لقطة");idleFor(300);Assert.assertNotNull(find(r,"حفظ لقطة"));e.setText("زرافة");idleFor(300);Assert.assertNotNull(find(r,"لا جواب هنا عن «زرافة»"));a.onBackPressed();idleFor(300);Assert.assertFalse(a.isFinishing());Assert.assertNotNull(find(r,"ماذا يفعل سحاب؟"));a.finish();
+  }
+  RuntimeEnvironment.setFontScale(1f);
+  // every failure that has an answer has it here, and every place that is opened exists
+  Set<String> keys=new HashSet<>();for(String[] q:(String[][])get(null,"Help.ASKED")){Assert.assertTrue(q[0],keys.add(q[0]));Assert.assertTrue(q.length==3||q.length==5);if(q.length==5)Assert.assertTrue(q[4],q[4].matches("page[0-2]|new|space"));}
+  for(String k:"net space login gone geo live drm words files link other wait mute edit bad lost".split(" ")){String to=(String)method("Help","of").invoke(null,k);if(to!=null)Assert.assertTrue(k,keys.contains(to));}
+  jobs().add(job("FAIL","درس الكسور",0,"","الفيديو خاص أو يتطلب تسجيل الدخول."));Activity m=open(1,1f);View r=m.getWindow().getDecorView();shot(m,"help_why",false);find(r,"لماذا؟ وماذا أفعل؟").performClick();Intent to=Shadows.shadowOf(m).getNextStartedActivity();Assert.assertEquals("login",to.getStringExtra("at"));
+  Activity a=Robolectric.buildActivity(H,to).setup().get();idleFor(900);Assert.assertNotNull(find(a.getWindow().getDecorView(),"لأن صاحب الفيديو"));shot(a,"help_login",false);a.finish();
+  call(m,"select",int.class,2);idleFor(400);shot(m,"help_set",false);find(r,"المساعدة").getParent();((View)find(r,"المساعدة").getParent().getParent()).performClick();Assert.assertTrue(Shadows.shadowOf(m).getNextStartedActivity().getComponent().getClassName().endsWith(".Help"));jobs().clear();m.finish();
+  // the player says once that a sign can say its name
+  Robolectric.setupContentProvider(Fake.class,"fake");play("close",new Class[0]);org.robolectric.android.controller.ActivityController<? extends Activity> c=Robolectric.buildActivity((Class<? extends Activity>)Class.forName("app.sahab.video.Watch"),watch(app,1,"video/mp4","الدرس 1",90000)).setup();Activity w=c.get();idleFor(600);View v=w.getWindow().getDecorView();Assert.assertNotNull(find(v,"اضغط مطوّلًا على"));shot(w,"help_hint",false);find(v,"فهمت").performClick();idle();Assert.assertNull(find(v,"اضغط مطوّلًا على"));Assert.assertTrue(app.getSharedPreferences("local",0).getBoolean("named",false));w.finish();c.pause().stop().destroy();play("close",new Class[0]);
+ }
  @Test public void quietly()throws Exception{ // the daily job works through the list without a notification of its own, and leaves nothing running
   Application app=RuntimeEnvironment.getApplication();app.getSharedPreferences("local",0).edit().clear().commit();jobs().clear();set("visible",false);set("running",false);Object j=job("WAIT","كعك العيد",0,"","");set0(j,"quiet",true);jobs().add(j);
   Service w=(Service)Robolectric.buildService((Class<? extends Service>)Class.forName("app.sahab.video.Work")).create().get();Assert.assertNotNull(w.onBind(new Intent()));Assert.assertEquals(true,get(null,"Work.running"));

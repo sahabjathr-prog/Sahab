@@ -296,6 +296,12 @@ public class Watch extends Look{
   if(Build.VERSION.SDK_INT>=28){WindowManager.LayoutParams a=getWindow().getAttributes();a.layoutInDisplayCutoutMode=on?WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES:WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;getWindow().setAttributes(a);}
   controls();area.requestApplyInsets();stage.post(this::place);sync();
  }
+ /** Once: that every sign can say its name. */
+ void hinted(){
+  if(tv!=null||prefs.getBoolean("named",false))return;
+  LinearLayout l=box(true);GradientDrawable g=round(0xf7ffffff,18);l.setBackground(g);l.setElevation(dp(6));l.setPadding(dp(8),0,dp(4),0);TextView t=label("اضغط مطوّلًا على أي رمز لتعرف اسمه",15,0xff132a46),ok=label("فهمت",15,0xffa4320e);t.setTypeface(bold);ok.setTypeface(bold);ok.setGravity(Gravity.CENTER);ok.setMinHeight(dp(48));ok.setPadding(dp(12),0,dp(12),0);
+  l.addView(t,new LinearLayout.LayoutParams(0,-2,1));l.addView(ok);ok.setOnClickListener(v->{prefs.edit().putBoolean("named",true).apply();over.removeView(l);});FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(-1,-2,Gravity.TOP);p.setMargins(dp(8),dp(60),dp(8),0);over.addView(l,p);
+ }
  /** What lies over the video: one button in the page, the whole panel on the full screen. */
  void controls(){
   over.removeAllViews();while(panels.size()>1)panels.remove(1);if(small())return;
@@ -303,7 +309,7 @@ public class Watch extends Look{
    int n=tv!=null?0:1;for(int i:tv!=null?new int[]{CAST}:new int[]{CAST,EAR,FLOAT,SHOT}){if(i==FLOAT&&!floats())continue;
     ImageView b=corner(i,i==CAST?tv!=null?"إيقاف العرض على الشاشة الخارجية":"العرض على شاشة خارجية":i==EAR?"متابعة الصوت فقط":i==SHOT?"حفظ لقطة":"نافذة صغيرة",i==CAST?this::cast:i==EAR?this::heard:i==SHOT?this::shot:this::window);b.setImageDrawable(symbol(i,20,tv!=null?0xffff8a3c:Color.WHITE));b.setBackground(round(0x66000000,14));
     FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.LEFT);p.setMargins(dp(6+54*n++),dp(6),0,0);over.addView(b,p);}
-   ImageView f=corner(FULL,"ملء الشاشة",()->full(true));f.setImageDrawable(symbol(FULL,20,Color.WHITE));f.setBackground(round(0x66000000,14));if(tv!=null){f.setVisibility(8);TextView t=label("يُعرض على "+tv.getDisplay().getName(),16,Color.WHITE);t.setTypeface(bold);t.setGravity(Gravity.CENTER);t.setMaxLines(2);t.setPadding(dp(20),dp(60),dp(20),dp(10));t.setBackgroundColor(0xff0b1626);over.addView(t,0,new FrameLayout.LayoutParams(-1,-1));}FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.LEFT);p.setMargins(dp(6),dp(6),0,0);over.addView(f,p);return;}
+   ImageView f=corner(FULL,"ملء الشاشة",()->full(true));f.setImageDrawable(symbol(FULL,20,Color.WHITE));f.setBackground(round(0x66000000,14));if(tv!=null){f.setVisibility(8);TextView t=label("يُعرض على "+tv.getDisplay().getName(),16,Color.WHITE);t.setTypeface(bold);t.setGravity(Gravity.CENTER);t.setMaxLines(2);t.setPadding(dp(20),dp(60),dp(20),dp(10));t.setBackgroundColor(0xff0b1626);over.addView(t,0,new FrameLayout.LayoutParams(-1,-1));}FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.LEFT);p.setMargins(dp(6),dp(6),0,0);over.addView(f,p);hinted();return;}
   if(locked){
    unlock=button(LOCK,"المس مطوّلًا لفتح القفل",false,()->tip(LOCK,"اضغط مطوّلًا",-1));unlock.setTextColor(ink);unlock.setOnLongClickListener(v->{locked=false;show(true);return true;});
    FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);p.setMargins(0,0,0,dp(28));over.addView(unlock,p);unlock.setVisibility(shown?0:8);return;

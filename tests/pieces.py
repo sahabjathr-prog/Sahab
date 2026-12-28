@@ -24,7 +24,10 @@ class H(http.server.BaseHTTPRequestHandler):
    if head:return
    for i in range(a,z+1,65536):
     if how=='cut' and random.random()<.04:self.close_connection=True;self.connection.close();return
-    b=body[i:min(z+1,i+65536)];self.wfile.write(b);sent+=len(b);time.sleep(.02) # each connection alone is slow: about 3 MB a second
+    b=body[i:min(z+1,i+65536)];time.sleep(.02)
+    if i+65536>z and r:
+     with lock:now-=1;r=None # it is counted out before the other side can know that it is whole
+    self.wfile.write(b);sent+=len(b) # each connection alone is slow: about 3 MB a second
   except (OSError,ValueError):pass
   finally:
    with lock:now-=bool(r)
