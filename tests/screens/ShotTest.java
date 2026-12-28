@@ -438,6 +438,12 @@ public class ShotTest{
   if(p.getInt("tell",1)==1)((View)find(a.getWindow().getDecorView(),"إشعار عند توفر").getParent()).performClick();idle();
   Assert.assertEquals(0,p.getInt("tell",1));Assert.assertNull(s.getPendingJob(6));p.edit().remove("told").commit();tell.invoke(null,app,j);Assert.assertEquals(0,nm.getActiveNotifications().length);
  }
+ @Test public void addresses()throws Exception{ // the short address of a «share» button, and what is asked for the name
+  Class<?> k=Class.forName("app.sahab.video.Peek");for(String[] x:new String[][]{{"https://vt.tiktok.com/ZSabc/","true"},{"https://www.tiktok.com/t/ZTabc/","true"},{"https://pin.it/abc","true"},{"https://www.reddit.com/r/aww/s/AbC","true"},{"https://www.tiktok.com/@a/video/1","false"},{"https://youtu.be/abc","false"},{"https://nottiktok.com/t/x","false"}}){java.lang.reflect.Method m=k.getDeclaredMethod("brief",String.class);m.setAccessible(true);Assert.assertEquals(x[0],x[1],String.valueOf(m.invoke(null,x[0])));}
+  java.lang.reflect.Method c=k.getDeclaredMethod("clean",String.class),n=k.getDeclaredMethod("namer",String.class);c.setAccessible(true);n.setAccessible(true);
+  Assert.assertEquals("https://www.tiktok.com/@a/video/1",c.invoke(null,"https://www.tiktok.com/@a/video/1?_t=x&_r=1"));Assert.assertEquals("https://www.youtube.com/watch?v=abc",c.invoke(null,"https://www.youtube.com/watch?v=abc"));
+  Assert.assertEquals("https://www.tiktok.com/oembed?url=https%3A%2F%2Fwww.tiktok.com%2F%40a%2Fvideo%2F1",n.invoke(null,"https://www.tiktok.com/@a/video/1"));Assert.assertNull(n.invoke(null,"https://e.com/a"));
+ }
  @Test public void counted()throws Exception{ // a phone is counted once a day, once a month, once ever; not at all when it is switched off
   List<String> asked=Collections.synchronizedList(new ArrayList<>());java.net.ServerSocket h=new java.net.ServerSocket(0,9,java.net.InetAddress.getLoopbackAddress());boolean[] shut={true};
   Thread t=new Thread(()->{try{while(true)try(java.net.Socket c=h.accept()){BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream()));String l=r.readLine();while(!r.readLine().isEmpty());asked.add(l);c.getOutputStream().write((shut[0]?"HTTP/1.1 404 N\r\nContent-Length: 0\r\nConnection: close\r\n\r\n":"HTTP/1.1 200 OK\r\nContent-Length: 1\r\nConnection: close\r\n\r\n1").getBytes());}}catch(Exception e){}});t.setDaemon(true);t.start();

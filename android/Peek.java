@@ -22,6 +22,20 @@ final class Peek{
  static final String[] NAMES={"youtube.com|youtu.be","https://www.youtube.com/oembed?format=json&url=","tiktok.com","https://www.tiktok.com/oembed?url=","vimeo.com","https://vimeo.com/api/oembed.json?url=",
   "dailymotion.com|dai.ly","https://www.dailymotion.com/services/oembed?format=json&url=","soundcloud.com","https://soundcloud.com/oembed?format=json&url=","mixcloud.com","https://app.mixcloud.com/oembed/?format=json&url=",
   "reddit.com","https://www.reddit.com/oembed?url=","pinterest.com","https://www.pinterest.com/oembed.json?url=","ted.com","https://www.ted.com/services/v1/oembed.json?url=","streamable.com","https://api.streamable.com/oembed.json?url="};
+ /** What the «share» button of a site gives instead of the address itself: these answers need the address. */
+ static final String SHORT="(vm|vt)\\.tiktok\\.com|dai\\.ly|on\\.soundcloud\\.com|pin\\.it|redd\\.it|(www\\.)?(tiktok\\.com/t|reddit\\.com/r/[^/]+/s)/.*";
+ static boolean brief(String url){android.net.Uri u=android.net.Uri.parse(url);return host(url).matches(SHORT)||(host(url)+u.getPath()).matches(SHORT);}
+ /** Where such an address leads, without asking for the page itself. */
+ static String whole(String url)throws java.io.IOException{
+  for(int i=0;i<5&&brief(url);i++){
+   java.net.HttpURLConnection h=(java.net.HttpURLConnection)new java.net.URL(url).openConnection();
+   try{h.setInstanceFollowRedirects(false);h.setConnectTimeout(8000);h.setReadTimeout(8000);int code=h.getResponseCode();String to=h.getHeaderField("Location");if(code<300||code>399||to==null)break;String next=new java.net.URL(new java.net.URL(url),to).toString();if(!next.startsWith("https://"))break;url=next;}
+   finally{h.disconnect();}
+  }
+  return url;
+ }
+ /** The address without what was put behind it to follow the one who shares; YouTube keeps the film itself there. */
+ static String clean(String url){return host(url).matches("(.+\\.)?(tiktok|vimeo|dailymotion|soundcloud|pinterest|reddit)\\.com")?url.split("[?#]")[0]:url;}
  static String namer(String url){for(int i=0;i<NAMES.length;i+=2)if(host(url).matches("(.+\\.)?("+NAMES[i].replace(".","\\.")+")"))return NAMES[i+1]+android.net.Uri.encode(url);return null;}
  /** What is most likely wanted, by the address alone: 0 film, 1 sound, 3 files. Only which button is lit; nothing is put out by it. */
  static int guess(String url){
@@ -32,8 +46,7 @@ final class Peek{
  }
  static Peek start(Context c,String url,Told t){
   Peek k=new Peek(c.getApplicationContext(),url);Context app=c.getApplicationContext();
-  String namer=namer(url);
-  if(namer!=null)new Thread(()->{try{JSONObject o=new JSONObject(new String(Engine.get(namer,262144),"UTF-8")),n=new JSONObject().put("type","name").put("title",o.isNull("title")?"":o.optString("title").trim()).put("pic",o.isNull("thumbnail_url")?"":o.optString("thumbnail_url"));Work.main.post(()->{if(!k.over&&!k.done)t.told(n);});}catch(Exception e){}}).start(); // the look tells it a little later
+  if(brief(url)||namer(url)!=null)new Thread(()->{try{String namer=namer(clean(whole(url)));if(namer==null)return;JSONObject o=new JSONObject(new String(Engine.get(namer,262144),"UTF-8")),n=new JSONObject().put("type","name").put("title",o.isNull("title")?"":o.optString("title").trim()).put("pic",o.isNull("thumbnail_url")?"":o.optString("thumbnail_url"));Work.main.post(()->{if(!k.over&&!k.done)t.told(n);});}catch(Exception e){}}).start(); // the look tells it a little later
   Work.main.postDelayed(()->{if(!k.over&&!k.done){k.end();t.told(null);}},60000); // not longer than this
   new Thread(()->{
    File[] old=k.dir.getParentFile().listFiles();if(old!=null)for(File f:old)if(System.currentTimeMillis()-f.lastModified()>3600000L)Engine.wipe(f);

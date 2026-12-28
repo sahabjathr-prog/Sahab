@@ -18,7 +18,8 @@ class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a):pass
     def __init__(self,*a):super().__init__(*a,directory=d)
 s=http.server.ThreadingHTTPServer(('127.0.0.1',0),H);threading.Thread(target=s.serve_forever,daemon=True).start();at=f'http://127.0.0.1:{s.server_port}/'
-bin=os.path.dirname(shutil.which('ffmpeg'))
+bin=tempfile.mkdtemp()
+for n in ('ffmpeg','ffprobe'):os.symlink(shutil.which(n),f'{bin}/lib{n}.so')
 def run(folder,q,name):
     o=subprocess.run([sys.executable,engine,json.dumps(dict(bin=os.environ.get('BIN',bin),url=at+name,quality=q,parts=2))],cwd=folder,capture_output=True,text=True).stdout.splitlines()
     return o,json.loads(o[-1].split(' ',1)[1]) if o and o[-1].split(' ',1)[0] in ('LOOK','LIST','RESULT') else o[-1:]
@@ -43,5 +44,20 @@ with tempfile.TemporaryDirectory() as f:
         open(f+'/page.html','w').write(f'<title>Winter</title><script data-tralbum="{escape(json.dumps(data))}"></script>')
         o=subprocess.run([sys.executable,engine,json.dumps(dict(bin=os.environ.get('BIN',bin),url=u,quality=q,parts=2,page=dict(url=u,cookies='a=1',agent='Mozilla/5.0 Chrome/140',media=[])))],cwd=f,capture_output=True,text=True,env={**os.environ,'https_proxy':'http://127.0.0.1:9','HTTPS_PROXY':'http://127.0.0.1:9'}).stdout.splitlines();print(o[-1][:200])
         r=json.loads(o[-1].split(' ',1)[1]);assert (r['title'],r['count'],r['heard'],r['no'])==('Winter',5,True,['video','text']) if q=='look' else len(r['entries'])==5
+# an article of Bandcamp: the songs in its players; without them, the albums it links to; nothing of either: as any page
+u='https://daily.bandcamp.com/features/winter-songs';from html import escape
+songs=[dict(tralbum_id=7,band_name='Rawppl',title='Hope EP',art_id=123,tracklist=[dict(track_id=70+i,track_title=f'Song {i}',audio_track_duration=2.0,audio_url={'mp3-128':at+'song.mp3?n='+str(i)}) for i in (1,2,3)])]
+for name,text,n,first in (('players',f"<title>Winter Songs | Bandcamp Daily</title><div data-player-infos='{escape(json.dumps(songs))}'></div>",3,'Rawppl - Song 1'),
+        ('script',f'<title>Winter Songs</title><script type="application/json">{json.dumps(dict(a=dict(players=songs)))}</script>',3,'Rawppl - Song 1'),
+        ('links','<title>Winter Songs</title><a href="https://one.bandcamp.com/album/first-snow">x</a><a href="https://two.bandcamp.com/track/ice?from=a">x</a><a href="https://daily.bandcamp.com/album/no">x</a><a href="https://one.bandcamp.com/album/first-snow#b">x</a>',2,'first snow')):
+    with tempfile.TemporaryDirectory() as f:
+        def go(q,**more):
+            open(f+'/page.html','w').write(text)
+            o=subprocess.run([sys.executable,engine,json.dumps(dict(bin=os.environ.get('BIN',bin),url=u,quality=q,parts=2,page=dict(url=u,cookies='',agent='Mozilla/5.0 Chrome/140',media=[]),**more))],cwd=f,capture_output=True,text=True).stdout.splitlines();assert o[-1][:1] in 'LR',o;return o[-1].split(' ',1)[0],json.loads(o[-1].split(' ',1)[1])
+        k,r=go('look');print(name,r);assert k=='LOOK' and (r['type'],r['title'],r['count'],r['heard'])==('list','Winter Songs',n,True),r
+        k,r=go('audio');assert k=='LIST' and len(r['entries'])==n and r['entries'][0]['title']==first,r
+        if name!='links':
+            assert r['entries'][1]['item']==2 and r['entries'][0]['length']==2;k,r=go('audio',item=2);assert k=='RESULT' and r['title']=='Rawppl - Song 2' and any(x.startswith('clip.') for x in os.listdir(f)),(r,os.listdir(f))
+        else:assert r['entries'][0]['url']=='https://one.bandcamp.com/album/first-snow'
 assert subprocess.run([sys.executable,engine,json.dumps(dict(bin=bin,url='',quality='warm'))],cwd=d).returncode==0
 print('The look is right')

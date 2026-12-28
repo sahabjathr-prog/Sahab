@@ -13,7 +13,7 @@ final class Browse{
   JSONObject json()throws JSONException{synchronized(media){return new JSONObject().put("url",url).put("cookies",cookies).put("agent",agent).put("media",new JSONArray(media));}}}
  /** Something is there to work with: a known store of data, or a film that has begun to come. */
  static final String LOOK="(function(){try{var v=[].slice.call(document.querySelectorAll('video,audio'));v.forEach(function(x){x.muted=true;try{x.play()}catch(e){}});"
-  +"return JSON.stringify({url:location.href,done:document.readyState=='complete',data:!!document.getElementById('__UNIVERSAL_DATA_FOR_REHYDRATION__')||!!document.getElementById('SIGI_STATE')||!!document.querySelector('[data-tralbum]'),"
+  +"return JSON.stringify({url:location.href,done:document.readyState=='complete',data:!!document.getElementById('__UNIVERSAL_DATA_FOR_REHYDRATION__')||!!document.getElementById('SIGI_STATE')||!!document.querySelector('[data-tralbum]')||/bandcamp\\.com$/.test(location.hostname)&&/mp3-128/.test(document.documentElement.innerHTML),"
   +"media:v.map(function(x){return x.currentSrc||x.src||''}).filter(function(x){return x.indexOf('http')==0})})}catch(e){return '{}'}})()";
  static String word(String js){try{Object o=new JSONTokener(js).nextValue();return o instanceof String?(String)o:"";}catch(Exception e){return "";}}
  static boolean film(String url){return url.startsWith("http")&&url.split("[?#]")[0].toLowerCase(Locale.ROOT).matches(".*\\.(m3u8|mpd|mp4|webm|m4v|mov|m4a|mp3|vtt|srt|ttml|dfxp|ass|lrc)")&&!url.matches("(?i).*(doubleclick|googlesyndication|/ads?/|adserver).*");}

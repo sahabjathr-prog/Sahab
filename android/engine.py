@@ -151,7 +151,43 @@ def direct(y,d,e):
     if c:h['Cookie']=c
     say('INFO',dict(title=d.get('title') or '',duration=d.get('duration') or 0,thumbnail=d.get('thumbnail') or ''))
     say('DIRECT',dict(url=d['url'],headers=h,ext=d.get('ext') or 'mp4',title=d.get('title') or ''));sys.exit(0)
+def songs_in(text,u):
+    """An article of Bandcamp: the songs that its players carry (wherever in the page they are written down), else the albums it links to."""
+    out={}
+    def walk(o,up):
+        if isinstance(o,list):
+            for x in o:walk(x,up)
+        if not isinstance(o,dict):return
+        word=lambda *k:next((str(o[x]).strip() for x in k if isinstance(o.get(x),(str,int)) and o[x]),'')
+        by=word('artist','band_name','artist_name','track_artist') or up[0];art=word('art_id','album_art_id') or up[1]
+        for v in o.values():
+            if isinstance(v,dict) and re.match(r'(?:https?:)?//',str(v.get('mp3-128') or '')):
+                at=urljoin(u,v['mp3-128']);name=word('track_title','title','name');n=str(word('track_id','id') or plain(at))
+                try:long=float(o.get('audio_track_duration') or o.get('duration') or 0)
+                except (TypeError,ValueError):long=0
+                out.setdefault(n,dict(id=re.sub(r'\W','_',n)[-40:],title=f'{by} - {name}' if by and name else name or by or 'Bandcamp',duration=long or None,thumbnail=f'https://f4.bcbits.com/img/a{art.zfill(10)}_2.jpg' if art.isdigit() else None,
+                    webpage_url=u,extractor='Bandcamp',extractor_key='Bandcamp',formats=[dict(url=at,format_id='mp3-128',ext='mp3',vcodec='none',acodec='mp3',abr=128)]))
+            else:walk(v,(by,art))
+    held=[html.unescape(m[2]) for m in re.finditer(r"""\bdata-[\w-]+=(["'])(.*?)\1""",text,re.S) if 'mp3-128' in m[2]]+[m[1] for m in re.finditer(r'<script[^>]*json[^>]*>(.*?)</script>',text,re.S|re.I) if 'mp3-128' in m[1]]
+    for t in held:
+        try:walk(json.loads(t),('',''))
+        except ValueError:pass
+    if out:return list(out.values())
+    l=dict.fromkeys(re.findall(r'https?://(?!daily\.|www\.)[\w-]+\.bandcamp\.com/(?:album|track)/[\w%-]+',html.unescape(text)))
+    return [dict(_type='url',url=x,ie_key='BandcampAlbum' if '/album/' in x else 'Bandcamp',title=unquote(x.rsplit('/',1)[1]).replace('-',' ')) for x in l]
+def article(y,u):
+    at=urlparse(u)
+    if not re.fullmatch(r'(?:.+\.)?bandcamp\.com',at.hostname or '') or re.match(r'/(?:(?:album|track|radio|EmbeddedPlayer)(?:/|$)|(?:music)?/?$)',at.path or '/'):return None
+    if page:text=seen_page()
+    else:
+        with y.urlopen(Request(u)) as h:text=h.read(5000000).decode('utf-8','replace')
+    t=re.search(r'<title[^>]*>([^<]*)',text,re.I);t=html.unescape(t[1]).strip() if t else ''
+    if t=='Client Challenge':raise Exception('The site wants a real browser (captcha)')
+    l=songs_in(text,u)
+    return dict(_type='playlist',id='article',title=re.sub(r'\s*[|«]\s*Bandcamp Daily.*$','',t),entries=l,webpage_url=u,extractor='Bandcamp',extractor_key='Bandcamp') if l else None
 def open_page(y,u):
+    r=article(y,u)
+    if r:return r
     r=y.extract_info(u,download=False,process=False)
     while r and r.get('_type')=='url':r=y.extract_info(r['url'],ie_key=r.get('ie_key'),download=False,process=False)
     if not r:fail('link')
