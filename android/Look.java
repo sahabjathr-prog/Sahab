@@ -30,6 +30,26 @@ abstract class Look extends Activity {
   GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(R-4));return g;
  }
  Drawable touch(){return new RippleDrawable(android.content.res.ColorStateList.valueOf(0x27ff7822),null,bg(Color.WHITE));}
+ /** The one scroll bar of the app: thin, round, in its own colour. Every page that rolls passes here. */
+ static final class Grip extends Drawable{
+  final Paint p=new Paint(1);final int color;final float d;
+  Grip(int color,float d){this.color=color;this.d=d;p.setColor(color);}
+  public void draw(Canvas c){Rect r=getBounds();float x=r.left+5*d,w=4*d,e=r.height()<40*d?0:3*d;c.drawRoundRect(x,r.top+e,x+w,r.bottom-e,w/2,w/2,p);}
+  public void setAlpha(int a){p.setAlpha(a*Color.alpha(color)/255);}public void setColorFilter(ColorFilter f){p.setColorFilter(f);}public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+ }
+ /** It stands at the end of the lines, in the empty edge beside the cards: the page is made as much wider as its parent keeps empty. */
+ <T extends View> T slim(T v){
+  v.setVerticalScrollbarThumbDrawable(new Grip((orange&0xffffff)|0xd0000000,getResources().getDisplayMetrics().density));v.setVerticalScrollbarTrackDrawable(null);
+  v.setScrollBarSize(dp(10));v.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);v.setVerticalScrollbarPosition(View.SCROLLBAR_POSITION_LEFT);
+  v.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+   public void onViewAttachedToWindow(View x){
+    x.removeOnAttachStateChangeListener(this);int side=((View)x.getParent()).getPaddingLeft();
+    if(side==0||!(x.getLayoutParams() instanceof ViewGroup.MarginLayoutParams))return;
+    ViewGroup.MarginLayoutParams m=(ViewGroup.MarginLayoutParams)x.getLayoutParams();m.leftMargin-=side;x.setLayoutParams(m);((ViewGroup)x.getParent()).setClipToPadding(false);x.setPadding(x.getPaddingLeft()+side,x.getPaddingTop(),x.getPaddingRight(),x.getPaddingBottom());
+   }
+   public void onViewDetachedFromWindow(View x){}
+  });return v;
+ }
  LinearLayout box(boolean row){
   LinearLayout l=new LinearLayout(this);l.setOrientation(row?0:1);l.setGravity(Gravity.CENTER_VERTICAL);return l;
  }
@@ -48,7 +68,7 @@ abstract class Look extends Activity {
    glass.setCornerRadius(dp(24));glass.setStroke(dp(1),night?0x66d9ebff:0xffffffff);card.setBackground(glass);
    card.setPadding(dp(14),dp(14),dp(14),dp(12));
    TextView head=label(name,19,orange);head.setTypeface(bold);card.addView(head,-1,-2);
-   ScrollView roll=new ScrollView(Look.this);roll.addView(body);
+   ScrollView roll=slim(new ScrollView(Look.this));roll.addView(body);
    card.addView(roll,new LinearLayout.LayoutParams(-1,-2,1));
    setContentView(card);
    Window w=getWindow();WindowManager.LayoutParams a=w.getAttributes();

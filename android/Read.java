@@ -40,7 +40,7 @@ public class Read extends Look{
   finder.addView(corner(AGAIN,"التالية",()->look(true)),dp(48),dp(48));finder.setVisibility(8);add(all,finder,0);
   find.addTextChangedListener(new TextWatcher(){public void afterTextChanged(Editable e){found=-1;look(false);}public void beforeTextChanged(CharSequence s,int a,int b,int c){}public void onTextChanged(CharSequence s,int a,int b,int c){}});
   find.setOnEditorActionListener((v,a,e)->{look(true);return true;});
-  roll=new ScrollView(this);page=label("",size,ink);page.setGravity(Gravity.RIGHT|Gravity.TOP);page.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);page.setLineSpacing(0,1.45f);page.setTextIsSelectable(true);page.setPadding(dp(16),dp(14),dp(16),dp(18));
+  roll=slim(new ScrollView(this));page=label("",size,ink);page.setGravity(Gravity.RIGHT|Gravity.TOP);page.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);page.setLineSpacing(0,1.45f);page.setTextIsSelectable(true);page.setPadding(dp(16),dp(14),dp(16),dp(18));
   page.setText(text,TextView.BufferType.SPANNABLE);LinearLayout card=box(false);panel(card);roll.addView(page);card.addView(roll,-1,-1);
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,0,1);p.setMargins(dp(3),dp(5),dp(3),dp(5));all.addView(card,p);
   Intent play=film();if(play!=null)add(all,button(PLAY,play.getStringExtra("type").startsWith("audio")?"شغّل الصوت مع النص":"شغّل الفيديو مع النص",true,()->startActivity(play)),0);

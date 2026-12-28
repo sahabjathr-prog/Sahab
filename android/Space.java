@@ -17,7 +17,7 @@ public class Space extends Archive{
   hideSnack();look();FrameLayout stage=new FrameLayout(this);stage.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);stage.addView(new Sky());
   area=new FrameLayout(this);area.setOnApplyWindowInsetsListener((v,w)->{v.setPadding(w.getSystemWindowInsetLeft(),w.getSystemWindowInsetTop(),w.getSystemWindowInsetRight(),w.getSystemWindowInsetBottom());return w;});stage.addView(area);
   LinearLayout all=box(false);all.setPadding(dp(14),dp(8),dp(14),0);area.addView(all,-1,-1);all.addView(top("المساحة"),-1,-2);
-  ScrollView roll=new ScrollView(this);roll.setClipToPadding(false);roll.setPadding(0,0,0,dp(90));page=box(false);roll.addView(page);all.addView(roll,new LinearLayout.LayoutParams(-1,0,1));
+  ScrollView roll=slim(new ScrollView(this));roll.setClipToPadding(false);roll.setPadding(0,0,0,dp(90));page=box(false);roll.addView(page);all.addView(roll,new LinearLayout.LayoutParams(-1,0,1));
   go=button("",true,()->{List<Film> l=picked();chosen.clear();remove(l);});go.setTextSize(18);go.setMinHeight(dp(60));FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);p.setMargins(dp(17),0,dp(17),dp(14));area.addView(go,p);
   films="";setContentView(stage);films();
  }

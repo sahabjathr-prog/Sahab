@@ -82,7 +82,7 @@ public class Send extends Look{
   }
   numbers();
  }
- LinearLayout scroll(){ScrollView v=new ScrollView(this);v.setClipToPadding(false);LinearLayout l=box(false);v.addView(l,-1,-2);page.addView(v,new LinearLayout.LayoutParams(-1,0,1));return l;}
+ LinearLayout scroll(){ScrollView v=slim(new ScrollView(this));v.setClipToPadding(false);LinearLayout l=box(false);v.addView(l,-1,-2);page.addView(v,new LinearLayout.LayoutParams(-1,0,1));return l;}
  TextView quiet(String s){TextView t=label(s,15,secondary());t.setLineSpacing(0,1.25f);t.setGravity(Gravity.CENTER);return t;}
  TextView big(String s,int size){TextView t=label(s,size,ink);t.setLineSpacing(0,1.2f);t.setTypeface(bold);t.setGravity(Gravity.CENTER);return t;}
  View sign(Near.Thing t,int w,int h){if(!t.pack.isEmpty())return icon(t,w,h);return thumb(t.uri,t.type,t.length,w,h);}

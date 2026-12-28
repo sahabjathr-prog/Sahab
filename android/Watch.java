@@ -429,7 +429,7 @@ public class Watch extends Look{
   /** The bar shows the part and as much again at each side, so that a finger is always exact enough. */
   void window(){int side=Math.max(15000,(b-a)*3/4);w0=Math.max(0,a-side);w1=Math.min(all,b+side);}
   View view(){
-   ScrollView roll=new ScrollView(Watch.this);LinearLayout l=box(false);panel(l);l.setPadding(dp(10),dp(4),dp(10),dp(8));roll.addView(l);
+   ScrollView roll=slim(new ScrollView(Watch.this));LinearLayout l=box(false);panel(l);l.setPadding(dp(10),dp(4),dp(10),dp(8));roll.addView(l);
    String[] w=track.sound()?new String[]{"مقطع","حذف جزء"}:new String[]{"مقطع","حذف جزء","سلسلة"},n=track.sound()?new String[]{"احفظ مقطعًا وحده","احذف أجزاء واحفظ الباقي"}:new String[]{"احفظ مقطعًا وحده","احذف أجزاء واحفظ الباقي","قسّمه إلى مقاطع لحالة واتساب"};
    LinearLayout head=box(true);head.addView(seg(w,n,mode,this::turn),new LinearLayout.LayoutParams(0,-2,1));head.addView(corner(CROSS,"إغلاق القص",Watch.this::uncut),dp(48),dp(48));l.addView(head,-1,-2);
    bar=new Bar();l.addView(bar,-1,dp(56));
@@ -566,7 +566,7 @@ public class Watch extends Look{
   head.addView(corner(DOWN,"حفظ النص",()->Read.keep(this,words,track.name,key(),track.item)),dp(48),dp(46));
   all.addView(head,-1,-2);all.addView(tune,-1,-2);all.addView(find,-1,dp(48));
   rows=new ArrayList<>();for(int i=0;i<words.said.length;i++)rows.add(i);
-  list=new ListView(this);list.setDivider(null);list.setSelector(new ColorDrawable(0));list.setVerticalFadingEdgeEnabled(true);list.setFadingEdgeLength(dp(22));list.setCacheColorHint(0);
+  list=slim(new ListView(this));list.setDivider(null);list.setSelector(new ColorDrawable(0));list.setVerticalFadingEdgeEnabled(true);list.setFadingEdgeLength(dp(22));list.setCacheColorHint(0);
   list.setAdapter(new BaseAdapter(){
    public int getCount(){return rows.size();}public Object getItem(int i){return i;}public long getItemId(int i){return rows.get(i);}
    public View getView(int i,View v,ViewGroup g){

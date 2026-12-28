@@ -550,7 +550,7 @@ public class Main extends Archive {
   sky=new Sky();stage.addView(sky);LinearLayout shell=box(false);stage.addView(shell);
   shell.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
   area=new FrameLayout(this);shell.addView(area,new LinearLayout.LayoutParams(-1,0,1));
-  scroll=new ScrollView(this);area.addView(scroll,-1,-1);
+  scroll=slim(new ScrollView(this));area.addView(scroll,-1,-1);
   root=box(false);root.setPadding(dp(14),dp(14),dp(14),dp(90));scroll.addView(root);
   head=new FrameLayout(this);head.setClipChildren(false);root.setClipChildren(false);root.addView(head,-1,dp(122));
   mark=new Mark();FrameLayout.LayoutParams m=new FrameLayout.LayoutParams(dp(190),dp(116),Gravity.TOP|Gravity.CENTER_HORIZONTAL);mark.setPivotX(dp(95));mark.setPivotY(0);head.addView(mark,m);

@@ -53,7 +53,7 @@ public class Help extends Look{
   area=new FrameLayout(this);area.setOnApplyWindowInsetsListener((v,w)->{v.setPadding(w.getSystemWindowInsetLeft(),w.getSystemWindowInsetTop(),w.getSystemWindowInsetRight(),w.getSystemWindowInsetBottom());return w;});stage.addView(area);
   LinearLayout all=box(false);all.setPadding(dp(14),dp(8),dp(14),0);area.addView(all,-1,-1);all.addView(top("المساعدة"),-1,-2);
   LinearLayout line=box(true);panel(line);line.setPadding(dp(8),dp(2),dp(4),dp(2));find=field("ابحث في المساعدة");find.setInputType(1);find.setCompoundDrawables(null,null,symbol(FIND,20,secondary()),null);find.setText(word);line.addView(find,new LinearLayout.LayoutParams(0,dp(50),1));add(all,line,0);
-  roll=new ScrollView(this);roll.setClipToPadding(false);roll.setPadding(0,0,0,dp(20));body=box(false);body.setFocusableInTouchMode(true);roll.addView(body);all.addView(roll,new LinearLayout.LayoutParams(-1,0,1));setContentView(stage);fill();
+  roll=slim(new ScrollView(this));roll.setClipToPadding(false);roll.setPadding(0,0,0,dp(20));body=box(false);body.setFocusableInTouchMode(true);roll.addView(body);all.addView(roll,new LinearLayout.LayoutParams(-1,0,1));setContentView(stage);fill();
   find.addTextChangedListener(new TextWatcher(){
    public void beforeTextChanged(CharSequence s,int a,int b,int c){}public void onTextChanged(CharSequence s,int a,int b,int c){}
    public void afterTextChanged(Editable e){String w=e.toString().trim();if(w.equals(word))return;word=w;open="";fill();roll.scrollTo(0,0);}

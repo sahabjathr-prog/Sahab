@@ -518,6 +518,18 @@ public class ShotTest{
  }
  static void get0n(String c,String m)throws Exception{java.lang.reflect.Method x=Class.forName("app.sahab.video."+c).getDeclaredMethod(m);x.setAccessible(true);x.invoke(null);}
  /** The page of help: a question opens, the search finds answers and signs, a failure goes to its own answer. */
+ /** Every page and window that rolls has the app's own thin bar, never the grey one of Android. */
+ static int bars(View v){int n=0;if(v instanceof android.widget.ScrollView||v instanceof android.widget.ListView){android.graphics.drawable.Drawable d=v.getVerticalScrollbarThumbDrawable();Assert.assertTrue(String.valueOf(d),d!=null&&d.getClass().getSimpleName().equals("Grip"));Assert.assertEquals(View.SCROLLBAR_POSITION_LEFT,v.getVerticalScrollbarPosition());v.setScrollbarFadingEnabled(false);n++;}
+  if(v instanceof ViewGroup)for(int i=0;i<((ViewGroup)v).getChildCount();i++)n+=bars(((ViewGroup)v).getChildAt(i));return n;}
+ @Test public void bar()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();jobs().clear();
+  for(int k=1;k<3;k++){
+   app.getSharedPreferences("local",0).edit().putInt("mode",k).putBoolean("asked",true).commit();
+   for(String n:"Help Mine Space Send".split(" ")){Activity a=Robolectric.buildActivity((Class<? extends Activity>)Class.forName("app.sahab.video."+n)).setup().get();idleFor(400);int c=bars(a.getWindow().getDecorView());if(!n.equals("Send"))Assert.assertTrue(n,c>0);idleFor(200);if(n.equals("Help")){((View)get(a,"roll")).scrollTo(0,500);shot(a,"bar_help"+k,false);}a.finish();}
+   Activity m=open(k,1f);Assert.assertTrue(bars(m.getWindow().getDecorView())>0);shot(m,"bar_main"+k,false);
+   m.finish();
+  }
+ }
  @Test public void help()throws Exception{
   Application app=RuntimeEnvironment.getApplication();jobs().clear();app.getSharedPreferences("local",0).edit().remove("named").putBoolean("asked",true).commit();Class<? extends Activity> H=(Class<? extends Activity>)Class.forName("app.sahab.video.Help");
   for(int k=0;k<3;k++){
