@@ -33,7 +33,7 @@ final class Peek{
  static Peek start(Context c,String url,Told t){
   Peek k=new Peek(c.getApplicationContext(),url);Context app=c.getApplicationContext();
   String namer=namer(url);
-  if(namer!=null)new Thread(()->{try{JSONObject o=new JSONObject(new String(Engine.get(namer,262144),"UTF-8")),n=new JSONObject().put("type","name").put("title",o.optString("title")).put("pic",o.optString("thumbnail_url"));Work.main.post(()->{if(!k.over&&!k.done)t.told(n);});}catch(Exception e){}}).start(); // the look tells it a little later
+  if(namer!=null)new Thread(()->{try{JSONObject o=new JSONObject(new String(Engine.get(namer,262144),"UTF-8")),n=new JSONObject().put("type","name").put("title",o.isNull("title")?"":o.optString("title").trim()).put("pic",o.isNull("thumbnail_url")?"":o.optString("thumbnail_url"));Work.main.post(()->{if(!k.over&&!k.done)t.told(n);});}catch(Exception e){}}).start(); // the look tells it a little later
   Work.main.postDelayed(()->{if(!k.over&&!k.done){k.end();t.told(null);}},60000); // not longer than this
   new Thread(()->{
    File[] old=k.dir.getParentFile().listFiles();if(old!=null)for(File f:old)if(System.currentTimeMillis()-f.lastModified()>3600000L)Engine.wipe(f);
