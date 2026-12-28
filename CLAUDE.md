@@ -2,6 +2,14 @@
 
 Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 6.4 (versionCode 36), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
 
+## When a version is published (the owner's rule, 2026-12-28)
+- Not before 10 real items (fixes or features; one item is never split to reach the number). Tell him the number after each: «6.4 فيها N من 10».
+- At once, on his word: the app does not open, downloads do not work, files are lost, or a big site (YouTube…) broke.
+- Renewing the engine (`engine` workflow) is not a version and is not counted; also only on his word.
+- A week after the last version with 5 items or more waiting: OFFER it. Before the Telegram post 6.4 (the counter) should be out.
+- Always only on his explicit word. Write and test each item as it comes, add it to the list here.
+- WAITING in 6.4 (1 of 10): (1) the daily count of users.
+
 ## Rules
 - Always reply to the owner in Arabic, short and in plain words.
 - Problem reported: tell the cause and the planned fix first, and wait for the go-ahead.
