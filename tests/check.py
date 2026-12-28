@@ -163,7 +163,7 @@ w('w.ttml','<tt xmlns="http://www.w3.org/ns/ttml"><body><div><p begin="0.5s" end
 w('w1.json',json.dumps(dict(body=[{'from':.5,'to':2,'content':'first'},{'from':2,'to':3,'content':'second'}])));w('w2.json',json.dumps([dict(start=500,end=2000,text='first'),dict(start=2000,end=3000,text='second')]));w('w3.json',json.dumps(dict(x=[dict(start=.5,duration=1.5,text='first'),dict(start=2,duration=1,text='second')])))
 for name in ('w.vtt','w.ass','w.ttml','w.lrc','w1.json','w2.json','w3.json'):
  with tempfile.TemporaryDirectory() as folder:
-  code="import sys,json;s=open(sys.argv[2]).read().split('for last in (False,True):')[0];sys.argv=['e',sys.argv[1]];exec(s);print(json.dumps(read_words(%r,3)))"%os.path.abspath('parallel/'+name)
+  code="import sys,json;s=open(sys.argv[2]).read().split('turns=[False,True]')[0];sys.argv=['e',sys.argv[1]];exec(s);print(json.dumps(read_words(%r,3)))"%os.path.abspath('parallel/'+name)
   got=json.loads(subprocess.check_output([sys.executable,'-c',code,job('x','text',1),os.path.abspath('engine.py')],cwd=folder,text=True,env=dict(os.environ,PYTHONPATH=os.getcwd())));print(name,got,flush=True)
   assert [x[0] for x in got]==[500,2000] and got[0][1]==2000 and [x[2] for x in got]==['first','second'],got
 # Words that only a browser was given; pictures of the bar are not words.

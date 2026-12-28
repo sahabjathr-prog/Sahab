@@ -73,13 +73,14 @@ def kind(e):
     return next((k for k,p in KINDS if re.search(p,text)),'other')
 # "res" is the short side, so 720 is also right for a video filmed upright: the best up to it, else the nearest above.
 sound=quality=='audio'
-res='res' if quality in ('best','text','files') else 'res:360' if sound else f'res:{int(quality)}'
+res='res' if quality in ('best','text','files','look') else 'res:360' if sound else f'res:{int(quality)}'
 opts=dict(concurrent_fragment_downloads=workers,skip_unavailable_fragments=False,noprogress=True,noplaylist=True,playlistend=1,quiet=True,no_warnings=True,socket_timeout=25,retries=3,fragment_retries=5,continuedl=True,
     js_runtimes={'quickjs':{'path':bin+'/libqjs.so'}},ffmpeg_location=bin+'/libffmpeg.so',
     format='bv*+ba/b/bv',format_sort=[res,'ext:mp4:m4a'],merge_output_format='mp4/mkv',
     match_filter=lambda d,**kw:'live' if d.get('is_live') else None,
     outtmpl='clip.%(ext)s',progress_hooks=[progress],postprocessor_hooks=[after])
 # many sites say which words they have only when they are asked for from the beginning
+if quality=='look':opts.update(socket_timeout=12,retries=1,extractor_retries=1)
 if quality=='text' or job.get('subs'):opts.update(writesubtitles=True,writeautomaticsub=True)
 def fail(k,e=None):
     """The kind, then the engine's own words, for the report to the studio."""
@@ -390,7 +391,7 @@ def save(y,r,extra=None):
 refused=lambda e:re.search(r'http error 40[34]',str(e),re.I)
 # refused for the way we speak, perhaps: the second time a browser speaks
 walled=lambda e:re.search(r'http error (?:40[1369]|412|429|5\d\d)|fingerprint|impersonat|captcha|cloudflare|not a bot|remote end closed|ssl|handshake',str(e),re.I)
-last=reached=False
+last=reached=used=False
 def fetch(y,r,extra=None):
     """The best form of it; when the site refuses that one, the next. In the end the phone itself may ask."""
     global reached
@@ -420,7 +421,60 @@ def fetch(y,r,extra=None):
         finally:y.format_selector=old
         direct(y,d,error)
     raise error
+# «look»: what a link has, for the window that asks what is wanted. Only what is certain is said not to be there. What was read is kept
+# in look.json, so that the download that follows does not read it again.
+HEARD=re.compile(r'bandcamp|soundcloud|mixcloud|audiomack|audius|applepodcasts|spreaker|podcast|anghami|hearthis|audioboom|freesound',re.I)
+def keep_look(y,**d):
+    try:text=json.dumps(dict(d,url=url,time=time.time(),cookies=[vars(c) for c in y.cookiejar]))
+    except (TypeError,ValueError):return # something in it that can not be written down: it is read again
+    with open('look.json','w',encoding='utf-8') as f:f.write(text)
+def told(y):
+    """What the window had read a moment ago, or None. Once only."""
+    try:
+        with open('look.json',encoding='utf-8') as f:d=json.load(f)
+        os.remove('look.json')
+        if quality in ('text','files') or page or item or job.get('subs') or job.get('file') or d['url']!=url or not 0<=time.time()-d['time']<1800:return None
+        from http.cookiejar import Cookie
+        for c in d['cookies']:rest=c.pop('_rest',{});y.cookiejar.set_cookie(Cookie(**c,rest=rest))
+        return d
+    except (OSError,ValueError,KeyError,TypeError):return None
+def pic(r):
+    l=[t.get('url') for t in r.get('thumbnails') or () if t.get('url')]
+    return r.get('thumbnail') or (l[-1] if l else '')
+def not_page(y):
+    """A link that is a file by itself is told with its name and size."""
+    with y.urlopen(Request(url)) as h:
+        mime=(h.headers.get('Content-Type') or '').split(';')[0].strip().lower();size=int(h.headers.get('Content-Length') or 0);said=h.headers.get('Content-Disposition') or '';at=h.url
+    if mime in ('text/html','application/xhtml+xml',''):return False
+    m=re.search(r"filename\*=[^']*'[^']*'([^;]+)",said,re.I) or re.search(r'filename="?([^";]+)',said,re.I)
+    say('LOOK',dict(type='file',title=os.path.basename(unquote(m[1] if m else urlparse(at).path)).strip(),size=size,no=['video','audio','text']));return True
+def heard_only(r):
+    form=r.get('formats') or []
+    return bool(HEARD.search(str(r.get('extractor_key') or r.get('ie_key') or r.get('extractor') or ''))) or bool(form) and all(f.get('vcodec')=='none' or f.get('ext') in MEDIA_EXTENSIONS.audio for f in form)
+def look(y):
+    try:r=open_page(y,url)
+    except Exception as e:
+        k=kind(e)
+        if k!='link':raise
+        if not_page(y):return
+        title,found=page_files(y);docs=[e for e in found if e['ext'] not in PICS]
+        return say('LOOK',dict(type='page',title=title,count=len(docs)))
+    if several(r):
+        first=list(islice(r['entries'],101));found=[(n,e) for n,e in enumerate(first,1) if e]
+        heard=heard_only(r) or bool(found) and all(heard_only(e) for _,e in found)
+        if len(first)<101 and len(found)>1:keep_look(y,title=r.get('title') or '',list=[line(n,e) for n,e in found])
+        p=pic(r) or next((pic(e) for _,e in found if pic(e)),'')
+        return say('LOOK',dict(type='list',title=r.get('title') or '',pic=p,count=min(100,len(found)),more=len(first)>100,heard=heard,no=['video','text'] if heard else []))
+    form=r.get('formats') or ([r] if r.get('url') else [])
+    if r.get('direct') and r.get('url') and r.get('ext') not in MEDIA_EXTENSIONS.video+MEDIA_EXTENSIONS.audio:
+        if not_page(y):return
+    seen=[f for f in form if f.get('vcodec')!='none' and f.get('ext') not in MEDIA_EXTENSIONS.audio and f.get('ext')!='mhtml' and f.get('url')]
+    heard=bool(form) and not seen;mute=bool(seen) and all(f.get('acodec')=='none' for f in form if f.get('ext')!='mhtml')
+    high=max((min(f['width'],f['height']) if f.get('width') and f.get('height') else f.get('height') or 0 for f in seen),default=0)
+    if not r.get('is_live'):keep_look(y,info=r)
+    say('LOOK',dict(type='audio' if heard else 'video',title=r.get('title') or '',pic=pic(r),length=r.get('duration') or 0,high=high,live=bool(r.get('is_live')),no=['video'] if heard else ['audio'] if mute else []))
 def main(y):
+    if quality=='look':return look(y)
     if quality=='files' and not job.get('file'):
         if not page and save_file(y,url):return
         title,found=page_files(y)
@@ -429,7 +483,11 @@ def main(y):
     if job.get('file'):
         if not save_file(y,url):fail('link')
         return
-    r=open_page(y,url);extra=None
+    global used
+    had=told(y) if not last else None;used=bool(had)
+    if had and had.get('list'):offer(had['title'],had['list'])
+    r=had and had.get('info') or open_page(y,url);extra=None
+    if had:say('LOG','as the window had read it')
     if several(r):
         top=r;extra={k:r.get(k) for k in ('webpage_url','extractor','extractor_key') if r.get(k)}
         if item:
@@ -471,7 +529,7 @@ def attempt():
         if page and quality=='text' and not item and kind(error) in ('link','other') and caught():
             t=re.search(r'<title[^>]*>([^<]*)',seen_page(),re.I)
             return words(y,dict(id='page',title=html.unescape(t[1]).strip() if t else '',webpage_url=url,extractor='generic',extractor_key='Generic',formats=[]),None)
-        if quality=='text' or kind(error)!='link' or item or job.get('file'):raise error
+        if quality in ('text','look') or kind(error)!='link' or item or job.get('file'):raise error
         if not page and save_file(y,url):sys.exit(0)
         title,found=([],[]) if sound or page else pictures(y)
         found=[dict(url=u,item=0,title='',length=0,pic=u,file=True,ext='jpg') for u in found]
@@ -482,15 +540,19 @@ def attempt():
             found=docs or found
         if not found:raise error
         offer(title,found)
-for last in (False,True):
+turns=[False,True]
+for last in turns:
     try:attempt();break
     except KeyboardInterrupt:sys.exit(130)
     except Exception as e:
         # a file that is refused is not a video that was deleted
+        # what the window had read is no longer true: read again, as if nothing had been
+        if used:used=False;reached=False;turns.insert(1,False);continue
         k=kind(e)
         if reached and k=='gone' and refused(e):k='other'
         if as_browser and not last and not page and walled(e) and k in ('other','login','net','gone'):
             opts['impersonate']=ImpersonateTarget('chrome');say('LOG','as a browser');continue
+        if quality=='look':fail(k,e)
         # sites that answer oddly once often answer rightly the second time
         if not last and k=='other' and not page:time.sleep(1.5);continue
         fail(k,e)

@@ -6,7 +6,7 @@ name: build
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**', 'tests/sites.py', '.github/workflows/sites.yml']
+    paths-ignore: ['**.md', 'docs/**', 'tests/sites.py', 'tests/looks.py', '.github/workflows/sites.yml']
   workflow_dispatch:
 permissions:
   contents: read

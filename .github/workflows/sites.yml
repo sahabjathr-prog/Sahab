@@ -5,6 +5,10 @@ on:
   schedule:
     - cron: '23 4 * * *'
   workflow_dispatch:
+    inputs:
+      look:
+        description: only the look of a shared link and the download after it
+        type: boolean
 permissions:
   contents: read
   issues: write
@@ -27,16 +31,24 @@ jobs:
           for n,b in python_files().items():
             p=Path('mine')/n;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b)"
           pip install -q --no-deps -t newest yt-dlp yt-dlp-ejs certifi
+      - name: The look at a link
+        if: inputs.look
+        run: |
+          python3 -c "import sys;sys.path.insert(0,'tools');from fetch_engine import fetch;open('curl.so','wb').write(fetch('curl_test').read('curl_cffi/_wrapper.abi3.so'))"
+          SAHAB_CURL=$PWD/curl.so python3 tests/looks.py mine
       - name: Yesterday
+        if: ${{ !inputs.look }}
         run: |
           mkdir -p out
           n=$(gh api "repos/$GH_REPO/issues?state=open&labels=sites&per_page=1" --jq '.[0].number // empty')
           if [ -n "$n" ]; then gh api "repos/$GH_REPO/issues/$n" --jq .body | sed -n '/^```json$/,/^```$/p' | sed '1d;$d' > out/state.json; [ -s out/state.json ] || rm out/state.json; fi
           echo "N=$n" >> "$GITHUB_ENV"
-      - run: |
+      - if: ${{ !inputs.look }}
+        run: |
           python3 -c "import sys;sys.path.insert(0,'tools');from fetch_engine import fetch;open('curl.so','wb').write(fetch('curl_test').read('curl_cffi/_wrapper.abi3.so'))"
           SAHAB_CURL=$PWD/curl.so python3 tests/sites.py out mine newest
       - name: Tell
+        if: ${{ !inputs.look }}
         run: |
           { echo "يتجدد كل يوم وحده. shut = الموقع يرفض أجهزة GitHub، وقد يعمل على الجوال."; echo; echo '```json'; cat out/state.json; echo; echo '```'; } > out/body.md
           if [ -z "$N" ]; then

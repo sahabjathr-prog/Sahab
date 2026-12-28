@@ -289,18 +289,13 @@ class Engine {
   }
   return new JSONObject().put("title",d.optString("title"));
  }
- /** Downloads job.url into dir. What was fetched before an interruption is kept and continued. */
- static JSONObject run(Context c,Work.Job job,File dir,int parts)throws Exception{
-  File home=runtime(c,job),script=home;long v=version(c);
-  if(v>bundled(c))script=new File(c.getFilesDir(),"engine-"+v);
+ /** The engine, ready to start in dir: the one inside the app, or the renewed one. */
+ private static ProcessBuilder engine(Context c,File home,File dir,JSONObject what)throws Exception{
+  File script=home;long v=version(c);if(v>bundled(c))script=new File(c.getFilesDir(),"engine-"+v);
   String bin=c.getApplicationInfo().nativeLibraryDir,py=home+"/python/usr";
-  dir.mkdirs();
-  JSONObject page=job.page==null?null:job.page.json();
-  if(page!=null)java.nio.file.Files.write(new File(dir,"page.html").toPath(),job.page.html.getBytes("UTF-8"));
   JSONArray in=Sites.json(c);File signed=new File(dir,"signed.json");signed.delete(); // the engine reads it once and takes it away
   if(in!=null)java.nio.file.Files.write(signed.toPath(),in.toString().getBytes("UTF-8"));
-  ProcessBuilder pb=new ProcessBuilder(bin+"/libpython.so",script+"/engine.py",new JSONObject().put("bin",bin).put("quality",job.q).put("url",job.url).put("parts",parts).put("item",job.item).put("file",job.file).put("lang",job.lang)
-   .put("page",page).put("pick",job.pick).put("ask",job.sound()&&job.item==0&&job.pick.isEmpty()&&job.list.isEmpty()).put("subs",c.getSharedPreferences("local",0).getInt("subs",0)==1).toString());
+  ProcessBuilder pb=new ProcessBuilder(bin+"/libpython.so",script+"/engine.py",what.put("bin",bin).toString());
   pb.directory(dir);pb.redirectErrorStream(true);
   Map<String,String> env=pb.environment();
   env.put("LD_LIBRARY_PATH",py+"/lib:"+home+"/ffmpeg/usr/lib:"+bin);
@@ -308,6 +303,25 @@ class Engine {
   env.put("TMPDIR",c.getCacheDir().getPath());
   File certs=new File(script,"certifi/cacert.pem");env.put("SSL_CERT_FILE",(certs.exists()?certs:new File(home,"certifi/cacert.pem")).getPath());
   env.put("PYTHONUTF8","1");env.put("PATH",bin+":"+env.get("PATH"));
+  return pb;
+ }
+ /** What a link has. Never throws: null when it can not be known; {"fail": cause} when the site said why. */
+ static JSONObject look(Context c,Peek k){
+  try{
+   File home=runtime(c,null);k.dir.mkdirs();ProcessBuilder pb=engine(c,home,k.dir,new JSONObject().put("quality","look").put("url",k.url));java.lang.Process p;
+   synchronized(k){if(k.over)return null;p=k.process=pb.start();}
+   JSONObject o=null;
+   try(BufferedReader r=new BufferedReader(new InputStreamReader(p.getInputStream(),"UTF-8"))){String l;while((l=r.readLine())!=null){if(l.startsWith("LOOK "))o=new JSONObject(l.substring(5));else if(l.startsWith("FAIL "))o=new JSONObject().put("fail",l.substring(5).trim().split(" ")[0]);}}
+   p.waitFor();return k.over?null:o;
+  }catch(Exception e){return null;}
+ }
+ /** Downloads job.url into dir. What was fetched before an interruption is kept and continued. */
+ static JSONObject run(Context c,Work.Job job,File dir,int parts)throws Exception{
+  File home=runtime(c,job);long v=version(c);String bin=c.getApplicationInfo().nativeLibraryDir;dir.mkdirs();
+  JSONObject page=job.page==null?null:job.page.json();
+  if(page!=null)java.nio.file.Files.write(new File(dir,"page.html").toPath(),job.page.html.getBytes("UTF-8"));
+  ProcessBuilder pb=engine(c,home,dir,new JSONObject().put("quality",job.q).put("url",job.url).put("parts",parts).put("item",job.item).put("file",job.file).put("lang",job.lang)
+   .put("page",page).put("pick",job.pick).put("ask",job.sound()&&job.item==0&&job.pick.isEmpty()&&job.list.isEmpty()).put("subs",c.getSharedPreferences("local",0).getInt("subs",0)==1));
   job.say("يفحص الرابط…");
   JSONObject result=null,direct=null;String fail="other";boolean spoke=false;
   java.lang.Process p;boolean again=false;

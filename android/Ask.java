@@ -1,6 +1,7 @@
 package app.sahab.video;
 import android.content.*;
 import android.os.*;
+import android.graphics.*;
 import android.view.*;
 import android.widget.*;
 
@@ -12,13 +13,50 @@ public class Ask extends Look{
  /** Notifications are asked for once, after the first choice. */
  boolean first;
  public void onRequestPermissionsResult(int q,String[] p,int[] r){super.onRequestPermissionsResult(q,p,r);finish();}
+ Peek peek;boolean closed;TextView[] tile=new TextView[4];int lit=-1;TextView name,line;Thumb pic;View wait;
+ static final int[] icon={PLAY,NOTE,TEXT,PAGE};static final String[] what={"فيديو","صوت","نص","ملفات"};
  void render(){
-  String link=String.valueOf(getIntent().getStringExtra("link"));Sheet s=new Sheet("ماذا تريد من الرابط؟");LinearLayout l=box(true);
-  int[] icon={PLAY,NOTE,TEXT,PAGE};String[] name={"فيديو","صوت","نص","ملفات"};
-  for(int i=0;i<4;i++){
-   int k=i;TextView t=label(name[i],16,i==0?0xffffffff:ink);t.setTypeface(bold);t.setGravity(Gravity.CENTER);t.setBackground(metal(i==0));t.setElevation(dp(3));t.setCompoundDrawables(null,symbol(icon[i],28,i==0?0xffffffff:ink),null,null);t.setCompoundDrawablePadding(dp(8));t.setPadding(dp(2),dp(18),dp(2),dp(12));t.setMinHeight(dp(96));t.setMaxLines(1);t.setAutoSizeTextTypeUniformWithConfiguration(11,16,1,2);
-   t.setOnClickListener(v->{Share.go(this,link,k==0?Main.video(prefs):Main.kinds[k]);first=Build.VERSION.SDK_INT>=33&&!prefs.getBoolean("asked",false)&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0;s.dismiss();});add(l,t,1);
+  String link=String.valueOf(getIntent().getStringExtra("link"));java.util.List<String> all=Engine.links(link);Sheet s=new Sheet(all.size()>1?"ماذا تريد من الروابط؟":"ماذا تريد من الرابط؟");LinearLayout l=box(true);
+  if(all.size()==1){
+   LinearLayout top=box(true),w=box(false);pic=new Thumb(false);top.addView(pic,dp(88),dp(58));
+   name=label(String.valueOf(android.net.Uri.parse(link).getHost()).replaceFirst("^(www|m)\\.",""),16,ink);name.setTypeface(bold);name.setMaxLines(2);name.setEllipsize(android.text.TextUtils.TruncateAt.END);line=label("يفحص الرابط…",14,secondary());line.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+   for(TextView t:new TextView[]{name,line}){t.setPadding(dp(11),dp(2),dp(11),dp(2));w.addView(t,-1,-2);}w.setGravity(Gravity.CENTER_VERTICAL);w.setMinimumHeight(dp(72));
+   top.addView(w,new LinearLayout.LayoutParams(0,-2,1));s.view(top);
+   wait=new View(this){
+    final Paint p=new Paint(1);
+    protected void onDraw(Canvas c){
+     float W=getWidth(),h=getHeight(),part=W*.34f,at=fx?(System.currentTimeMillis()%1500)/1500f:.5f,x=W-(W+part)*at;
+     p.setShader(null);p.setColor(night?0x40b6cbe4:0x26234263);c.drawRoundRect(0,0,W,h,h/2,h/2,p);p.setShader(new LinearGradient(x+part,0,x,0,0xff57a6ff,0xffff7526,Shader.TileMode.CLAMP));c.save();c.clipRect(0,0,W,h);c.drawRoundRect(x,0,x+part,h,h/2,h/2,p);c.restore();
+     if(fx&&isShown())postInvalidateDelayed(33);
+    }
+   };
+   LinearLayout hold=box(false);LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(-1,dp(4));q.setMargins(dp(4),dp(8),dp(4),dp(8));hold.addView(wait,q);s.view(hold);
   }
-  s.view(l);s.setOnDismissListener(d->{if(!first){finish();return;}prefs.edit().putBoolean("asked",true).apply();requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);});s.show();
+  for(int i=0;i<4;i++){
+   int k=i;TextView t=tile[i]=label(what[i],16,ink);t.setTypeface(bold);t.setGravity(Gravity.CENTER);t.setElevation(dp(3));t.setCompoundDrawablePadding(dp(8));t.setPadding(dp(2),dp(18),dp(2),dp(12));t.setMinHeight(dp(96));t.setMaxLines(1);t.setAutoSizeTextTypeUniformWithConfiguration(11,16,1,2);
+   t.setOnClickListener(v->{Share.go(this,link,k==0?Main.video(prefs):Main.kinds[k]);if(peek!=null){peek.give(this);peek=null;}first=Build.VERSION.SDK_INT>=33&&!prefs.getBoolean("asked",false)&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0;s.dismiss();});add(l,t,1);
+  }
+  light(all.size()==1?Peek.guess(link):0);
+  s.view(l);s.setOnDismissListener(d->{closed=true;if(peek!=null){peek.close();peek=null;}if(!first){finish();return;}prefs.edit().putBoolean("asked",true).apply();requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);});s.show();
+  if(all.size()==1){org.json.JSONObject o=Peek.known(link);if(o!=null)told(o);else if(Engine.online(this))peek=Peek.start(this,link,this::told);else told(null);}
  }
+ void light(int k){
+  if(k==lit)return;lit=k;for(int i=0;i<4;i++){int c=i==k?0xffffffff:ink;tile[i].setTextColor(c);tile[i].setBackground(metal(i==k));tile[i].setCompoundDrawables(null,symbol(icon[i],28,c),null,null);}
+ }
+ /** Puts what was found into the window. Nothing in it moves; what the link does not have is put out. */
+ void told(org.json.JSONObject o){
+  if(closed||wait==null)return;wait.setVisibility(View.INVISIBLE);if(o==null){line.setText("اختر ما تريد");return;}
+  if(o.has("fail")){String f=o.optString("fail");line.setText(f.matches("login|gone|geo|drm|live")?Engine.why(f):"اختر ما تريد");return;}
+  String type=o.optString("type"),t=o.optString("title");int n=o.optInt("count");boolean heard=o.optBoolean("heard");long sec=(long)o.optDouble("length",0);int high=o.optInt("high");
+  if(!t.isEmpty())name.setText(t);
+  line.setText(type.equals("file")?"ملف"+(o.optLong("size")>0?"  ·  "+Engine.mb(o.optLong("size")):""):type.equals("page")?n>0?"صفحة  ·  "+Archive.files(n):"اختر ما تريد":type.equals("list")?(heard?"صوت":"قائمة")+"  ·  "+(o.optBoolean("more")?"أكثر من 100 مقطع":Archive.clips(n)):
+   o.optBoolean("live")?"بث مباشر، حمّله بعد انتهائه":(type.equals("audio")?"صوت":"فيديو")+(sec>0?"  ·  "+time(sec):"")+(high>0?"  ·  حتى "+high:""));
+  if(sec>0)pic.length(sec);if(!o.optString("pic").isEmpty())pic.web(o.optString("pic"));
+  else if(!type.equals("video")){pic.pic.setImageDrawable(symbol(type.equals("audio")||heard?NOTE:type.equals("list")?BOX:PAGE,26,0xffffffff));pic.pic.setScaleType(ImageView.ScaleType.CENTER);}
+  org.json.JSONArray no=o.optJSONArray("no");boolean[] out=new boolean[4];
+  for(int i=0;no!=null&&i<no.length();i++)for(int k=0;k<4;k++)if(Main.kinds[k].equals(no.optString(i)))out[k]=true;
+  light(type.equals("file")||type.equals("page")&&n>0?3:type.equals("audio")||heard?1:out[0]?1:0);
+  for(int i=0;i<4;i++)if(out[i]){tile[i].setEnabled(false);tile[i].setElevation(0);if(fx)tile[i].animate().alpha(.32f).setDuration(220).start();else tile[i].setAlpha(.32f);tile[i].setContentDescription(what[i]+"، ليس في هذا الرابط");}
+ }
+ protected void onDestroy(){closed=true;if(peek!=null){peek.close();peek=null;}super.onDestroy();}
 }
