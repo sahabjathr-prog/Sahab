@@ -469,10 +469,10 @@ def look(y):
     if r.get('direct') and r.get('url') and r.get('ext') not in MEDIA_EXTENSIONS.video+MEDIA_EXTENSIONS.audio:
         if not_page(y):return
     seen=[f for f in form if f.get('vcodec')!='none' and f.get('ext') not in MEDIA_EXTENSIONS.audio and f.get('ext')!='mhtml' and f.get('url')]
-    heard=bool(form) and not seen;mute=bool(seen) and all(f.get('acodec')=='none' for f in form if f.get('ext')!='mhtml')
+    heard=bool(form) and not seen # a film without sound is not put out: sites are often wrong about that
     high=max((min(f['width'],f['height']) if f.get('width') and f.get('height') else f.get('height') or 0 for f in seen),default=0)
-    if not r.get('is_live'):keep_look(y,info=r)
-    say('LOOK',dict(type='audio' if heard else 'video',title=r.get('title') or '',pic=pic(r),length=r.get('duration') or 0,high=high,live=bool(r.get('is_live')),no=['video'] if heard else ['audio'] if mute else []))
+    if not r.get('is_live') and (form or r.get('_type')):keep_look(y,info=r)
+    say('LOOK',dict(type='audio' if heard else 'video',title=r.get('title') or '',pic=pic(r),length=r.get('duration') or 0,high=high,live=bool(r.get('is_live')),no=['video'] if heard else []))
 def main(y):
     if quality=='look':return look(y)
     if quality=='files' and not job.get('file'):
