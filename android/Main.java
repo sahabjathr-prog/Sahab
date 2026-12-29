@@ -185,7 +185,7 @@ public class Main extends Archive {
    upBar=bar();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(8));p.setMargins(dp(6),dp(8),dp(6),dp(4));updateBox.addView(upBar,p);
    upPercent=label("",22,ink);upPercent.setTypeface(bold);foot.addView(upPercent,new LinearLayout.LayoutParams(0,-2,1));
   }
-  add(foot,button(CROSS,"إلغاء",false,()->Work.cancel(this,j)),1);updateBox.addView(foot);progress(j);
+  LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(60),dp(50));cp.setMargins(dp(4),dp(5),dp(3),dp(5));foot.addView(tap(CROSS,"إلغاء",false,()->Work.cancel(this,j)),cp);updateBox.addView(foot);progress(j);
  }
  void progress(Work.Job j){
   upLine.setText(j.state==Work.FAIL?j.why:j.state==Work.WAIT?(Work.running?j.percent>0?"توقف عند "+j.percent+"%، ويكمل بعد تحميل روابطك":"يبدأ بعد تحميل روابطك":"يبدأ الآن…"):j.line);
@@ -228,17 +228,25 @@ public class Main extends Archive {
  public void onBackPressed(){if(page==1&&back())return;if(page!=0)select(0);else super.onBackPressed();}
  // ---- the downloads on the home page
  class Card{
-  Work.Job job;TextView name,line,percent,early;ProgressBar bar;Thumb pic;
+  Work.Job job;View hold;TextView name,line,percent,early;ProgressBar bar;Thumb pic;
   LinearLayout view(Work.Job j){
    job=j;LinearLayout card=box(false);panel(card);card.setPadding(dp(12),dp(12),dp(12),dp(12));
-   LinearLayout top=box(true);pic=new Thumb(false);top.addView(pic,dp(88),dp(58));
+   LinearLayout top=box(true);boolean done=j.state==Work.DONE,plays=done&&(j.video()||j.type.startsWith("audio"));pic=new Thumb(plays);top.addView(pic,dp(88),dp(58));
+   // saved: its picture opens it, as in the archive
+   if(done){
+    if(!j.video()&&!j.type.startsWith("image")&&!j.type.startsWith("audio")){pic.pic.setImageDrawable(symbol(j.words()?TEXT:PAGE,28,Color.WHITE));pic.pic.setScaleType(ImageView.ScaleType.CENTER);}
+    card.setContentDescription((j.words()?"قراءة ":plays?"تشغيل ":"فتح ")+j.name());card.setOnClickListener(v->{if(j.uri!=null)Main.this.view(j.uri,j.title,j.type,j.series()?"":j.url,j.series()?0:j.item,j.series()?0:j.length);});
+   }
    LinearLayout words=box(false);name=label("",16,ink);name.setTypeface(bold);name.setMaxLines(2);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-   line=label("",14,j.state==Work.FAIL?red():j.state==Work.DONE?green():secondary());
+   line=label("",14,j.state==Work.FAIL?red():j.state==Work.DONE?green():j.state==Work.HOLD?orange:secondary());
    for(TextView t:new TextView[]{name,line}){t.setPadding(dp(4),dp(2),dp(11),dp(2));words.addView(t,-1,-2);}
    String answer=j.state==Work.FAIL&&!j.edit()&&!j.app()?Help.of(j.kind):null;
    if(answer!=null){TextView w=label("لماذا؟ وماذا أفعل؟",14,orange);w.setTypeface(bold);w.setPaintFlags(w.getPaintFlags()|Paint.UNDERLINE_TEXT_FLAG);w.setPadding(dp(4),0,dp(11),0);w.setMinHeight(dp(40));w.setGravity(Gravity.CENTER_VERTICAL);w.setBackground(touch());w.setOnClickListener(v->startActivity(Help.at(Main.this,answer)));words.addView(w,-2,-2);}
    top.addView(words,new LinearLayout.LayoutParams(0,-2,1));
-   if(j.state==Work.WAIT||j.state==Work.FAIL||j.state==Work.ASK||j.state==Work.DONE)top.addView(corner(CROSS,j.state==Work.DONE?"إخفاء البطاقة، ويبقى الملف في الأرشيف":"إزالة من القائمة",()->Work.cancel(Main.this,j)),dp(48),dp(48));
+   if(done)top.addView(corner(SHARE,j.series()?"شارك الكل":"مشاركة",()->{
+    if(!j.series()){share(j.uri,j.title,j.type);return;}
+    List<Film> l=new ArrayList<>();for(Uri u:j.pieces){Film f=new Film();f.uri=u;f.name=j.title;f.type=j.type;f.url="";l.add(f);}share(l);}),dp(46),dp(48));
+   top.addView(corner(CROSS,done?"إخفاء البطاقة، ويبقى الملف في الأرشيف":j.state==Work.RUN||j.state==Work.HOLD?"إلغاء":"إزالة من القائمة",()->Work.cancel(Main.this,j)),dp(48),dp(48));
    card.addView(top);
    if(j.state==Work.ASK&&Follow.can(j)){
     boolean is=Follow.of(Main.this,j.url)!=null,row=j.url.matches(".*([?&]list=|/playlists?[/?]|/sets/|/album/|/showcase/).*");
@@ -249,13 +257,14 @@ public class Main extends Archive {
     }),0);
    }
    LinearLayout foot=box(true);
-   if(j.state==Work.RUN){
-    bar=bar();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(8));p.setMargins(dp(2),dp(12),dp(2),dp(4));card.addView(bar,p);
+   if(j.state==Work.RUN||j.state==Work.HOLD){
+    bar=bar();if(j.state==Work.HOLD)bar.setProgressTintList(android.content.res.ColorStateList.valueOf(night?0xff9fb2cb:0xff7f97b3));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(8));p.setMargins(dp(2),dp(12),dp(2),dp(4));card.addView(bar,p);
     percent=label("",22,ink);percent.setTypeface(bold);foot.addView(percent,new LinearLayout.LayoutParams(0,-2,8));
     early=button(PLAY,"شاهد الآن",true,()->{
      Runnable go=()->{if(Early.can(j))startActivity(Early.show(Main.this,j));};
-     if(Early.more(j)&&!Follow.wifi(Main.this))snack("تُعرض نسخة أخف، وتستهلك من بياناتك فوق التحميل.","شاهد",go,null);else go.run();});early.setVisibility(8);add(foot,early,14);
-    add(foot,button(CROSS,"إلغاء",false,()->Work.cancel(Main.this,j)),11);
+     if(Early.more(j)&&!Follow.wifi(Main.this))snack("تُعرض نسخة أخف، وتستهلك من بياناتك فوق التحميل.","شاهد",go,null);else go.run();});early.setVisibility(8);add(foot,early,16);
+    hold=j.state==Work.HOLD?tap(DOWN,"أكمل التحميل",true,()->Work.resume(Main.this,j)):tap(PAUSE,"إيقاف مؤقت",false,()->Work.pause(Main.this,j));
+    LinearLayout.LayoutParams h=new LinearLayout.LayoutParams(dp(60),dp(50));h.setMargins(dp(4),dp(5),dp(3),dp(5));foot.addView(hold,h);
    }else if(j.state==Work.FAIL){
     boolean site=!j.edit()&&Sites.can(j.url),asks=site&&"login".equals(j.kind),maybe=site&&!asks&&Sites.known(Sites.site(j.url))!=null&&j.kind.matches("other|gone|link");
     if(asks)add(foot,button(LOCK,"سجّل الدخول",true,()->sign(Sites.site(j.url),j)),1);
@@ -279,11 +288,6 @@ public class Main extends Archive {
      add(foot,button(DOWN,some?"الجديد  ·  "+left.size():"حمّل الكل",true,()->{ask();Work.take(Main.this,j,some?left:every(j));}),1);
      add(foot,button(OK,"اختر",false,()->choose(j)),1);
     }
-   }else if(j.state==Work.DONE){
-    if(j.series()&&j.pieces.size()>0){List<Film> l=new ArrayList<>();for(Uri u:j.pieces){Film f=new Film();f.uri=u;f.name=j.title;f.type=j.type;f.url="";l.add(f);}
-     add(foot,button(SHARE,"شارك الكل",true,()->share(l)),1);add(foot,button(PLAY,"تشغيل",false,()->Main.this.view(j.uri,j.title,j.type,"",0,0)),1);
-    }else{add(foot,button(j.words()?TEXT:PLAY,j.words()?"اقرأ":j.video()||j.type.startsWith("audio")?"تشغيل":"فتح",true,()->Main.this.view(j.uri,j.title,j.type,j.url,j.item,j.length)),1);
-    add(foot,button(SHARE,"مشاركة",false,()->share(j.uri,j.title,j.type)),1);}
    }
    if(foot.getChildCount()>0)card.addView(foot);
    // shared out of a list: this one comes at once, the rest by a touch
@@ -293,8 +297,9 @@ public class Main extends Archive {
   }
   void show(){
    name.setText(job.name());
-   line.setText(job.state==Work.FAIL?!"login".equals(job.kind)?job.why:Sites.google(Sites.site(job.url))?"يطلب يوتيوب تسجيل الدخول، ولا تسمح به جوجل داخل التطبيقات.":Sites.in(Main.this,Sites.site(job.url))?"حسابك لا يرى هذا الفيديو، أو انتهى دخولك.":job.why:job.state==Work.ASK?(sounds(job)?"فيه صوتان، أيهما تريد؟"+(job.choice.optJSONObject(1).optString("title").isEmpty()?"":"\nالموسيقى: "+job.choice.optJSONObject(1).optString("title")):words(job)?job.choice.length()==1?"وجدت نصًا واحدًا":"وجدت "+job.choice.length()+" نصوص، اختر":files(job)?"في الصفحة "+Archive.files(job.choice.length()):pictures(job)?job.choice.length()==1?"لا فيديو هنا، وفيه صورة":"لا فيديو هنا، وفيه "+job.choice.length()+" صور":"قائمة  ·  "+(job.choice.length()==200?"أول ":"")+clips(job.choice.length())):job.state==Work.WAIT?(job.line.isEmpty()?"في الانتظار":job.line):job.state==Work.DONE?(job.series()?"✓ "+clips(job.pieces.size())+" بالترتيب  ·  ":!job.parts.isEmpty()?"✓ حُفظ الملف الجديد  ·  ":job.edit()?job.limit<0?"✓ حُفظ الصوت  ·  ":job.limit>0?"✓ صار أصغر  ·  ":"✓ حُفظ المقطع  ·  ":job.words()?"✓ حُفظ النص  ·  ":job.type.startsWith("audio")?"✓ حُفظ الصوت في الأرشيف  ·  ":!job.subs.isEmpty()?"✓ حُفظ مع الترجمة  ·  ":"✓ حُفظ في الأرشيف  ·  ")+Engine.mb(job.size):job.line);
+   line.setText(job.state==Work.FAIL?!"login".equals(job.kind)?job.why:Sites.google(Sites.site(job.url))?"يطلب يوتيوب تسجيل الدخول، ولا تسمح به جوجل داخل التطبيقات.":Sites.in(Main.this,Sites.site(job.url))?"حسابك لا يرى هذا الفيديو، أو انتهى دخولك.":job.why:job.state==Work.ASK?(sounds(job)?"فيه صوتان، أيهما تريد؟"+(job.choice.optJSONObject(1).optString("title").isEmpty()?"":"\nالموسيقى: "+job.choice.optJSONObject(1).optString("title")):words(job)?job.choice.length()==1?"وجدت نصًا واحدًا":"وجدت "+job.choice.length()+" نصوص، اختر":files(job)?"في الصفحة "+Archive.files(job.choice.length()):pictures(job)?job.choice.length()==1?"لا فيديو هنا، وفيه صورة":"لا فيديو هنا، وفيه "+job.choice.length()+" صور":"قائمة  ·  "+(job.choice.length()==200?"أول ":"")+clips(job.choice.length())):job.state==Work.HOLD?"متوقف"+(job.line.isEmpty()?"":"  ·  "+job.line):job.state==Work.WAIT?(job.percent>0?"يكمل من "+job.percent+"%":job.line.isEmpty()?"في الانتظار":job.line):job.state==Work.DONE?(job.series()?"✓ "+clips(job.pieces.size())+" بالترتيب  ·  ":!job.parts.isEmpty()?"✓ حُفظ الملف الجديد  ·  ":job.edit()?job.limit<0?"✓ حُفظ الصوت  ·  ":job.limit>0?"✓ صار أصغر  ·  ":"✓ حُفظ المقطع  ·  ":job.words()?"✓ حُفظ النص  ·  ":job.type.startsWith("audio")?"✓ حُفظ الصوت  ·  ":!job.subs.isEmpty()?"✓ حُفظ مع الترجمة  ·  ":"✓ حُفظ  ·  ")+Engine.mb(job.size):job.line);
    if(bar!=null){bar.setProgress(job.percent,fx);percent.setText(job.percent>0?job.percent+"%":"");}
+   if(hold!=null&&job.state==Work.RUN)hold.setVisibility(Work.holds(job)?0:job.edit()?8:4);
    if(early!=null)early.setVisibility(Early.can(job)?0:8);
    if(job.pic!=null)pic.pic.setImageBitmap(job.pic);else if(job.uri!=null)pic.load(job.uri);else if(job.src!=null&&!job.type.startsWith("audio"))pic.load(job.src);
    pic.length(job.length);
@@ -427,7 +432,7 @@ public class Main extends Archive {
   if(!b.toString().equals(shape)){
    shape=b.toString();list.removeAllViews();works.clear();
    List<Work.Job> order=new ArrayList<>();
-   for(String s:new String[]{Work.RUN,Work.ASK,Work.DONE,Work.FAIL,Work.WAIT})for(Work.Job j:Work.jobs)if(j.state==s&&!j.app())order.add(j);
+   for(String s:new String[]{Work.RUN,Work.HOLD,Work.ASK,Work.DONE,Work.FAIL,Work.WAIT})for(Work.Job j:Work.jobs)if(j.state==s&&!j.app())order.add(j);
    int waits=0,all=Work.waiting(),show=all>3?2:3;
    for(Work.Job j:order){
     if(j.state==Work.WAIT&&++waits>show)continue;

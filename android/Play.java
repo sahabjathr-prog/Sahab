@@ -12,7 +12,7 @@ import org.json.*;
 
 /** The one player of the app. The pages only show it and give it orders; for a sound the service keeps it going with the screen off. */
 public class Play extends Service{
- static class Track{Uri uri;String name="",type="",url="";int item;/** Where to begin, when it was found by a word: ms. */int from;long length;/** A video that is only heard now. */boolean heard;boolean sound(){return type.startsWith("audio");}}
+ static class Track{Uri uri;String name="",type="",url="";int item;/** Where to begin, when it was found by a word: ms. */int from;long length;/** A video that is only heard now. */boolean heard;/** Of the private folder: its name is not told outside. */boolean secret;String said(){return secret?"سحاب":name;}boolean sound(){return type.startsWith("audio");}}
  static Track now;static MediaPlayer mp;static boolean ready,wants;static String why="";
  static int width,height;static float speed=1;
  /** Who shows it. Called on the main thread. */
@@ -52,24 +52,36 @@ public class Play extends Service{
   }catch(Exception e){bad();}
   tell();
  }
- /** What comes after this one in the list it was downloaded from; null when there is none. */
+ /** What comes after this one in its list or group; null when there is none. */
  static Track next;
  static Track follows;
- static final Runnable on=()->{Track t=next;if(t==null)return;boolean h=now!=null&&now.heard;t.heard=h;follows=t;open(app,t);};
+ static final Runnable on=()->{Track t=next;if(t!=null)onto(t);};
+ /** Goes on to another one of the row; the page that shows the first follows it. */
+ static void onto(Track t){t.heard=now!=null&&now.heard;follows=t;open(app,t);}
  static void stay(){next=null;main.removeCallbacks(on);tell();}
+ private static JSONArray archive(Context c){try{return new JSONArray(c.getSharedPreferences("local",0).getString("archive","[]"));}catch(JSONException e){return new JSONArray();}}
+ /** What the archive knows of a file. */
+ static JSONObject entry(Context c,Uri u){JSONArray a=archive(c);for(int i=a.length()-1;i>=0;i--){JSONObject o=a.optJSONObject(i);if(o!=null&&o.optString("uri").equals(u.toString()))return o;}return null;}
+ private static String group(JSONObject o){return (o.has("group")?o.optString("group"):o.optString("list").isEmpty()?"":o.optString("listed")).trim();}
+ /** Those that belong together with this one, in the order the archive shows them: a list by its places, a group made by hand by time. */
+ static List<JSONObject> row(Context c,Uri u){
+  List<JSONObject> l=new ArrayList<>();JSONObject me=entry(c,u);if(me==null)return l;String g=group(me),in=me.optString("list");if(g.isEmpty()&&in.isEmpty())return l;
+  JSONArray a=archive(c);boolean one=!in.isEmpty();
+  for(int i=a.length()-1;i>=0;i--){
+   JSONObject o=a.optJSONObject(i);if(o==null||o.has("form")||Archive.hidden.contains(o.optString("uri"))||!(g.isEmpty()?o.optString("list").equals(in):group(o).equals(g)))continue;
+   l.add(o);one&=o.optString("list").equals(in);
+  }
+  if(one)l.sort((x,y)->x.optInt("place")-y.optInt("place"));return l;
+ }
+ /** To play it: null when it is no longer in the phone, or is not of the same kind. */
+ static Track track(Context c,JSONObject o,boolean sound){
+  Track n=new Track();n.uri=Uri.parse(o.optString("uri"));try{n.type=c.getContentResolver().getType(n.uri);}catch(RuntimeException e){return null;}
+  if(n.type==null||!n.type.startsWith(sound?"audio":"video"))return null;
+  n.name=o.optString("name");n.url=o.optString("url");n.item=o.optInt("item");n.length=o.optLong("length");return n;
+ }
  static Track after(Context c,Track t){
-  try{
-   JSONArray a=new JSONArray(c.getSharedPreferences("local",0).getString("archive","[]"));JSONObject me=null,best=null;
-   for(int i=0;i<a.length();i++)if(a.getJSONObject(i).optString("uri").equals(t.uri.toString()))me=a.getJSONObject(i);
-   if(me==null||me.optString("list").isEmpty())return null;
-   for(int i=0;i<a.length();i++){
-    JSONObject o=a.getJSONObject(i);if(!o.optString("list").equals(me.optString("list"))||o.has("form")||o.optInt("place")<=me.optInt("place")||best!=null&&o.optInt("place")>=best.optInt("place"))continue;
-    String type;try{type=c.getContentResolver().getType(Uri.parse(o.optString("uri")));}catch(RuntimeException e){continue;}
-    if(type!=null&&type.startsWith(t.sound()?"audio":"video"))best=o;
-   }
-   if(best==null)return null;
-   Track n=new Track();n.uri=Uri.parse(best.optString("uri"));n.name=best.optString("name");n.type=c.getContentResolver().getType(n.uri);n.url=best.optString("url");n.item=best.optInt("item");n.length=best.optLong("length");return n;
-  }catch(JSONException e){return null;}
+  boolean past=false;for(JSONObject o:row(c,t.uri)){if(past){Track n=track(c,o,t.sound());if(n!=null)return n;}past|=o.optString("uri").equals(t.uri.toString());}
+  return null;
  }
  /** A part that is said again and again: from, to. b = 0 is none, a = -1 is not begun. */
  static int a=-1,b;
@@ -168,9 +180,17 @@ public class Play extends Service{
   return m;
  }
  // ---- the sleep timer: minutes, -1 = at the end of this one, 0 = none
- static int sleep;
- private static final Runnable night=()->{sleep=0;pause();};
- static void sleep(int minutes){sleep=minutes;main.removeCallbacks(night);if(minutes>0)main.postDelayed(night,minutes*60000L);}
+ static int sleep;static long wakes;private static int faint;
+ static final int[] NIGHTS={0,15,30,60,-1};
+ /** The last seconds grow quieter, so that the end wakes nobody. */
+ private static final Runnable night=new Runnable(){public void run(){
+  if(playing()&&faint<20){faint++;loud(1-faint/20f);main.postDelayed(this,400);return;}
+  sleep=0;pause();faint=0;loud(1);tell();
+ }};
+ private static void loud(float f){if(mp!=null)try{mp.setVolume(f,f);}catch(IllegalStateException ignored){}}
+ static void sleep(int minutes){sleep=minutes;main.removeCallbacks(night);if(faint>0){faint=0;loud(1);}if(minutes>0){wakes=SystemClock.elapsedRealtime()+minutes*60000L;main.postDelayed(night,minutes*60000L-8000);}}
+ /** What is left of it, in words; "" when it is not set. */
+ static String nap(){return sleep==0?"":sleep<0?"بعد نهاية المقطع":"بعد "+Math.max(1,(wakes-SystemClock.elapsedRealtime()+59999)/60000)+" د";}
  // ---- the phone's own controls
  private static void session(){
   if(session==null){
@@ -180,7 +200,7 @@ public class Play extends Service{
    public void onSeekTo(long p){go((int)p);tell();}public void onFastForward(){step(10000);}public void onRewind(){step(-10000);}
    public void onSkipToNext(){step(10000);}public void onSkipToPrevious(){step(-10000);}
   },main);}
-  session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,now.name).putString(MediaMetadata.METADATA_KEY_ARTIST,"سحاب").putLong(MediaMetadata.METADATA_KEY_DURATION,length()).build());
+  session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,now.said()).putString(MediaMetadata.METADATA_KEY_ARTIST,"سحاب").putLong(MediaMetadata.METADATA_KEY_DURATION,length()).build());
  }
  private static Play self;
  private static void state(){
@@ -200,11 +220,11 @@ public class Play extends Service{
   return new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this,icon),name,PendingIntent.getService(this,what.hashCode(),new Intent(this,Play.class).setAction(what),PendingIntent.FLAG_IMMUTABLE)).build();
  }
  private Notification note(){
-  Notification.Builder b=new Notification.Builder(this,"play").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(now==null?"سحاب":now.name).setContentText("سحاب").setColor(0xffff622c).setShowWhen(false).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(playing())
+  Notification.Builder b=new Notification.Builder(this,"play").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(now==null?"سحاب":now.said()).setContentText("سحاب").setColor(0xffff622c).setShowWhen(false).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(playing())
    .addAction(act(android.R.drawable.ic_media_rew,"رجوع 10 ثوانٍ","back"))
    .addAction(act(playing()?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play,playing()?"إيقاف":"تشغيل","toggle"))
    .addAction(act(android.R.drawable.ic_media_ff,"تقديم 10 ثوانٍ","ahead"));
-  if(now!=null)b.setContentIntent(PendingIntent.getActivity(this,20,Main.show(this,now.uri,now.name,now.type,now.url,now.item,now.length),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
+  if(now!=null)b.setContentIntent(PendingIntent.getActivity(this,20,Main.show(this,now.uri,now.name,now.type,now.url,now.item,now.length).putExtra("secret",now.secret),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
   Notification.MediaStyle style=new Notification.MediaStyle().setShowActionsInCompactView(0,1,2);if(session!=null)style.setMediaSession(session.getSessionToken());
   return b.setStyle(style).build();
  }

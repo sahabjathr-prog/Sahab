@@ -21,7 +21,7 @@ public class Watch extends Look{
  public void onCreate(Bundle b){super.onCreate(b);look();take(getIntent());render();Play.ears.add(ear);Work.second=ear;screens=getSystemService(android.hardware.display.DisplayManager.class);screens.registerDisplayListener(plug,clock);}
  protected void onNewIntent(Intent i){super.onNewIntent(i);if(mine()&&Play.now.uri.equals(i.getData())&&!finishing){Play.now.heard=false;return;}setIntent(i);finishing=false;kept=null;cutter=null;take(i);render();}
  void take(Intent i){
-  Play.Track t=new Play.Track();t.uri=i.getData();t.name=String.valueOf(i.getStringExtra("name"));t.type=String.valueOf(i.getStringExtra("type"));t.url=String.valueOf(i.getStringExtra("url"));t.item=i.getIntExtra("item",0);t.length=i.getLongExtra("length",0);t.from=i.getIntExtra("at",0);i.removeExtra("at");
+  Play.Track t=new Play.Track();t.uri=i.getData();t.name=String.valueOf(i.getStringExtra("name"));t.type=String.valueOf(i.getStringExtra("type"));t.url=String.valueOf(i.getStringExtra("url"));t.item=i.getIntExtra("item",0);t.length=i.getLongExtra("length",0);t.from=i.getIntExtra("at",0);i.removeExtra("at");t.secret=i.getBooleanExtra("secret",false);if(t.secret)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
   track=t;words=Words.get(this,key(),t.item);cc=prefs.getInt("cc",1)==1;Play.open(this,t);if(Play.now!=null)Play.now.heard=false;line=-2;
  }
  boolean early(){return Early.is(track.uri);}
@@ -30,8 +30,8 @@ public class Watch extends Look{
  // ---- leaving the page: in a small window over the other apps, or only heard, also with the screen locked
  boolean finishing,own,started;Surface face;
  boolean small(){return Build.VERSION.SDK_INT>=26&&isInPictureInPictureMode();}
- boolean floats(){return !track.sound()&&tv==null&&getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE);}
- protected void onStart(){super.onStart();started=true;own=false;Work.visible=true;if(mine()&&!track.sound()){Play.now.heard=false;if(face!=null)aim();}if(calling)clock.postDelayed(this::plugged,300);tick.run();}
+ boolean floats(){return !track.sound()&&!track.secret&&tv==null&&getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE);}
+ protected void onStart(){super.onStart();if(track.secret&&!Secret.open){finish();return;}started=true;own=false;Work.visible=true;if(mine()&&!track.sound()){Play.now.heard=false;if(face!=null)aim();}if(calling)clock.postDelayed(this::plugged,300);tick.run();}
  public void startActivityForResult(Intent i,int code,Bundle b){own=true;super.startActivityForResult(i,code,b);}
  // ---- a television or any other screen: the video fills it, the phone keeps the buttons and the text
  Television tv;boolean calling;android.hardware.display.DisplayManager screens;
@@ -40,7 +40,7 @@ public class Watch extends Look{
  };
  Display other(){Display[] d=screens==null?new Display[0]:screens.getDisplays(android.hardware.display.DisplayManager.DISPLAY_CATEGORY_PRESENTATION);return d.length==0?null:d[0];}
  void plugged(){
-  Display d=other();if(d==null||tv!=null||track.sound()||!started)return;
+  Display d=other();if(d==null||tv!=null||track.sound()||track.secret||!started)return;
   if(calling)show(d);else snack("شاشة خارجية متصلة.","اعرض عليها",()->{Display x=other();if(x!=null)show(x);},null);
  }
  void cast(){
@@ -127,6 +127,7 @@ public class Watch extends Look{
  }
  protected void onStop(){
   super.onStop();started=false;Work.visible=false;clock.removeCallbacks(tick);
+  if(track.secret&&!isFinishing()&&!isChangingConfigurations()){Secret.open=false;if(!track.sound())Play.pause();}
   if(tv!=null)return; // still seen on the other screen
   if(!mine()||track.sound()||Play.now.heard||isChangingConfigurations())return;
   // nobody sees the picture: only the sound goes on, or all of it stops (another page of the app was opened)
@@ -136,7 +137,7 @@ public class Watch extends Look{
  protected void onDestroy(){
   screens.unregisterDisplayListener(plug);if(tv!=null)tv.dismiss();
   if(peek!=null){peek.end();peek=null;}Play.ears.remove(ear);if(Work.second==ear)Work.second=null;
-  if(isFinishing()&&mine()&&!track.sound()&&!Play.now.heard){Play.show(null);Play.close();}
+  if(isFinishing()&&mine()&&(track.secret||!track.sound()&&!Play.now.heard)){Play.show(null);Play.close();}
   super.onDestroy();
  }
  public void onBackPressed(){if(locked)return;if(cutter!=null&&!full){uncut();return;}if(full)full(false);else super.onBackPressed();}
@@ -163,12 +164,12 @@ public class Watch extends Look{
   stage=new FrameLayout(this);stage.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
   stage.addView(new Sky());area=new FrameLayout(this);foot=16;
   area.setOnApplyWindowInsetsListener((v,w)->{if(full||small())v.setPadding(0,0,0,0);else v.setPadding(w.getSystemWindowInsetLeft(),w.getSystemWindowInsetTop(),w.getSystemWindowInsetRight(),w.getSystemWindowInsetBottom());return w;});stage.addView(area);
-  LinearLayout all=box(false);page=all;all.setPadding(dp(14),dp(8),dp(14),dp(12));LinearLayout head=top(track.name);head.addView(white(CUT,"قص مقطع",this::cut),dp(48),dp(48));all.addView(head,-1,-2);area.addView(all,-1,-1);
+  LinearLayout all=box(false);page=all;all.setPadding(dp(14),dp(8),dp(14),dp(12));LinearLayout head=top(track.name);if(!track.secret)head.addView(white(CUT,"قص مقطع",this::cut),dp(48),dp(48));all.addView(head,-1,-2);area.addView(all,-1,-1);
   if(track.sound())sound(all);else picture(all);
   Panel p=new Panel();add(all,p.view(track.sound()),0);
   if(track.sound())night(all);
   LinearLayout.LayoutParams w=new LinearLayout.LayoutParams(-1,0,1);w.setMargins(dp(3),dp(6),dp(3),dp(4));
-  card=box(false);all.addView(card,w);words();
+  card=box(false);all.addView(card,w);about();words();
   setContentView(stage);if(!track.sound())full(full);
   View focus=getCurrentFocus();if(focus!=null)focus.clearFocus();
   sync();
@@ -182,8 +183,16 @@ public class Watch extends Look{
  /** When it should stop by itself. */
  void night(LinearLayout all){
   LinearLayout row=box(true);TextView t=label("يتوقف بعد",15,ink);t.setCompoundDrawables(null,null,symbol(MOON,20,secondary()),null);t.setCompoundDrawablePadding(dp(8));row.addView(t);
-  int now=Play.sleep==0?0:Play.sleep==-1?3:Play.sleep>30?2:1;
-  row.addView(seg(new Object[]{"لا","30 د","ساعة","آخره"},new String[]{"لا يتوقف","بعد 30 دقيقة","بعد ساعة","بعد نهاية المقطع"},now,i->Play.sleep(new int[]{0,30,60,-1}[i])),new LinearLayout.LayoutParams(0,-2,1));add(all,row,0);
+  row.addView(naps(()->{}),new LinearLayout.LayoutParams(0,-2,1));add(all,row,0);
+ }
+ View naps(Runnable then){
+  int now=0;for(int i=0;i<Play.NIGHTS.length;i++)if(Play.NIGHTS[i]==Play.sleep)now=i;
+  return seg(new Object[]{"لا","15 د","30 د","ساعة","آخره"},new String[]{"لا يتوقف","بعد 15 دقيقة","بعد 30 دقيقة","بعد ساعة","بعد نهاية المقطع"},now,i->{Play.sleep(Play.NIGHTS[i]);sync();then.run();});
+ }
+ ImageView moon;
+ void nap(){
+  Sheet[] s={null};TextView t=label("يخفت الصوت قليلًا قليلًا ثم يتوقف",15,secondary());t.setGravity(Gravity.CENTER);
+  s[0]=new Sheet(Play.sleep==0?"يتوقف بعد":"يتوقف "+Play.nap());s[0].view(naps(()->clock.postDelayed(()->{if(!isDestroyed())s[0].dismiss();},260))).view(t).show();
  }
  /** The room of the video in the page; the video itself lies over it, so that it can grow to the whole screen without a break. */
  View room;
@@ -296,18 +305,20 @@ public class Watch extends Look{
   if(Build.VERSION.SDK_INT>=28){WindowManager.LayoutParams a=getWindow().getAttributes();a.layoutInDisplayCutoutMode=on?WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES:WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;getWindow().setAttributes(a);}
   controls();area.requestApplyInsets();stage.post(this::place);sync();
  }
+/** With large letters the hint needs the room of the words: they wait until it is read. */
+ View hint;
  /** Once: that every sign can say its name. */
  void hinted(){
   if(tv!=null||prefs.getBoolean("named",false))return;
   LinearLayout l=box(true);GradientDrawable g=round(0xf7ffffff,18);l.setBackground(g);l.setElevation(dp(6));l.setPadding(dp(8),0,dp(4),0);TextView t=label("اضغط مطوّلًا على أي رمز لتعرف اسمه",15,0xff132a46),ok=label("فهمت",15,0xffa4320e);t.setTypeface(bold);ok.setTypeface(bold);ok.setGravity(Gravity.CENTER);ok.setMinHeight(dp(48));ok.setPadding(dp(12),0,dp(12),0);
-  l.addView(t,new LinearLayout.LayoutParams(0,-2,1));l.addView(ok);ok.setOnClickListener(v->{prefs.edit().putBoolean("named",true).apply();over.removeView(l);});FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(-1,-2,Gravity.TOP);p.setMargins(dp(8),dp(60),dp(8),0);over.addView(l,p);
+  l.addView(t,new LinearLayout.LayoutParams(0,-2,1));l.addView(ok);ok.setOnClickListener(v->{prefs.edit().putBoolean("named",true).apply();over.removeView(l);});FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(-1,-2,Gravity.TOP);p.setMargins(dp(8),dp(60),dp(8),0);over.addView(l,p);hint=getResources().getConfiguration().fontScale>1.2f?l:null;
  }
  /** What lies over the video: one button in the page, the whole panel on the full screen. */
  void controls(){
-  over.removeAllViews();while(panels.size()>1)panels.remove(1);if(small())return;
+  over.removeAllViews();moon=null;while(panels.size()>1)panels.remove(1);if(small())return;
   if(!full){
-   int n=tv!=null?0:1;for(int i:tv!=null?new int[]{CAST}:new int[]{CAST,EAR,FLOAT,SHOT}){if(i==FLOAT&&!floats())continue;
-    ImageView b=corner(i,i==CAST?tv!=null?"إيقاف العرض على الشاشة الخارجية":"العرض على شاشة خارجية":i==EAR?"متابعة الصوت فقط":i==SHOT?"حفظ لقطة":"نافذة صغيرة",i==CAST?this::cast:i==EAR?this::heard:i==SHOT?this::shot:this::window);b.setImageDrawable(symbol(i,20,tv!=null?0xffff8a3c:Color.WHITE));b.setBackground(round(0x66000000,14));
+   int n=tv!=null?0:1;for(int i:tv!=null?new int[]{CAST}:new int[]{CAST,EAR,FLOAT,SHOT,MOON}){if(i==FLOAT&&!floats()||track.secret&&i!=MOON)continue;
+    ImageView b=corner(i,i==CAST?tv!=null?"إيقاف العرض على الشاشة الخارجية":"العرض على شاشة خارجية":i==EAR?"متابعة الصوت فقط":i==SHOT?"حفظ لقطة":i==MOON?"مؤقت النوم":"نافذة صغيرة",i==CAST?this::cast:i==EAR?this::heard:i==SHOT?this::shot:i==MOON?this::nap:this::window);if(i==MOON)moon=b;b.setImageDrawable(symbol(i,20,tv!=null?0xffff8a3c:Color.WHITE));b.setBackground(round(0x66000000,14));
     FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.LEFT);p.setMargins(dp(6+54*n++),dp(6),0,0);over.addView(b,p);}
    ImageView f=corner(FULL,"ملء الشاشة",()->full(true));f.setImageDrawable(symbol(FULL,20,Color.WHITE));f.setBackground(round(0x66000000,14));if(tv!=null){f.setVisibility(8);TextView t=label("يُعرض على "+tv.getDisplay().getName(),16,Color.WHITE);t.setTypeface(bold);t.setGravity(Gravity.CENTER);t.setMaxLines(2);t.setPadding(dp(20),dp(60),dp(20),dp(10));t.setBackgroundColor(0xff0b1626);over.addView(t,0,new FrameLayout.LayoutParams(-1,-1));}FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.LEFT);p.setMargins(dp(6),dp(6),0,0);over.addView(f,p);hinted();return;}
   if(locked){
@@ -317,8 +328,8 @@ public class Watch extends Look{
   LinearLayout l=box(false);l.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xb0000000,0,0,0xc8000000}));l.setPadding(dp(30),dp(14),dp(30),dp(12));
   LinearLayout head=top(track.name);
   boolean slim=stage.getWidth()<dp(600);LinearLayout tools=slim?box(true):head;
-  if(floats())tools.addView(white(FLOAT,"نافذة صغيرة",this::window),dp(48),dp(48));tools.addView(white(CAST,"العرض على شاشة خارجية",this::cast),dp(48),dp(48));tools.addView(white(EAR,"متابعة الصوت فقط",this::heard),dp(48),dp(48));
-  tools.addView(white(SHOT,"حفظ لقطة",this::shot),dp(48),dp(48));tools.addView(white(SIZE,"طريقة العرض",()->{sizes=!sizes;show(true);}),dp(48),dp(48));
+  if(floats())tools.addView(white(FLOAT,"نافذة صغيرة",this::window),dp(48),dp(48));if(!track.secret){tools.addView(white(CAST,"العرض على شاشة خارجية",this::cast),dp(48),dp(48));tools.addView(white(EAR,"متابعة الصوت فقط",this::heard),dp(48),dp(48));
+  tools.addView(white(SHOT,"حفظ لقطة",this::shot),dp(48),dp(48));}tools.addView(white(SIZE,"طريقة العرض",()->{sizes=!sizes;show(true);}),dp(48),dp(48));moon=white(MOON,"مؤقت النوم",this::nap);tools.addView(moon,dp(48),dp(48));
   ImageView lock=corner(LOCK,"قفل اللمس",()->{locked=true;show(true);});lock.setImageDrawable(symbol(LOCK,22,Color.WHITE));head.addView(lock,dp(48),dp(48));l.addView(head,-1,-2);if(slim){tools.setGravity(Gravity.CENTER);l.addView(tools,-1,-2);}
   if(sizes){LinearLayout s=seg(SHAPES,SAY,shape,i->{shape=i;prefs.edit().putInt("shape",i).apply();zoom=1;panX=panY=0;place();show(shown);});LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(Math.min(dp(430),stage.getWidth()>0?stage.getWidth()-dp(60):dp(430)),-2);q.gravity=Gravity.CENTER_HORIZONTAL;q.topMargin=dp(6);l.addView(s,q);}
   l.addView(new android.widget.Space(this),new LinearLayout.LayoutParams(-1,0,1));Panel p=new Panel();p.dark=true;l.addView(p.view(false),-1,-2);
@@ -330,7 +341,7 @@ public class Watch extends Look{
 
  /** The bar of the time and the five buttons under it. */
  class Panel{
-  boolean dark;SeekBar bar;Again part;LinearLayout many;TextView from,to,rate,loop;ImageView play,text;
+  boolean dark;SeekBar bar;Again part;Marks marks;LinearLayout many;TextView from,to,rate,loop;ImageView play,text;
   int color(){return dark?Color.WHITE:ink;}
   View view(boolean sound){
    LinearLayout l=box(false);if(dark)l.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0,0x80000000,0x80000000}));bar=new SeekBar(Watch.this);bar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);bar.setMax(1000);bar.setContentDescription("مكان التشغيل");
@@ -343,7 +354,7 @@ public class Watch extends Look{
     public void onStopTrackingTouch(SeekBar b){dragging=false;if(peek!=null)peek.hide();Play.go((int)(b.getProgress()*(long)Play.length()/1000));if(full)show(true);Watch.this.sync();}
     public void onProgressChanged(SeekBar b,int v,boolean user){if(user){int at=(int)(v*(long)Play.length()/1000);from.setText(time(at/1000));if(dragging&&peek!=null)peek.at(b,at);else if(!dragging)Play.go(at);}}
    });
-   FrameLayout both=new FrameLayout(Watch.this);both.addView(bar,-1,-1);part=new Again(dark);part.setVisibility(8);both.addView(part,-1,-1);l.addView(both,-1,dp(46));
+   FrameLayout both=new FrameLayout(Watch.this);both.addView(bar,-1,-1);marks=new Marks(dark);both.addView(marks,-1,-1);part=new Again(dark);part.setVisibility(8);both.addView(part,-1,-1);l.addView(both,-1,dp(46));
    LinearLayout t=box(true);t.setPadding(dp(10),0,dp(10),0);from=label("0:00",13,dark?Color.WHITE:secondary());to=label("",13,dark?Color.WHITE:secondary());to.setGravity(Gravity.LEFT);loop=label("",15,dark?Color.WHITE:ink);loop.setTypeface(bold);loop.setGravity(Gravity.CENTER);loop.setPadding(dp(14),0,dp(14),0);loop.setCompoundDrawablePadding(dp(7));loop.setMinHeight(dp(40));GradientDrawable g=round(dark?0x73000000:night?0x1cffffff:0x66ffffff,20);g.setStroke(dp(1),dark||night?0x38ffffff:0x99ffffff);InsetDrawable in=new InsetDrawable(g,0,dp(4),0,dp(4));loop.setBackground(new LayerDrawable(new Drawable[]{in,touch()}));loop.setPadding(dp(14),0,dp(14),0);loop.setMaxLines(1);named(loop);loop.setOnClickListener(v->{part();if(full)show(true);});
    for(TextView x:new TextView[]{from,loop,to}){if(x!=loop)x.setPadding(0,0,0,0);t.addView(x,x==loop?new LinearLayout.LayoutParams(-2,dp(48)):new LinearLayout.LayoutParams(0,-2,1));}l.addView(t,-1,-2);
    // large letters, but all of it stays in one line
@@ -361,7 +372,7 @@ public class Watch extends Look{
   TextView word(String s,String name,Runnable run){TextView t=label(s,17,color());t.setTypeface(bold);t.setGravity(Gravity.CENTER);t.setPadding(0,0,0,0);t.setTextDirection(View.TEXT_DIRECTION_LTR);t.setMaxLines(1);t.setAutoSizeTextTypeUniformWithConfiguration(10,18,1,2);t.setContentDescription(name);t.setBackground(touch());t.setOnClickListener(v->{run.run();if(full)show(true);});named(t);return t;}
   void sync(int at,int all){
    if(!dragging){bar.setProgress(all>0?(int)(at*1000L/all):0);from.setText(time(at/1000));}
-   to.setText(all>0?time(all/1000):"");
+   to.setText(all>0?time(all/1000):"");marks.at(at,all,Play.a>=0&&Play.b>0);
    // while a part is repeated the bar shows it alone, with a little at each side
    boolean on_=Play.a>=0&&Play.b>0;if(on_){if(part.getVisibility()!=0||!part.held()&&(part.a!=Play.a||part.b!=Play.b))part.take();from.setText(time(part.w0/1000));to.setText(time(part.w1/1000));part.invalidate();}
    if((part.getVisibility()==0)!=on_){part.setVisibility(on_?0:8);bar.setVisibility(on_?4:0);many.setVisibility(on_?0:8);}
@@ -370,9 +381,18 @@ public class Watch extends Look{
     t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,14*Math.min(1.2f,getResources().getConfiguration().fontScale));
     ViewGroup s=seg(new String[]{"3","5","10","بلا توقف"},new String[]{"ثلاث مرات","خمس مرات","عشر مرات","يتكرر حتى توقفه"},k,i->{Play.times(Watch.this,TIMES[i]);if(full)show(true);});for(int i=0;i<s.getChildCount();i++)if(s.getChildAt(i) instanceof TextView){TextView x=(TextView)s.getChildAt(i);x.setMaxLines(1);x.setPadding(dp(3),0,dp(3),0);x.setAutoSizeTextTypeUniformWithConfiguration(11,18,1,1);}many.addView(s,new LinearLayout.LayoutParams(0,-2,1));}
    boolean lit=Play.a>=0;String say=!lit?"":Play.b<=0?"من "+time(Play.a/1000)+"، المس عند النهاية":"يتكرر "+time(Play.a/1000)+" – "+time(Play.b/1000);
-   if(!say.equals(loop.getTag())){loop.setTag(say);loop.setText(!lit?"كرّر جزءًا":Play.b<=0?say:"\u2066"+time(Play.a/1000)+" – "+time(Play.b/1000)+"\u2069  |  إيقاف");int col=lit?dark?0xffff9a55:orange:dark?Color.WHITE:ink;loop.setTextColor(col);loop.setCompoundDrawables(null,null,symbol(LOOP,20,col),null);loop.setContentDescription(!lit?"تكرار جزء: المس عند بدايته":Play.b<=0?say:say+"، المس لإيقافه");}String r=(Play.speed+"").replaceAll("\\.0$","")+"×";if(!r.contentEquals(rate.getText())){rate.setText(r);rate.setContentDescription("سرعة التشغيل "+r);}
+   if(!say.equals(loop.getTag())){loop.setTag(say);loop.setText(!lit?"كرّر جزءًا":Play.b<=0?say:"\u2066"+time(Play.a/1000)+" – "+time(Play.b/1000)+"\u2069   ×");int col=lit?dark?0xffff9a55:orange:dark?Color.WHITE:ink;loop.setTextColor(col);loop.setCompoundDrawables(null,null,symbol(LOOP,20,col),null);loop.setContentDescription(!lit?"تكرار جزء: المس عند بدايته":Play.b<=0?say:say+"، المس لإيقافه");}String r=(Play.speed+"").replaceAll("\\.0$","")+"×";if(!r.contentEquals(rate.getText())){rate.setText(r);rate.setContentDescription("سرعة التشغيل "+r);}
    boolean on=Play.playing();if(!Boolean.valueOf(on).equals(play.getTag())){play.setTag(on);play.setImageDrawable(symbol(on?PAUSE:PLAY,28,Color.WHITE));play.setContentDescription(on?"إيقاف":"تشغيل");}
    text.setImageDrawable(symbol(CC,24,cc?accent:dark?Color.WHITE:secondary()));text.setSelected(cc);if(words!=null&&!track.sound())text.setVisibility(0);
+  }
+ }
+ /** Where the chapters begin, as thin gaps in the bar. */
+ class Marks extends View{
+  final boolean dark;final Paint p=new Paint(1);int at,all;Marks(boolean dark){super(Watch.this);this.dark=dark;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
+  void at(int at,int all,boolean off){setVisibility(parts==null||off?8:0);this.at=at;this.all=all;if(parts!=null)invalidate();}
+  protected void onDraw(Canvas c){
+   if(parts==null||all<=0)return;float in=dp(14),w=getWidth()-2*in,y=getHeight()/2f,now=getWidth()-in-w*at/all;p.setColor(dark?0xe6000000:night?0xff0c1a33:0xffffffff);
+   for(int i=1;i<parts.length();i++){float x=getWidth()-in-w*from(i)/all;if(from(i)<all&&Math.abs(x-now)>dp(13))c.drawRect(x-dp(1),y-dp(4),x+dp(1),y+dp(4),p);}
   }
  }
  static final int[] TIMES={3,5,10,0};
@@ -537,33 +557,89 @@ public class Watch extends Look{
  // ---- the words under it
  EditText find;List<Integer> rows=new ArrayList<>();
  TextView coming;
+ // ---- under the film: what is said, its chapters, and the row it belongs to
+ int tab=-1;org.json.JSONArray parts;int chap=-1;List<Play.Track> line_=new ArrayList<>();int asks;
+ /** What the archive knows of it: at once its chapters, and a moment later those of its row that are still in the phone. */
+ void about(){
+  org.json.JSONObject o=early()?null:track.secret?Secret.entry(this,track.uri):Play.entry(this,track.uri);parts=o==null?null:o.optJSONArray("chapters");if(parts!=null&&parts.length()<2)parts=null;chap=-1;
+  int me=++asks;boolean sound=track.sound();android.net.Uri u=track.uri;boolean same=false;for(Play.Track t:line_)same|=t.uri.equals(u);if(!same)line_=new ArrayList<>();
+  if(!early())new Thread(()->{
+   List<Play.Track> l=new ArrayList<>();for(org.json.JSONObject x:Play.row(this,u)){Play.Track t=Play.track(this,x,sound);if(t!=null)l.add(t);}
+   runOnUiThread(()->{if(me!=asks||isDestroyed())return;boolean new_=l.size()>1!=line_.size()>1||l.size()!=line_.size();line_=l;if(new_&&cutter==null&&card!=null&&!small())words();});
+  }).start();
+ }
+ /** Which chapter it is at now. */
+ int chapter(int at){int k=-1;if(parts!=null)for(int i=0;i<parts.length();i++)if(parts.optJSONArray(i).optInt(0)*1000L<=at+300)k=i;return k;}
+ int from(int i){return parts.optJSONArray(i).optInt(0)*1000;}
+ int until(int i){return i+1<parts.length()?from(i+1):Play.length();}
+ ListView rows(int n,java.util.function.IntFunction<View> each){
+  ListView l=slim(new ListView(this));l.setDivider(null);l.setSelector(new ColorDrawable(0));l.setVerticalFadingEdgeEnabled(true);l.setFadingEdgeLength(dp(22));l.setCacheColorHint(0);
+  l.setAdapter(new BaseAdapter(){public int getCount(){return n;}public Object getItem(int i){return i;}public long getItemId(int i){return i;}public View getView(int i,View v,ViewGroup g){return each.apply(i);}});return l;
+ }
+ ListView others;
+ View chapters(){
+  LinearLayout all=box(false);panel(all);all.setPadding(dp(6),dp(6),dp(6),dp(6));
+  others=rows(parts.length(),i->{
+   String name=parts.optJSONArray(i).optString(1);boolean on=i==chap;LinearLayout l=box(true);l.setMinimumHeight(dp(52));
+   TextView a=label(time(from(i)/1000),13,secondary()),b=label(name,16,ink);a.setTextSize(1,13);a.setPadding(dp(6),0,dp(2),0);b.setTypeface(on?bold:medium);b.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);b.setPadding(dp(6),dp(8),dp(8),dp(8));
+   l.addView(a,dp(56),-2);l.addView(b,new LinearLayout.LayoutParams(0,-2,1));if(!track.secret){ImageView s=corner(DOWN,"حفظ فصل "+name+" وحده",()->keep(i));s.setFocusable(false);l.addView(s,dp(48),dp(48));}l.setBackground(on?round(0x33ff720d,14):touch());
+   l.setOnClickListener(v->{if(Play.a>=0)Play.part(-1,0);Play.go(from(i));if(!Play.playing())Play.play();sync();});return l;});
+  all.addView(others,new LinearLayout.LayoutParams(-1,0,1));others.setSelection(Math.max(0,chap-1));return all;
+ }
+ /** A chapter as a file of its own. */
+ void keep(int i){
+  if(!Play.ready)return;int a=from(i),b=Math.min(until(i),Play.length());if(b-a<1000)return;
+  making=Work.edit(this,track.uri,Work.file(parts.optJSONArray(i).optString(1)).trim()+" - "+track.name,track.type,key(),track.item,a,b,0,false);
+  snack(making==null?"هذا الفصل في القائمة.":"يُجهَّز الفصل، وتكمل المشاهدة.",null,null,null);
+ }
+ View others(){
+  LinearLayout all=box(false);panel(all);all.setPadding(dp(6),dp(6),dp(6),dp(6));Map<String,long[]> seen=Play.seen(this);int[] now={0};
+  for(int i=0;i<line_.size();i++)if(line_.get(i).uri.equals(track.uri))now[0]=i;
+  others=rows(line_.size(),i->{
+   Play.Track t=line_.get(i);boolean on=i==now[0];long[] s=seen.get(t.uri.toString());LinearLayout l=box(true);l.setMinimumHeight(dp(60));
+   TextView n=label((i+1)+"",13,secondary()),b=label(t.name,16,ink),c=label(on?t.sound()?"يُسمع الآن":"يُعرض الآن":i==now[0]+1&&prefs.getInt("next",1)==1?"التالي":s!=null&&s[3]==1?t.sound()?"سمعته":"شاهدته":s!=null&&s[0]>0?"وقفت عند "+time(s[0]/1000):"",13,on?orange:secondary());
+   n.setGravity(Gravity.CENTER);b.setTypeface(on?bold:medium);b.setMaxLines(2);b.setEllipsize(android.text.TextUtils.TruncateAt.END);LinearLayout w=box(false);for(TextView x:new TextView[]{b,c}){x.setPadding(dp(4),dp(2),dp(6),dp(2));if(x==b||x.length()>0)w.addView(x,-1,-2);}
+   l.addView(n,dp(40),-2);l.addView(w,new LinearLayout.LayoutParams(0,-2,1));TextView z=label(t.length>0?time(t.length):"",13,secondary());z.setTextSize(1,13);l.addView(z,-2,-2);
+   l.setBackground(on?round(0x33ff720d,14):touch());l.setOnClickListener(v->{if(!on)Play.onto(t);});return l;});
+  all.addView(others,new LinearLayout.LayoutParams(-1,0,1));others.setSelection(Math.max(0,now[0]-1));return all;
+ }
+ /** Which of the three are there: 0 the words, 1 the chapters, 2 the row. */
+ List<Integer> tabs(){List<Integer> l=new ArrayList<>();l.add(0);if(parts!=null)l.add(1);if(line_.size()>1)l.add(2);return l;}
  /** What is being watched, while it is not saved yet. */
  void coming(){
-  Work.Job j=Early.job;if(coming==null||j==null||!mine())return;boolean stopped=j.cancelled||j.state==Work.FAIL;int at=Play.at();
+  Work.Job j=Early.job;if(coming==null||j==null||!mine())return;boolean stopped=j.ends()||j.state==Work.FAIL||j.state==Work.HOLD;int at=Play.at();
   coming.setText(stopped?"توقف التحميل.":(Early.more(j)?"نسخة أخف من الموقع، تستهلك إنترنت إضافيًا":Play.playing()&&Early.now!=null&&at>=Early.limit(Play.length())+1500?"ينتظر التحميل…":"يُعرض ما نزل منه")+"  ·  "+j.percent+"%");
  }
  void words(){
   coming=null;  card.removeAllViews();list=null;wait=null;
   if(cutter!=null){card.addView(cutter.view(),-1,-1);return;}
   if(early()){coming=label("",15,secondary());coming.setGravity(Gravity.CENTER);coming.setPadding(dp(14),dp(12),dp(14),dp(12));card.addView(coming,-1,-2);}
+  List<Integer> tabs=tabs();others=null;
+  if(tabs.size()>1){
+   // without words what is there comes first
+   if(!tabs.contains(tab))tab=words!=null?0:tabs.get(1);
+   String[] all={"النص","الفصول","القائمة"},n=new String[tabs.size()];for(int i=0;i<n.length;i++)n[i]=all[tabs.get(i)];
+   add(card,seg(n,n,tabs.indexOf(tab),i->{tab=tabs.get(i);card.post(this::words);}),0);
+   if(tab>0){card.addView(tab==1?chapters():others(),new LinearLayout.LayoutParams(-1,0,1));return;}
+  }
   if(words==null){
    if(track.sound()){TextView t=label("يكمل التشغيل ولو أُغلقت الشاشة أو خرجت من سحاب",15,secondary());t.setGravity(Gravity.CENTER);card.addView(t,-1,-2);if(track.url.isEmpty()||Work.fetching(track.url,track.item)==null)return;}
-   if(!track.url.isEmpty()){wait=button(TEXT,"أحضر النص والترجمة",false,this::fetch);add(card,wait,0);}
+   if(!track.url.isEmpty()&&!track.secret){wait=button(TEXT,"أحضر النص والترجمة",false,this::fetch);add(card,wait,0);}
    add(card,button(CC,"أضف ملف ترجمة من الجوال",false,this::pick),0);return;
   }
   LinearLayout all=box(false);panel(all);all.setPadding(dp(6),dp(2),dp(6),dp(6));card.addView(all,-1,-1);
-  LinearLayout head=box(true);TextView t=label("النص",17,orange);t.setTypeface(bold);head.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+  LinearLayout head=box(true);TextView t=label(tabs.size()>1?"":"النص",17,orange);t.setTypeface(bold);head.addView(t,new LinearLayout.LayoutParams(0,-2,1));
   find=field("ابحث عن كلمة");find.setInputType(1);find.setCompoundDrawables(null,null,null,null);find.setVisibility(8);
   head.addView(corner(FIND,"بحث في النص",()->{boolean on=find.getVisibility()!=0;find.setVisibility(on?0:8);if(on){find.requestFocus();getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(find,0);}else{find.setText("");getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(find.getWindowToken(),0);}}),dp(48),dp(46));
   LinearLayout tune=box(false);tune.setVisibility(8);
   head.addView(corner(CC,"إضافة ترجمة وضبطها",()->tune.setVisibility(tune.getVisibility()==0?8:0)),dp(48),dp(46));
-  LinearLayout row=box(true);add(row,button(CC,"ملف من الجوال",false,this::pick),1);if(!track.url.isEmpty()){wait=button(TEXT,"من الموقع",false,this::fetch);add(row,wait,1);}tune.addView(row,-1,-2);
+  LinearLayout row=box(true);add(row,button(CC,"ملف من الجوال",false,this::pick),1);if(!track.url.isEmpty()&&!track.secret){wait=button(TEXT,"من الموقع",false,this::fetch);add(row,wait,1);}tune.addView(row,-1,-2);
   LinearLayout when=box(true);TextView now=label("",15,ink);now.setTypeface(bold);now.setGravity(Gravity.CENTER);
   Runnable say=()->now.setText(words.shift==0?"في وقتها":(words.shift>0?"تتأخر ":"تسبق ")+(Math.abs(words.shift)%1000==0?Math.abs(words.shift)/1000+"":Math.abs(words.shift)/1000f+"")+" ث");say.run();
   java.util.function.IntConsumer by=d->{try{int k=words.shift+d;Words.shift(this,key(),track.item,k);words=Words.get(this,key(),track.item);line=-2;touched=0;say.run();sync();}catch(Exception e){}};
   when.addView(sign("−","الترجمة أبكر نصف ثانية",()->by.accept(-500)),dp(56),dp(48));when.addView(now,new LinearLayout.LayoutParams(0,-2,1));when.addView(sign("+","الترجمة أبعد نصف ثانية",()->by.accept(500)),dp(56),dp(48));tune.addView(when,-1,-2);
-  head.addView(corner(PAGE,"قراءة النص كاملًا",()->startActivity(Read.of(this,track.uri,track.name,key(),track.item))),dp(48),dp(46));
-  head.addView(corner(DOWN,"حفظ النص",()->Read.keep(this,words,track.name,key(),track.item)),dp(48),dp(46));
+  if(!track.secret)head.addView(corner(PAGE,"قراءة النص كاملًا",()->startActivity(Read.of(this,track.uri,track.name,key(),track.item))),dp(48),dp(46));
+  if(!track.secret)head.addView(corner(DOWN,"حفظ النص",()->Read.keep(this,words,track.name,key(),track.item)),dp(48),dp(46));
   all.addView(head,-1,-2);all.addView(tune,-1,-2);all.addView(find,-1,dp(48));
   rows=new ArrayList<>();for(int i=0;i<words.said.length;i++)rows.add(i);
   list=slim(new ListView(this));list.setDivider(null);list.setSelector(new ColorDrawable(0));list.setVerticalFadingEdgeEnabled(true);list.setFadingEdgeLength(dp(22));list.setCacheColorHint(0);
@@ -601,6 +677,8 @@ public class Watch extends Look{
   }
   if(getIntent().getBooleanExtra("cut",false)&&mine()&&Play.ready&&Play.length()>=2000){getIntent().removeExtra("cut");if(cutter==null)cut();}
   after();if(cutter!=null)cutter.sync();
+  if(parts!=null&&mine()){int k=chapter(Play.at());if(k!=chap){chap=k;if(tab==1&&others!=null){((BaseAdapter)others.getAdapter()).notifyDataSetChanged();}}}
+  if(moon!=null){boolean on=Play.sleep!=0;if(!Boolean.valueOf(on).equals(moon.getTag())){moon.setTag(on);moon.setImageDrawable(symbol(MOON,20,on?0xffff8a3c:Color.WHITE));}moon.setContentDescription(on?"مؤقت النوم، يتوقف "+Play.nap():"مؤقت النوم");}
   if(making!=null&&(making.state==Work.DONE||making.state==Work.FAIL)){Work.Job j=making;making=null;if(j.state==Work.FAIL)snack(j.why,null,null,null);else snack((j.series()?"السلسلة جاهزة: "+Archive.clips(j.pieces.size())+"  ·  ":j.parts.isEmpty()?"حُفظ المقطع في الأرشيف  ·  ":"حُفظ الملف الجديد في الأرشيف  ·  ")+Engine.mb(j.size),"مشاركة",()->startActivity(j.series()?Work.send(j.pieces,j.type):Work.send(j.uri,j.type)),null);}
   if(!mine()){if(small()){finishing=true;finish();return;}if(Play.now==null&&!isFinishing()&&track.sound())finish();return;}
   if(!Play.why.isEmpty()&&stage.getTag()==null){
@@ -612,7 +690,7 @@ public class Watch extends Look{
   if(screen!=null&&Play.width!=lastW){lastW=Play.width;place();if(tv!=null)tv.fit();}
   if(words==null)return;
   int k=words.at(at);
-  if(said!=null){boolean on=cc&&!small()&&k>=0&&at<=words.to[k]+120;if(on)said.setText(words.said[k]);said.setVisibility(on&&tv==null?0:8);if(tv!=null){if(on)tv.said.setText(words.said[k]);tv.said.setVisibility(on?0:8);}}
+  if(said!=null){boolean on=cc&&!small()&&k>=0&&at<=words.to[k]+120&&(hint==null||full||hint.getParent()==null);if(on)said.setText(words.said[k]);said.setVisibility(on&&tv==null?0:8);if(tv!=null){if(on)tv.said.setText(words.said[k]);tv.said.setVisibility(on?0:8);}}
   if(k!=line){
    line=k;
    if(list!=null){((BaseAdapter)list.getAdapter()).notifyDataSetChanged();int i=rows.indexOf(k);if(i>=0&&SystemClock.uptimeMillis()-touched>4000){if(fx&&Math.abs(i-list.getFirstVisiblePosition())<25)list.smoothScrollToPositionFromTop(i,list.getHeight()/3,300);else list.setSelectionFromTop(i,list.getHeight()/3);}}

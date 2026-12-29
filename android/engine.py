@@ -683,7 +683,16 @@ def main(y):
     if d and 'entries' in d:d=next(iter(d['entries']),None)
     if not d:fail('link')
     if d.get('is_live'):fail('live')
-    say('RESULT',dict(title=d.get('title') or '',subs=lang or '',words=keep_words(d,lang) if lang else ''))
+    say('RESULT',dict(title=d.get('title') or '',chapters=chapters(d),subs=lang or '',words=keep_words(d,lang) if lang else ''))
+CHAPTERS_KEEP=200
+def chapters(d):
+    """What its owner divided it into: [second, name] each; one alone is no division."""
+    out=[]
+    for c in d.get('chapters') or []:
+        name=re.sub(r'\s+',' ',str(c.get('title') or '')).strip()
+        if name and isinstance(c.get('start_time'),(int,float)):out.append([max(0,int(c['start_time'])),name[:120]])
+    out.sort(key=lambda c:c[0])
+    return out[:CHAPTERS_KEEP] if len(out)>1 else []
 def attempt():
     global url
     files.clear()

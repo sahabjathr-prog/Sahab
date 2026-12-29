@@ -101,7 +101,7 @@ class Engine {
   try(ZipInputStream z=new ZipInputStream(new BufferedInputStream(in))){
    ZipEntry e;byte[] buf=new byte[65536];
    while((e=z.getNextEntry())!=null){
-    if(job!=null&&job.cancelled)throw new Cancelled();
+    if(job!=null&&job.ends())throw new Cancelled();
     File f=new File(dir,e.getName());
     if(!f.getCanonicalPath().startsWith(root))throw new IOException();
     if(e.isDirectory()){f.mkdirs();continue;}
@@ -218,7 +218,7 @@ class Engine {
    try(InputStream in=h.getInputStream();OutputStream out=new FileOutputStream(f,code==206)){
     byte[] buf=new byte[65536];int n,shown=-1;
     while((n=in.read(buf))!=-1){
-     if(job.cancelled)throw new Cancelled();
+     if(job.ends())throw new Cancelled();
      if(job.app()&&Work.link())throw new Aside();
      done+=n;if(done>(250L<<20))throw new Fail("bad");
      out.write(buf,0,n);
@@ -280,7 +280,7 @@ class Engine {
    }
    long all=c.getContentLengthLong(),done=0;
    try(InputStream i=c.getInputStream();OutputStream o=new FileOutputStream(out)){
-    byte[] b=new byte[1<<16];int n;while((n=i.read(b))>0){if(job.cancelled)throw new Cancelled();o.write(b,0,n);done+=n;if(all>0)job.percent=Math.max(job.percent,(int)(done*90/all));job.say(all>0?mb(done)+" من "+mb(all):mb(done));}
+    byte[] b=new byte[1<<16];int n;while((n=i.read(b))>0){if(job.ends())throw new Cancelled();o.write(b,0,n);done+=n;if(all>0)job.percent=Math.max(job.percent,(int)(done*90/all));job.say(all>0?mb(done)+" من "+mb(all):mb(done));}
    }
    if(done==0||all>0&&done<all)throw new Fail("net");
   }finally{if(c!=null)c.disconnect();}
@@ -338,7 +338,7 @@ class Engine {
   job.say("يفحص الرابط…");
   JSONObject result=null,direct=null;String fail="other";boolean spoke=false;
   java.lang.Process p;boolean again=false;
-  synchronized(job){if(job.cancelled)throw new Cancelled();p=job.process=pb.start();}
+  synchronized(job){if(job.ends())throw new Cancelled();p=job.process=pb.start();}
   try(BufferedReader r=new BufferedReader(new InputStreamReader(p.getInputStream(),"UTF-8"))){
    String l;while((l=r.readLine())!=null){
     int at=l.lastIndexOf("PROGRESS ");spoke|=at>=0||l.matches("(RESULT|LIST|DIRECT|FAIL|INFO|MERGE).*");
@@ -348,7 +348,7 @@ class Engine {
     else if(l.startsWith("FAIL "))fail=l.substring(5).trim();
     else if(l.startsWith("WATCH ")){job.early=new JSONObject(l.substring(6));job.since=android.os.SystemClock.elapsedRealtime();}
     else if(l.startsWith("INFO "))info(job,new JSONObject(l.substring(5)));
-    else if(at>=0&&!job.cancelled){
+    else if(at>=0&&!job.ends()){
      String[] a=l.substring(at+9).trim().split(" ");
      if(a.length!=3)continue;
      try{
@@ -357,10 +357,10 @@ class Engine {
       job.say(all>0?mb(done)+" من "+mb(all):mb(done));
      }catch(NumberFormatException ignored){}
     }
-    else if(l.startsWith("MERGE")&&!job.cancelled)job.say(job.sound()?"يجهّز ملف الصوت…":"يجمع الصورة والصوت…");
+    else if(l.startsWith("MERGE")&&!job.ends())job.say(job.sound()?"يجهّز ملف الصوت…":"يجمع الصورة والصوت…");
    }
    int code=p.waitFor();
-   if(job.cancelled)throw new Cancelled();
+   if(job.ends())throw new Cancelled();
    if(code==0&&direct!=null)return direct(job,dir,direct,home,bin);
    // a renewed engine that does not even start: back to the one inside the app, for good
    if(code!=0&&!spoke&&v>bundled(c)){c.getSharedPreferences("local",0).edit().putLong("bad",v).remove("engine").commit();again=true;}

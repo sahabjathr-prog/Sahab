@@ -14,7 +14,7 @@ final class Early extends MediaDataSource{
  static Uri uri(Work.Job j){return Uri.parse("sahab:"+j.id);}
  static boolean is(Uri u){return u!=null&&"sahab".equals(u.getScheme());}
  /** Not for the last moments: it is saved sooner than the player is ready. */
- static boolean can(Work.Job j){return j.early!=null&&j.state==Work.RUN&&!j.cancelled&&j.percent<85&&SystemClock.elapsedRealtime()-j.since>2500;}
+ static boolean can(Work.Job j){return j.early!=null&&j.state==Work.RUN&&!j.ends()&&j.percent<85&&SystemClock.elapsedRealtime()-j.since>2500;}
  /** Whether watching costs more of the net than the download itself. */
  static boolean more(Work.Job j){return j.early!=null&&j.early.has("url");}
  static Intent show(Context c,Work.Job j){return new Intent(c,Watch.class).setData(uri(j)).putExtra("name",j.name()).putExtra("type","video/mp4").putExtra("url",j.url).putExtra("item",j.item).putExtra("length",j.length);}
@@ -59,7 +59,7 @@ final class Early extends MediaDataSource{
   while(!over){
    long k=there(at);if(k<Math.min(n,size-at)){look();k=there(at);}
    if(k>0)synchronized(in){in.seek(at);return in.read(b,off,(int)Math.min(k,Math.min(n,size-at)));}
-   if(mine.cancelled||mine.state==Work.FAIL)return -1;
+   if(mine.ends()||mine.state==Work.FAIL||mine.state==Work.HOLD)return -1;
    try{Thread.sleep(120);}catch(InterruptedException e){return -1;}
   }
   return -1;

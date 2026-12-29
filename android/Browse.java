@@ -18,7 +18,7 @@ final class Browse{
  static String word(String js){try{Object o=new JSONTokener(js).nextValue();return o instanceof String?(String)o:"";}catch(Exception e){return "";}}
  static boolean film(String url){return url.startsWith("http")&&url.split("[?#]")[0].toLowerCase(Locale.ROOT).matches(".*\\.(m3u8|mpd|mp4|webm|m4v|mov|m4a|mp3|vtt|srt|ttml|dfxp|ass|lrc)")&&!url.matches("(?i).*(doubleclick|googlesyndication|/ads?/|adserver).*");}
  /** Null when there is no browser, or the page did not open. */
- static Page look(Context c,Work.Job j){return look(c,j.url,()->j.cancelled);}
+ static Page look(Context c,Work.Job j){return look(c,j.url,()->j.ends());}
  /** Pages opened a moment ago, so that the songs of an album, or the download after the window's look, do not open them again. */
  private static final Map<String,Object[]> kept=new HashMap<>();
  static synchronized Page kept(String url){long now=SystemClock.elapsedRealtime();kept.values().removeIf(x->now-(Long)x[0]>600000);Object[] x=kept.get(url);return x==null?null:(Page)x[1];}

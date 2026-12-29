@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 bash tests/carry/run.sh
 python3 tests/sites.py --self
 python3 tools/users.py --self
+python3 tests/chapters.py
 mkdir -p out
 t=$(mktemp -d "$PWD/out/test.XXXXXX")
 python3 tools/fetch_engine.py "$t/engine"

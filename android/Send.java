@@ -238,7 +238,7 @@ public class Send extends Look{
  void link(){
   page.addView(top("يرسل إلى "+Near.other),-1,-2);clouds();LinearLayout l=scroll();
   add(l,big("يصل إلى الجوال الآخر…",19),0);add(l,quiet("قد يطلب منه الموافقة"),0);ProgressBar b=new ProgressBar(this);b.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(accent));l.addView(b,-1,dp(40));
-  add(page,button(CROSS,"إيقاف",false,()->{Near.end();picking=true;drawn="";draw();}),0);
+  alone(tap(CROSS,"إيقاف",false,()->{Near.end();picking=true;drawn="";draw();}));
  }
  void ask(){
   page.addView(top("استلام"),-1,-2);LinearLayout l=scroll();LinearLayout c=box(false);panel(c);c.setPadding(dp(14),dp(16),dp(14),dp(14));
@@ -268,8 +268,10 @@ public class Send extends Look{
    TextView p=label("",13,secondary());p.setGravity(Gravity.CENTER);r.addView(p,dp(54),-2);c.addView(r,-1,-2);rows.add(new Object[]{i,b,p});
   }
   add(l,c,0);way=quiet("");add(l,way,0);way.setLineSpacing(dp(4),1);numbers();
-  add(page,button(CROSS,"إيقاف",false,()->new Sheet("إيقاف النقل؟").buttons("أوقف",()->{Near.end();finish();},"أكمل").show()),0);
+  alone(tap(CROSS,"إيقاف",false,()->new Sheet("إيقاف النقل؟").buttons("أوقف",()->{Near.end();finish();},"أكمل").show()));
  }
+ /** One round sign in the middle of the foot. */
+ void alone(View v){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(72),dp(54));p.gravity=Gravity.CENTER_HORIZONTAL;p.setMargins(0,dp(6),0,dp(6));page.addView(v,p);}
  void numbers(){
   if(whole==null||Near.state!=Near.RUN)return;long all=Carry.total(Near.items),m=Carry.moved(Near.items);int pm=(int)(m*100/Math.max(1,all));
   whole.setProgress(pm);double mb=Near.speed/1048576.0;speed.setText(mb<10?String.format(Locale.ROOT,"%.1f",mb):Math.round(mb)+"");some.setText(Engine.mb(m)+" من "+Engine.mb(all));

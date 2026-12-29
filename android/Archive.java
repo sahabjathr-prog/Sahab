@@ -69,19 +69,19 @@ abstract class Archive extends Look{
   if(body==null||body.getParent()!=history){history.removeAllViews();chips="";strip=null;finder=null;body=box(false);history.addView(body,-1,-2);films="";}
   bar(g);
   if(query!=null){search();return;}
-  List<Film> l=shown();StringBuilder b=new StringBuilder(group).append(g.isEmpty()).append(low()).append(Calendar.getInstance().get(Calendar.DAY_OF_YEAR));long size=0;boolean mixed=false,one=course(l),media=true;
+  List<Film> l=shown();StringBuilder b=new StringBuilder(group).append(g.isEmpty()).append(Secret.any(this)).append(low()).append(Calendar.getInstance().get(Calendar.DAY_OF_YEAR));long size=0;boolean mixed=false,one=course(l),media=true;
   for(Film f:l){size+=f.size;mixed|=!f.video();media&=f.video()||f.sound();b.append(f.uri).append(f.name).append(f.at/1000).append(f.done);}
   if(b.toString().equals(films)&&body.getChildCount()>0)return;
   films=b.toString();body.removeAllViews();cards.clear();int n=l.size();
   if(n==0){
-   TextView t=label("ستظهر هنا ما تحمّله من فيديو وصوت وصور وملفات",15,ink);t.setGravity(Gravity.CENTER);t.setBackground(metal(false));t.setMinHeight(dp(92));add(body,t,0);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,dp(48));p.gravity=Gravity.CENTER_HORIZONTAL;p.topMargin=dp(8);body.addView(getButton(),p);return;
+   TextView t=label("ستظهر هنا ما تحمّله من فيديو وصوت وصور وملفات",15,ink);t.setGravity(Gravity.CENTER);t.setBackground(metal(false));t.setMinHeight(dp(92));add(body,t,0);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,dp(48));p.gravity=Gravity.CENTER_HORIZONTAL;p.topMargin=dp(8);body.addView(getButton(),p);if(Secret.any(this)){ImageView k=lock();k.setImageDrawable(symbol(LOCK,22,ink));p=new LinearLayout.LayoutParams(dp(56),dp(52));p.gravity=Gravity.CENTER_HORIZONTAL;body.addView(k,p);}return;
   }
   int col=night?0xffe4eefa:Color.WHITE;
   LinearLayout line=box(true);TextView sum=label((one&&media?clips(n):mixed?files(n):count(n))+(size>0?"  ·  "+Engine.mb(size):""),14,col);
   if(group.isEmpty()){
    sum.setCompoundDrawables(symbol(NEXT,15,col),null,null,null);sum.setCompoundDrawablePadding(dp(5));sum.setMinHeight(dp(48));sum.setBackground(touch());sum.setContentDescription("المساحة، "+sum.getText());sum.setOnClickListener(v->startActivity(new Intent(this,Space.class)));
    LinearLayout in=box(true);in.addView(sum,-2,-2);line.addView(in,new LinearLayout.LayoutParams(0,-2,1));
-   if(g.isEmpty()){ImageView x=corner(FIND,"بحث في الأرشيف",this::seek);x.setImageDrawable(symbol(FIND,22,col));line.addView(x,dp(48),dp(48));}
+   if(g.isEmpty()){ImageView x=corner(FIND,"بحث في الأرشيف",this::seek);x.setImageDrawable(symbol(FIND,22,col));line.addView(x,dp(48),dp(48));if(Secret.any(this)){ImageView k=lock();k.setImageDrawable(symbol(LOCK,21,col));line.addView(k,dp(48),dp(48));}}
    line.addView(getButton(),-2,dp(48));
   }else{
    line.addView(sum,new LinearLayout.LayoutParams(0,-2,1));
@@ -95,14 +95,18 @@ abstract class Archive extends Look{
   if(one){
    Film go=null;boolean begun=false;for(Film f:l)begun|=f.at>0||f.done;for(Film f:l)if(!f.done&&(f.video()||f.sound())){go=f;break;}
    if(go!=null){Film f=go;add(body,button(PLAY,(begun?"أكمل المقطع ":"ابدأ من المقطع ")+(f.place+1),true,()->view(f)),0);}
+  }else if(!group.isEmpty()){
+   // a group made by hand: from the one that was begun, else from the first that was not played to its end
+   Film go=null,first=null;int plays=0;for(Film f:l)if(f.video()||f.sound()){plays++;if(first==null)first=f;if(!f.done&&f.at>0&&(go==null||go.at==0||f.opened>go.opened))go=f;else if(!f.done&&go==null)go=f;}
+   if(go==null)go=first;if(plays>1){Film f=go;add(body,button(PLAY,f.at>0&&!f.done?"أكمل: "+f.name:"شغّل الكل",true,()->view(f)),0);}
   }
   for(Film f:l)add(body,film(f,one),0);
  }
  /** The row over the cards. */
  void bar(List<String> g){
-  String now=query!=null?"find":g.isEmpty()?"":g+" "+group;if(now.equals(chips))return;
+  String now=query!=null?"find":g.isEmpty()?"":g+" "+group+Secret.any(this);if(now.equals(chips))return;
   boolean same=strip!=null&&query==null&&chips.startsWith(g+" ");chips=now;
-  if(same){for(int i=1;i<((ViewGroup)strip.getChildAt(0)).getChildCount();i++)lit((TextView)((ViewGroup)strip.getChildAt(0)).getChildAt(i));return;}
+  if(same){for(int i=1;i<((ViewGroup)strip.getChildAt(0)).getChildCount();i++)if(((ViewGroup)strip.getChildAt(0)).getChildAt(i) instanceof TextView)lit((TextView)((ViewGroup)strip.getChildAt(0)).getChildAt(i));return;}
   if(strip!=null)history.removeView(strip);if(finder!=null)history.removeView(finder);strip=null;finder=null;
   if(query!=null){
    finder=box(true);panel(finder);finder.setPadding(dp(5),dp(2),dp(4),dp(2));find=field("كلمة من الاسم أو من الكلام");find.setCompoundDrawables(null,null,symbol(FIND,20,secondary()),null);find.setInputType(1);find.setImeOptions(3);find.setText(query);find.setSelection(find.length());
@@ -115,14 +119,39 @@ abstract class Archive extends Look{
    List<String> every=new ArrayList<>(g);every.add(0,"");
    for(String k:every){
     TextView t=label(k.isEmpty()?"الكل":k,15,ink);t.setTag(k);t.setGravity(Gravity.CENTER);t.setSingleLine();t.setEllipsize(TextUtils.TruncateAt.END);t.setMaxWidth(dp(190));t.setPadding(dp(16),0,dp(16),0);t.setElevation(dp(3));
-    t.setOnClickListener(v->{if(k.equals(group))return;stop();group=k;films();});
+    t.setOnClickListener(v->{v.requestRectangleOnScreen(new Rect(-dp(24),0,v.getWidth()+dp(24),v.getHeight()));if(k.equals(group))return;stop();group=k;films();});
     t.setOnLongClickListener(v->{if(k.isEmpty())return false;if(!k.equals(group)){stop();group=k;films();}groupMenu();return true;});
     p=new LinearLayout.LayoutParams(-2,dp(48));p.setMargins(dp(4),0,dp(4),0);row.addView(t,p);lit(t);
    }
+   if(Secret.any(this)){ImageView k=lock();k.setImageDrawable(symbol(LOCK,20,ink));k.setBackground(metal(false));k.setElevation(dp(3));p=new LinearLayout.LayoutParams(dp(52),dp(48));p.setMargins(dp(4),0,dp(4),0);row.addView(k,p);}
    history.addView(strip,0,new LinearLayout.LayoutParams(-1,-2));
   }
  }
  void lit(TextView t){boolean on=group.equals(t.getTag());t.setBackground(metal(on));t.setTextColor(on?Color.WHITE:ink);t.setTypeface(bold);t.setSelected(on);}
+ /** Its lock, once something is in it. */
+ ImageView lock(){ImageView x=corner(LOCK,"المجلد الخاص",()->startActivity(new Intent(this,Secret.class)));return x;}
+ private JSONObject leaving;
+ /** Into the private folder: first it is there, then it leaves the gallery. */
+ void hide(Film f){
+  if(!Secret.locks(this)){new Sheet("ضع قفلًا لجوالك أولًا").view(label("المجلد الخاص يُفتح ببصمتك أو بقفل جوالك، وليس فيه قفل الآن.",15,ink)).buttons("إعدادات القفل",()->Secret.guard(this),"إلغاء").show();return;}
+  if(room()>=0&&room()<f.size+(50L<<20)){snack("لا تكفي مساحة جوالك لنقله الآن.",null,null,null);return;}
+  Runnable go=()->{
+   if(Play.now!=null&&Play.now.uri.equals(f.uri))Play.close();JSONObject[] x={null};boolean[] ask={false};
+   Secret.busy(this,"يدخل المجلد الخاص…",s->{
+    JSONObject o=Play.entry(this,f.uri);if(o==null)throw new IOException();x[0]=Secret.in(this,o,f.uri,f.type,s);
+    try{getContentResolver().delete(f.uri,null,null);}catch(SecurityException e){ask[0]=true;return;}
+    pictures.remove(f.uri.toString());edit(k->!k.optString("uri").equals(f.uri.toString()));
+   },e->{
+    if(e!=null){if(x[0]!=null)Secret.wipe(this,x[0]);snack("تعذّر نقله، وبقي مكانه.",null,null,null);return;}
+    // saved by a Sahab that was since removed: Android itself asks
+    if(ask[0])try{leaving=x[0];startIntentSenderForResult(MediaStore.createDeleteRequest(getContentResolver(),Collections.singletonList(f.uri)).getIntentSender(),8,null,0,0,0);return;}catch(Exception|NoSuchMethodError z){Secret.wipe(this,x[0]);leaving=null;snack("تعذّر إخفاؤه، وبقي مكانه.",null,null,null);return;}
+    hid();
+   });};
+  if(prefs.getBoolean("hid",false)){go.run();return;}
+  TextView t=label("يخرج من معرض الجوال ومن الأرشيف، ولا يُفتح إلا ببصمتك أو قفل جوالك.\nإن حذفت سحاب حُذف معه.",15,ink);t.setLineSpacing(dp(3),1);
+  new Sheet("إلى المجلد الخاص").view(t).buttons("انقله",()->{prefs.edit().putBoolean("hid",true).apply();go.run();},"إلغاء").show();
+ }
+ private void hid(){chips="";films="";refresh();snack("في المجلد الخاص الآن.","افتحه",()->startActivity(new Intent(this,Secret.class)),null);}
  void groupMenu(){
   String g=group;List<Film> l=shown();
   new Sheet(g).line(PEN,"تغيير الاسم",ink,()->ask("اسم المجموعة",g,n->{if(n.equals(g))return;put(l,n);group=n;refresh();}))
@@ -284,6 +313,7 @@ abstract class Archive extends Look{
   if(f.video())s.line(NOTE,"حفظ الصوت وحده",ink,()->sound(f));
   if(!f.words())s.line(BOX,"فتح بتطبيق آخر",ink,()->open(f.uri,f.type,false));
   s.line(PEN,"تغيير الاسم",ink,()->rename(f)).line(BOX,f.group.isEmpty()?"إلى مجموعة":"نقل إلى مجموعة أخرى",ink,()->into(Collections.singletonList(f)));
+  if(Secret.takes(f.type)&&!f.words())s.line(LOCK,"إلى المجلد الخاص",ink,()->hide(f));
   if(!f.url.isEmpty()&&f.item==0&&!f.file)s.line(AGAIN,"تحميله من جديد",ink,()->again(f));
   s.line(BIN,"حذف من الجوال",red(),()->remove(f)).show();
  }
@@ -327,7 +357,9 @@ abstract class Archive extends Look{
  }
  /** Something was hidden or came back. */
  void gone(){films();}
- protected void onActivityResult(int q,int result,Intent i){super.onActivityResult(q,result,i);refresh();}
+ protected void onActivityResult(int q,int result,Intent i){super.onActivityResult(q,result,i);
+  if(q==8&&leaving!=null){JSONObject x=leaving;leaving=null;if(result==RESULT_OK){edit(k->!k.optString("uri").equals(x.optString("was")));hid();return;}Secret.wipe(this,x);snack("بقي مكانه في الأرشيف.",null,null,null);}
+  refresh();}
  /** A card that a pull to the left deletes. */
  class Swipe extends FrameLayout{
   final View card;final Runnable out;float x,y;boolean pull;
@@ -364,7 +396,7 @@ abstract class Archive extends Look{
  }
  /** To another phone, or from it. */
  void move(){
-  Sheet s=new Sheet("نقل بين جوالين");LinearLayout l=box(true);int[] icon={SHARE,GET};String[] word={"إرسال","استلام"},more={"أي شيء من جوالك","من جوال قريب"};
+  Sheet s=new Sheet("نقل بين جوالين");LinearLayout l=box(true);int[] icon={PUT,GET};String[] word={"إرسال","استلام"},more={"أي شيء من جوالك","من جوال قريب"};
   for(int k=0;k<2;k++){boolean out=k==0;LinearLayout b=box(false);b.setGravity(Gravity.CENTER);b.setBackground(metal(out));b.setPadding(dp(4),dp(14),dp(4),dp(14));b.setMinimumHeight(dp(128));int col=out?Color.WHITE:ink;
    ImageView i=new ImageView(this);i.setImageDrawable(symbol(icon[k],34,col));b.addView(i,dp(40),dp(40));TextView t=label(word[k],17,col);t.setTypeface(bold);t.setGravity(Gravity.CENTER);b.addView(t,-2,-2);TextView d=label(more[k],13,out?0xffffffff:secondary());d.setGravity(Gravity.CENTER);d.setPadding(0,0,0,0);b.addView(d,-1,-2);
    b.setContentDescription(word[k]+"، "+more[k]);b.setOnClickListener(v->{s.dismiss();startActivity(out?Send.of(this,null):Send.get(this));});add(l,b,1);}

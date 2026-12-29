@@ -8,6 +8,7 @@
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 <uses-permission android:name="android.permission.WAKE_LOCK"/>
+<uses-permission android:name="android.permission.USE_BIOMETRIC"/>
 <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
 <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
 <uses-permission android:name="android.permission.CHANGE_WIFI_STATE"/>
@@ -40,6 +41,7 @@
 <intent-filter><action android:name="android.intent.action.SEND"/><action android:name="android.intent.action.SEND_MULTIPLE"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="image/*"/><data android:mimeType="video/*"/><data android:mimeType="audio/*"/><data android:mimeType="application/*"/></intent-filter>
 </activity-alias>
 <activity android:configChanges="uiMode|orientation|screenSize" android:name=".Apps" android:exported="false" android:launchMode="singleTop" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+<activity android:configChanges="uiMode|orientation|screenSize" android:name=".Secret" android:exported="false" android:launchMode="singleTop"/>
 <activity android:configChanges="uiMode|orientation|screenSize" android:name=".Space" android:exported="false"/>
 <activity android:configChanges="uiMode|orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden" android:name=".Sign" android:exported="false" android:windowSoftInputMode="adjustResize"/>
 <activity android:configChanges="uiMode|orientation|screenSize" android:name=".Read" android:exported="false"/>

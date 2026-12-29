@@ -13,7 +13,7 @@ import org.json.*;
 /** The list of downloads. It lives apart from the screen and is kept on the phone, so it goes on after leaving the app
  and continues after an interruption. The screen only shows it. */
 public class Work extends Service {
- static final String WAIT="wait",RUN="run",FAIL="fail",DONE="done",ASK="ask";
+ static final String WAIT="wait",RUN="run",FAIL="fail",DONE="done",ASK="ask",HOLD="hold";
  static class Job{
   String id,url,q,state=WAIT,title="",why="",kind="",line="";
   int percent;long length,size;Bitmap pic;Uri uri;String type="video/mp4";
@@ -35,7 +35,13 @@ public class Work extends Service {
   /** What is taken away ("from-to,from-to"), or how long each piece of a series is; and all the pieces when they are saved. */
   String parts="";int each;List<Uri> pieces=new ArrayList<>();boolean series(){return each>0;}
   boolean edit(){return "edit".equals(q);}
-  volatile boolean cancelled;java.lang.Process process;
+  volatile boolean cancelled,paused;java.lang.Process process;
+  /** Told to end, for good or for now. */
+  boolean ends(){return cancelled||paused;}
+  /** How much was here when it was paused. */
+  String held="";
+  /** Its chapters: [second, name] each. */
+  JSONArray chapters;
   void say(String s){line=s;changed();}
   /** The app's own update: it goes through the same list, but is shown in the settings. */
   boolean sound(){return "audio".equals(q);}
@@ -64,7 +70,8 @@ public class Work extends Service {
     j.id=o.getString("id");j.url=o.getString("url");j.q=o.getString("q");j.title=o.optString("title");
     j.kind=o.optString("kind");j.item=o.optInt("item");j.file=o.optBoolean("file");j.choice=o.optJSONArray("choice");j.lang=o.optString("lang");j.form=o.optString("form");j.list=o.optString("list");j.listed=o.optString("listed");j.place=o.optInt("place");j.length=o.optLong("length");
     j.pick=o.optString("pick");j.quiet=o.optBoolean("quiet");if(o.has("src")){j.src=Uri.parse(o.optString("src"));j.from=o.optInt("from");j.to=o.optInt("to");j.limit=o.optLong("limit");j.send=o.optBoolean("send");j.key=o.optString("key");j.parts=o.optString("parts");j.each=o.optInt("each");}
-    j.state=FAIL.equals(o.optString("state"))?FAIL:j.choice!=null?ASK:WAIT;j.why=Engine.why(j.kind);j.counted=j.state==FAIL;
+    boolean held=HOLD.equals(o.optString("state"));if(held){j.percent=o.optInt("percent");j.line=o.optString("line");}
+    j.state=held?HOLD:FAIL.equals(o.optString("state"))?FAIL:j.choice!=null?ASK:WAIT;j.why=Engine.why(j.kind);j.counted=j.state==FAIL;
     jobs.add(j);
    }
   }catch(JSONException ignored){}
@@ -75,7 +82,7 @@ public class Work extends Service {
  }
  static synchronized void keep(Context c){
   JSONArray a=new JSONArray();
-  try{for(Job j:jobs)if(j.state!=DONE)a.put(new JSONObject().put("id",j.id).put("url",j.url).put("q",j.q).put("title",j.title).put("kind",j.kind).put("state",j.state).put("item",j.item).put("file",j.file).put("length",j.length).put("choice",j.choice).put("lang",j.lang).put("form",j.form).put("list",j.list).put("listed",j.listed).put("place",j.place).put("quiet",j.quiet?true:null).put("src",j.src==null?null:j.src.toString()).put("from",j.from).put("to",j.to).put("limit",j.limit).put("send",j.send).put("key",j.key).put("parts",j.parts).put("each",j.each).put("pick",j.pick));}catch(JSONException ignored){}
+  try{for(Job j:jobs)if(j.state!=DONE)a.put(new JSONObject().put("id",j.id).put("url",j.url).put("q",j.q).put("title",j.title).put("kind",j.kind).put("state",j.state).put("item",j.item).put("file",j.file).put("length",j.length).put("choice",j.choice).put("lang",j.lang).put("form",j.form).put("list",j.list).put("listed",j.listed).put("place",j.place).put("quiet",j.quiet?true:null).put("src",j.src==null?null:j.src.toString()).put("from",j.from).put("to",j.to).put("limit",j.limit).put("send",j.send).put("key",j.key).put("parts",j.parts).put("each",j.each).put("pick",j.pick).put("percent",j.state==HOLD?j.percent:null).put("line",j.state==HOLD?j.line:null));}catch(JSONException ignored){}
   c.getSharedPreferences("local",0).edit().putString("queue",a.toString()).commit();
  }
  static Job find(String id){for(Job j:jobs)if(j.id.equals(id))return j;return null;}
@@ -93,7 +100,7 @@ public class Work extends Service {
  /** False when the link is already in the list. */
  static boolean add(Context c,String url,String q){
   load(c);know(c,url);
-  for(Job j:jobs)if(j.url.equals(url)&&j.item==0&&j.state!=DONE){if(j.state==FAIL){j.q=q;retry(c,j);return true;}if(j.q.equals(q))return false;}
+  for(Job j:jobs)if(j.url.equals(url)&&j.item==0&&j.state!=DONE){if(j.state==HOLD&&j.q.equals(q)){resume(c,j);return true;}if(j.state==FAIL){j.q=q;retry(c,j);return true;}if(j.q.equals(q))return false;}
   for(Job j:jobs)if(j.state==DONE)jobs.remove(j);
   Job j=fresh();j.url=url;j.q=q;
   jobs.add(j);keep(c);changed();go(c);return true;
@@ -156,17 +163,25 @@ public class Work extends Service {
  }
  /** Set when an update is in place and the app is in front: Android's installer opens at once. */
  static volatile boolean arrived;
- static void retry(Context c,Job j){j.looked=false;j.page=null;j.state=WAIT;j.cancelled=false;j.percent=0;j.line="";keep(c);changed();go(c);}
+ static void retry(Context c,Job j){j.looked=false;j.page=null;j.state=WAIT;j.cancelled=j.paused=false;j.percent=0;j.line="";keep(c);changed();go(c);}
+ /** Only what comes from the net, and only while it still comes. */
+ static boolean holds(Job j){return j.state==RUN&&!j.edit()&&!j.app()&&!j.ends()&&j.percent<90;}
+ private static void end(java.lang.Process p){
+  if(p==null)return;p.destroy();
+  // The engine closes its own helpers on a polite stop; this is only for one that does not answer.
+  main.postDelayed(()->{if(p.isAlive())p.destroyForcibly();},4000);
+ }
+ /** For now: what is here of it stays, until `resume`. */
+ static void pause(Context c,Job j){
+  java.lang.Process p;synchronized(j){if(!holds(j))return;j.paused=true;p=j.process;}
+  if(!j.line.matches("[\\d.].*"))j.held="";else j.held=j.line;j.say("يتوقف…");end(p);
+ }
+ static void resume(Context c,Job j){if(j.state!=HOLD)return;int p=j.percent;retry(c,j);j.percent=p;}
  static void cancel(Context c,Job j){
   if(j.state==RUN){
    java.lang.Process p;
    synchronized(j){if(j.cancelled)return;j.cancelled=true;p=j.process;}
-   j.say("يلغي…");
-   if(p!=null){
-    p.destroy();
-    // The engine closes its own helpers on a polite stop; this is only for one that does not answer.
-    main.postDelayed(()->{if(p.isAlive())p.destroyForcibly();},4000);
-   }
+   j.say("يلغي…");end(p);
    return;
   }
   jobs.remove(j);keep(c);Engine.wipe(dir(c,j));changed();
@@ -202,7 +217,8 @@ public class Work extends Service {
   Notification.Builder n=note(RUN,j==null?"سحاب":j.name(),(j==null||j.line.isEmpty()?"يجهّز التحميل…":(j.percent>0?j.percent+"%  ·  ":"")+j.line)).setSmallIcon(android.R.drawable.stat_sys_download)
    .setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_PROGRESS).setProgress(100,j==null?0:j.percent,j==null||j.percent==0).setContentIntent(open(0));
   if(more>0)n.setSubText(more+" في الانتظار");
-  if(j!=null&&!j.cancelled)n.addAction(new Notification.Action.Builder(null,"إلغاء",PendingIntent.getService(this,1,new Intent(this,Work.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE)).build());
+  if(j!=null&&holds(j))n.addAction(new Notification.Action.Builder(null,"إيقاف مؤقت",PendingIntent.getService(this,2,new Intent(this,Work.class).setAction("hold"),PendingIntent.FLAG_IMMUTABLE)).build());
+  if(j!=null&&!j.ends())n.addAction(new Notification.Action.Builder(null,"إلغاء",PendingIntent.getService(this,1,new Intent(this,Work.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE)).build());
   if(Build.VERSION.SDK_INT>=31)n.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
   return n.build();
  }
@@ -211,8 +227,8 @@ public class Work extends Service {
   getSystemService(NotificationManager.class).notify(1,card());main.postDelayed(this,1000);
  }};
  public int onStartCommand(Intent i,int flags,int id){
-  if(i!=null&&"stop".equals(i.getAction())){
-   Job j=now;if(j!=null)cancel(this,j);else if(!running)stopSelf(id);
+  if(i!=null&&i.getAction()!=null&&i.getAction().matches("stop|hold")){
+   Job j=now;if(j!=null){if("hold".equals(i.getAction()))pause(this,j);else cancel(this,j);}else if(!running)stopSelf(id);
    return START_NOT_STICKY;
   }
   load(this);Count.me(this);
@@ -262,11 +278,13 @@ public class Work extends Service {
    }
    catch(Throwable e){
     if(over||e instanceof Engine.Aside){j.state=WAIT;j.line="";return;}
+    if(j.paused&&!j.cancelled){j.state=HOLD;j.line=j.held;keep(this);return;}
     if(j.cancelled||e instanceof Engine.Cancelled){jobs.remove(j);Engine.wipe(dir(this,j));return;}
     String kind=Engine.kind(this,e);
     if(j.app()&&kind.equals("other"))kind=e instanceof java.net.SocketException||e instanceof java.net.SocketTimeoutException||e instanceof java.net.UnknownHostException||e instanceof EOFException||e instanceof java.net.ProtocolException?"net":"app";
     j.detail=e instanceof Engine.Fail?((Engine.Fail)e).said:String.valueOf(e);
     if(kind.equals("net")&&!j.edit()&&++tries<=5&&back(j,tries))continue;
+    if(j.paused&&!j.cancelled){j.state=HOLD;j.line=j.held;return;}
     if(j.cancelled){jobs.remove(j);Engine.wipe(dir(this,j));return;}
     if((kind.equals("other")||kind.equals("link"))&&!renewed&&!j.edit()){
      renewed=true;j.say("يحدّث محرك التحميل…");
@@ -274,6 +292,7 @@ public class Work extends Service {
     }
     if(!j.looked&&!j.edit()&&!j.app()&&!j.file&&kind.matches("other|link|files|wait|login|words")&&Engine.online(this)){
      j.looked=true;j.first=kind;j.percent=0;j.say("يفتح الصفحة بمتصفح الجوال…");String was=j.detail;j.page=Browse.look(this,j);Browse.keep(j.url,j.page);if(j.cancelled){jobs.remove(j);Engine.wipe(dir(this,j));return;}
+     if(j.paused){j.state=HOLD;j.line=j.held;return;}
      if(j.page!=null)continue;j.detail=was;
     }
     // what the site itself said first is truer than what the browser's page lacks
@@ -288,10 +307,10 @@ public class Work extends Service {
   long end=SystemClock.elapsedRealtime()+1800000L;j.say("ينتظر عودة الاتصال…");
   SystemClock.sleep(1500L*tries);
   while(!Engine.online(this)){
-   if(j.cancelled||over||SystemClock.elapsedRealtime()>end)return false;
+   if(j.ends()||over||SystemClock.elapsedRealtime()>end)return false;
    SystemClock.sleep(2000);
   }
-  return !j.cancelled;
+  return !j.ends();
  }
  void save(Job j)throws Exception{
   SharedPreferences prefs=getSharedPreferences("local",0);File dir=dir(this,j);
@@ -308,7 +327,7 @@ public class Work extends Service {
    if(entries.length()>0)Engine.picture(j,entries.getJSONObject(0).optString("pic"));
    Engine.wipe(dir);j.state=ASK;return;
   }
-  j.subs=result.optString("subs");
+  j.subs=result.optString("subs");j.chapters=result.optJSONArray("chapters");
   File said=new File(dir,"words.json");
   if(said.exists()){
    Words.put(this,j.url,j.item,said);
@@ -384,7 +403,7 @@ public class Work extends Service {
    v.clear();v.put("is_pending",0);cr.update(item,v,null,null);
    j.size=total;
   }catch(Throwable e){try{cr.delete(item,null,null);}catch(Exception ignored){}throw e;}
-  return new JSONObject().put("uri",item.toString()).put("name",name).put("url",j.url).put("item",j.edit()?0:j.item).put("file",j.file).put("sound",j.edit()?j.type.startsWith("audio"):j.sound()).put("time",System.currentTimeMillis()).put("size",j.size).put("length",j.length).put("list",j.list).put("listed",j.listed).put("place",j.place);
+  return new JSONObject().put("uri",item.toString()).put("name",name).put("url",j.url).put("item",j.edit()?0:j.item).put("file",j.file).put("sound",j.edit()?j.type.startsWith("audio"):j.sound()).put("time",System.currentTimeMillis()).put("size",j.size).put("length",j.length).put("list",j.list).put("listed",j.listed).put("place",j.place).put("chapters",j.chapters==null||j.chapters.length()<2?null:j.chapters);
  }
  /** The rest of a list goes where the owner put its first ones. */
  static void group(Context c,JSONObject e){
