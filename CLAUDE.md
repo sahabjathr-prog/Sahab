@@ -1,6 +1,6 @@
 # سحاب (Sahab): notes for Claude
 
-Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 6.4 (versionCode 36), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
+Arabic Android app that downloads videos and files on the phone itself (yt-dlp, no server). By JATHR STUDIO. Package `app.sahab.video`, version 6.5 (versionCode 37), Android 10+ ARM64. Full guide in Arabic: `README-AR.md`.
 
 ## When a version is published (the owner's rule, 2026-12-28)
 - Not before 10 real items (fixes or features; one item is never split to reach the number). Tell him the number after each: «6.4 فيها N من 10».
