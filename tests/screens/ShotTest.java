@@ -825,6 +825,33 @@ public class ShotTest{
  }
  static float pace(int ms)throws Exception{int a=(Integer)play("at",new Class[0]);long t=SystemClock.uptimeMillis();idleFor(ms);return ((Integer)play("at",new Class[0])-a)/(float)(SystemClock.uptimeMillis()-t);}
  /** Paused: what is here of it stays, also after the app was closed, and it goes on from there. */
+ @Test public void telegram()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();java.lang.reflect.Method g=method("Engine","gram"),p=method("Engine","plain");
+  String[][] all={{"https://t.me/c/2143119770/3595","tgc"},{"https://t.me/+AbCd","tgc"},{"https://telegram.me/joinchat/AbCd","tgc"},{"https://t.me/news","tgn"},{"https://t.me/s/news","tgn"},{"https://t.me/news/12","tg"},{"https://t.me/s/news/12?single","tg"},{"https://t.me/news/5/12","tg"},{"https://t.media/c/1/2",null},{"https://youtu.be/abcdefghijk",null}};
+  for(String[] x:all)Assert.assertEquals(x[0],x[1],g.invoke(null,x[0]));
+  Assert.assertEquals("https://t.me/news/12?single",p.invoke(null,"https://telegram.dog/s/news/12?single"));Assert.assertEquals("https://t.me/news/12",p.invoke(null,"https://t.me/news/5/12"));Assert.assertEquals("https://t.me/c/1/2",p.invoke(null,"https://t.me/c/1/2"));
+  Class<? extends Activity> K=(Class<? extends Activity>)Class.forName("app.sahab.video.Keep"),A=(Class<? extends Activity>)Class.forName("app.sahab.video.Ask");File film=File.createTempFile("film","");try(RandomAccessFile r=new RandomAccessFile(film,"rw")){r.setLength(3000000);}
+  Shadows.shadowOf(android.webkit.MimeTypeMap.getSingleton()).addExtensionMimeTypeMapping("mp4","video/mp4");  org.robolectric.shadows.ShadowStatFs.registerStats(android.os.Environment.getExternalStorageDirectory(),1000000,900000,900000);  Robolectric.setupContentProvider(Media.class,"media");Media.bad=-1;Robolectric.setupContentProvider(Lender.class,"lender");Lender.film=film;
+  for(int mode=1;mode<3;mode++){
+   jobs().clear();app.getSharedPreferences("local",0).edit().putInt("mode",mode).putBoolean("asked",true).remove("archive").commit();
+   Activity m=open(mode,1f);((android.widget.EditText)get(m,"input")).setText("https://t.me/c/2143119770/3595");find(m.getWindow().getDecorView(),"تحميل").performClick();idle();Assert.assertEquals(0,jobs().size());shot(m,"tg_private"+mode,true);Assert.assertNotNull(find(dialog(),"لا يراها إلا أعضاؤها"));m.finish();
+   Activity q=Robolectric.buildActivity(A,new Intent(app,A).putExtra("link","https://t.me/+AbCd")).setup().get();idle();Assert.assertNotNull(find(dialog(),"قناة خاصة"));find(dialog(),"حسنًا").performClick();idle();Assert.assertTrue(q.isFinishing());
+   Intent i=new Intent(app,K).setAction(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM,android.net.Uri.parse("content://lender/film"));
+   Activity a=Robolectric.buildActivity(K,i).setup().get();idle();shot(a,"tg_ask"+mode,true);find(dialog(),"جوال قريب").performClick();idle();Intent on=Shadows.shadowOf(a).getNextStartedActivity();Assert.assertTrue(on.getComponent().getClassName().endsWith(".Send"));Assert.assertEquals(Intent.ACTION_SEND,on.getAction());Assert.assertTrue(a.isFinishing());
+   a=Robolectric.buildActivity(K,i).setup().get();idle();find(dialog(),"احفظه في سحاب").performClick();idle();
+   for(int k=0;k<100&&find(dialog(),"افتحه")==null;k++){Thread.sleep(40);idle();}shot(a,"tg_kept"+mode,true);
+   org.json.JSONArray in=new org.json.JSONArray(app.getSharedPreferences("local",0).getString("archive","[]"));Assert.assertEquals(1,in.length());Assert.assertEquals(3000000,in.getJSONObject(0).getLong("size"));Assert.assertTrue(in.getJSONObject(0).getString("name").startsWith("فيلم الرحلة"));
+   find(dialog(),"افتحه").performClick();idle();Assert.assertTrue(Shadows.shadowOf(a).getNextStartedActivity().getComponent().getClassName().endsWith(".Watch"));Assert.assertTrue(a.isFinishing());
+   // what cannot be opened is said
+   a=Robolectric.buildActivity(K,new Intent(i).putExtra(Intent.EXTRA_STREAM,android.net.Uri.parse("content://nobody/film"))).setup().get();idle();find(dialog(),"احفظه في سحاب").performClick();for(int k=0;k<100&&find(dialog(),"لم يعطِ")==null;k++){Thread.sleep(40);idle();}Assert.assertNotNull(find(dialog(),"لم يعطِ"));a.finish();}
+  Object j=job("RUN","منشور",0,"","");set0(j,"url","https://t.me/c/1/2");Service s=Robolectric.buildService((Class<? extends Service>)Class.forName("app.sahab.video.Work")).get();net(app,1);java.lang.reflect.Method w=s.getClass().getDeclaredMethod("work",j.getClass());w.setAccessible(true);w.invoke(s,j);Assert.assertEquals("fail",get(j,"state"));Assert.assertEquals("tgc",get(j,"kind"));
+ }
+ public static class Lender extends ContentProvider{
+  static File film;public boolean onCreate(){return true;}public String getType(android.net.Uri u){return "video/mp4";}
+  public ParcelFileDescriptor openFile(android.net.Uri u,String m)throws FileNotFoundException{return ParcelFileDescriptor.open(film,ParcelFileDescriptor.MODE_READ_ONLY);}
+  public android.database.Cursor query(android.net.Uri u,String[] a,String b,String[] c,String d){android.database.MatrixCursor k=new android.database.MatrixCursor(new String[]{"_display_name","_size"});k.addRow(new Object[]{"فيلم الرحلة.mp4",film.length()});return k;}
+  public android.net.Uri insert(android.net.Uri u,ContentValues v){return null;}public int delete(android.net.Uri u,String a,String[] b){return 0;}public int update(android.net.Uri u,ContentValues v,String a,String[] b){return 0;}
+ }
  @Test public void moving()throws Exception{
   Application app=RuntimeEnvironment.getApplication();java.lang.reflect.Method note=method("Near","note");Class<?> T=Class.forName("app.sahab.video.Near$Thing");
   java.util.function.BiFunction<Integer,String,List<Object>> make=(n,type)->{List<Object> l=new ArrayList<>();try{for(int i=0;i<n;i++){java.lang.reflect.Constructor<?> k=T.getDeclaredConstructor();k.setAccessible(true);Object o=k.newInstance();set0(o,"name","سورة الملك بصوت القارئ كاملة من المسجد الأقصى");set0(o,"type",type);set0(o,"size",9L<<20);l.add(o);}}catch(Exception e){throw new RuntimeException(e);}return l;};

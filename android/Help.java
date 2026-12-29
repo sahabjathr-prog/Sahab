@@ -20,6 +20,7 @@ public class Help extends Look{
   {"cannot","ما الذي لا يحمّله سحاب؟","المحذوف، والمدفوع والمحمي، وما منعه صاحبه في بلدك، والبث المباشر قبل أن ينتهي."},
   {"wait","الموقع يقول «يجهّز الرابط»، ماذا أفعل؟","افتح الصفحة في متصفحك وانتظر حتى يجهز الرابط، ثم اضغط زر التحميل مطولًا وشارك رابطه إلى سحاب."},
   {"files","لماذا لا تظهر ملفات الصفحة؟","بعض الصفحات لا تُظهر ملفاتها إلا بعد الدخول أو الضغط على زر. افتحها في متصفحك، واضغط على الملف مطولًا، ثم شارك رابطه إلى سحاب."},
+  {"telegram","كيف أحمّل فيديو من تليجرام؟","من قناة عامة: انسخ رابط المنشور والصقه هنا. ومن غيرها، أو إن كان الفيديو كبيرًا: افتحه في تليجرام، ومن خياراته المس «مشاركة» واختر سحاب ثم «احفظه في سحاب». إن لم تجد المشاركة، فصاحب القناة منع حفظه، ولا يتجاوز سحاب ذلك."},
   {"words","لماذا لا أجد النص أو الترجمة؟","يأخذ سحاب النص الذي وضعه الموقع. إن لم يضع شيئًا فلا نص، وتستطيع إضافة ملف ترجمة من جوالك في المشغّل."},
   {"small","كيف أحصل على نسخة أصغر؟","اختر 480 أو 720 قبل التحميل. وإن حمّلته، فالمس ⋯ بجانبه في الأرشيف واختر «تصغير للإرسال».","افتح الأرشيف","page1"},
   {"fast","كيف أجعل التحميل أسرع؟","اختر «سريعة» أو «أسرع» من الإعدادات. يظهر الفرق مع الملفات الكبيرة، ولا يتجاوز سرعة الإنترنت عندك.","افتح الإعدادات","page3"},
@@ -37,7 +38,7 @@ public class Help extends Look{
   {"know","ماذا يعرف سحاب عني؟","لا شيء عنك. بلا حساب ولا إعلانات، وروابطك وملفاتك تبقى في جوالك. يعدّ الجوالات التي تستعمله مرة في اليوم، دون اسم ولا رقم، وتستطيع إيقاف ذلك من الإعدادات."}};
  /** Which answer belongs to a failure; null where the card has said all there is. */
  static String of(String kind){
-  switch(kind){case "login":case "files":case "words":case "space":return kind;case "gone":case "geo":case "drm":case "live":return "cannot";case "net":return "net";case "other":case "link":return "fail";default:return null;}
+  switch(kind){case "login":case "files":case "words":case "space":return kind;case "tg":case "tgc":case "tgn":return "telegram";case "gone":case "geo":case "drm":case "live":return "cannot";case "net":return "net";case "other":case "link":return "fail";default:return null;}
  }
  static Intent at(Context c,String key){return new Intent(c,Help.class).putExtra("at",key);}
  static final Object[][] CAN={{SHARE,"شارك الرابط إلى سحاب","من أي تطبيق، بزر المشاركة","كيف؟","?share"},{DOWN,"فيديو أو صوت أو نص أو ملفات","تختار قبل التحميل","جرّبه","page0"},{BELL,"تابِع قناة أو قائمة","يخبرك بالجديد","جرّبه","follow"},{LOOP,"كرّر أو قص أو صغّر","في المشغّل، بعد التحميل","جرّبه","page1"},{PHONE,"أرسل إلى جوال آخر","بلا إنترنت","جرّبه","page2"}};

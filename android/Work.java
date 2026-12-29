@@ -132,6 +132,7 @@ public class Work extends Service {
  /** False when the link is already in the list. */
  static boolean add(Context c,String url,String q){return add(c,url,q,"");}
  static boolean add(Context c,String url,String q,String when){
+  url=Engine.plain(url);
   load(c);know(c,url);
   for(Job j:jobs)if(j.url.equals(url)&&j.item==0&&j.state!=DONE){if((j.state==HOLD||j.state==WAIT&&!j.when.equals(when))&&j.q.equals(q)||j.state==FAIL){j.q=q;later(c,j,when);return true;}if(j.q.equals(q))return false;}
   for(Job j:jobs)if(j.state==DONE)jobs.remove(j);
@@ -324,7 +325,7 @@ public class Work extends Service {
      renewed=true;j.say("يحدّث محرك التحميل…");
      if(Engine.renew(this))continue;
     }
-    if(!j.looked&&!j.edit()&&!j.app()&&!j.file&&kind.matches("other|link|files|wait|login|words")&&Engine.online(this)){
+    if(!j.looked&&Engine.gram(j.url)==null&&!j.edit()&&!j.app()&&!j.file&&kind.matches("other|link|files|wait|login|words")&&Engine.online(this)){
      j.looked=true;j.first=kind;j.percent=0;j.say("يفتح الصفحة بمتصفح الجوال…");String was=j.detail;j.page=Browse.look(this,j);Browse.keep(j.url,j.page);if(j.cancelled){jobs.remove(j);Engine.wipe(dir(this,j));return;}
      if(j.paused){rest(this,j);return;}
      if(j.page!=null)continue;j.detail=was;
@@ -332,6 +333,7 @@ public class Work extends Service {
     // what the site itself said first is truer than what the browser's page lacks
     if(j.page!=null&&kind.matches("other|link|files|login"))kind=j.first;
     if(!j.edit()&&!j.app()&&!j.counted){j.counted=true;Tally.count(this,j.url,kind,j.detail);}
+    if(kind.matches("other|link|gone|login")&&"tg".equals(Engine.gram(j.url)))kind="tg";
     j.state=FAIL;j.kind=kind;j.why=Engine.why(kind);j.line="";tell(j);return;
    }
   }
@@ -353,6 +355,7 @@ public class Work extends Service {
   // the film is here already: its own sound, without the network. Not from TikTok: up to 5.4.1 its films could be saved with the music in place of their sound
   Uri film=j.sound()&&j.item==0&&!j.file&&!j.url.matches("(?i)https?://([\\w-]+\\.)*(tiktok|douyin)\\.com/.*")?saved(this,j.url):null;
   if(film!=null&&own(j,film,dir)){j.here=true;return;}
+  String gram=Engine.gram(j.url);if(gram!=null&&!gram.equals("tg"))throw new Engine.Fail(gram);
   JSONObject result=Engine.run(this,j,dir,new int[]{1,4,8}[Math.max(0,Math.min(2,prefs.getInt("speed",1)))]);
   String title=result.optString("title");if(!title.isEmpty()&&(!j.file||j.title.isEmpty()))j.title=title;
   JSONArray entries=result.optJSONArray("entries");

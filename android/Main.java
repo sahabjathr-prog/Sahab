@@ -663,6 +663,7 @@ public class Main extends Archive {
  void download(String when){
   List<String> all=Engine.links(input.getText());
   if(all.isEmpty()){hint("ضع الرابط أولًا.",true);return;}
+  Sheet no=all.size()==1?gram(all.get(0)):null;if(no!=null){no.show();return;}
   JSONObject o=all.size()==1?Work.have(this,all.get(0),quality(prefs)):null;
   if(o!=null){here(o,()->fetch(all,when)).show();return;}
   fetch(all,when);

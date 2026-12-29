@@ -12,7 +12,7 @@ public class Share extends Activity {
   java.util.List<String> all=Engine.links(getIntent().getStringExtra(Intent.EXTRA_TEXT));String link=all.isEmpty()?null:String.join(" ",all);
   boolean first=Build.VERSION.SDK_INT>=33&&!p.getBoolean("asked",false)&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0;
   if(link==null)Toast.makeText(this,"لم أجد رابطًا فيما شاركته.",Toast.LENGTH_LONG).show();
-  else if(p.getInt("now",0)==0||all.size()==1&&Work.have(this,all.get(0),Main.quality(p))!=null)startActivity(new Intent(this,Ask.class).putExtra("link",link).putExtra("have",p.getInt("now",0)==0?null:Main.quality(p)));
+  else if(p.getInt("now",0)==0||all.size()==1&&Engine.gram(all.get(0))!=null&&!"tg".equals(Engine.gram(all.get(0)))||all.size()==1&&Work.have(this,all.get(0),Main.quality(p))!=null)startActivity(new Intent(this,Ask.class).putExtra("link",link).putExtra("have",p.getInt("now",0)==0?null:Main.quality(p)));
   else if(first) // the app opens once, to ask for notifications
    startActivity(new Intent(this,Main.class).setAction("add").putExtra("link",link).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP));
   else go(this,link,Main.quality(p));

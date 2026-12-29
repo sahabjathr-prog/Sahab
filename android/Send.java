@@ -132,29 +132,32 @@ public class Send extends Look{
  }
  /** Another app's «share». */
  @SuppressWarnings("deprecation") void shared(){
-  Intent i=getIntent();String a=String.valueOf(i.getAction());if(!a.startsWith("android.intent.action.SEND"))return;Set<Uri> l=new LinkedHashSet<>();
+  if(!String.valueOf(getIntent().getAction()).startsWith("android.intent.action.SEND"))return;brief=true;take(given(getIntent()),false);
+ }
+ @SuppressWarnings("deprecation") static List<Uri> given(Intent i){
+  String a=String.valueOf(i.getAction());Set<Uri> l=new LinkedHashSet<>();
   try{if(a.endsWith("MULTIPLE")){ArrayList<Uri> m=i.getParcelableArrayListExtra(Intent.EXTRA_STREAM);if(m!=null)l.addAll(m);}else{Uri u=i.getParcelableExtra(Intent.EXTRA_STREAM);if(u!=null)l.add(u);}}catch(RuntimeException e){}
-  l.addAll(uris(i));l.remove(null);brief=true;take(new ArrayList<>(l),false);
+  l.addAll(uris(i));l.remove(null);return new ArrayList<>(l);
  }
  /** Gives back what was lent for the last time. */
  void letGo(){for(UriPermission p:new ArrayList<>(getContentResolver().getPersistedUriPermissions()))try{getContentResolver().releasePersistableUriPermission(p.getUri(),1);}catch(RuntimeException e){}}
  void take(List<Uri> l,boolean keep){
   new Thread(()->{
    List<Near.Thing> found=new ArrayList<>();int lost=0;
-   for(Uri u:l){Near.Thing t=null;try{if(keep)try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(RuntimeException e){}t=thing(u);}catch(Exception e){}if(t==null)lost++;else found.add(t);}
+   for(Uri u:l){Near.Thing t=null;try{if(keep)try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(RuntimeException e){}t=thing(this,u);}catch(Exception e){}if(t==null)lost++;else found.add(t);}
    int n=lost;runOnUiThread(()->{if(isDestroyed())return;Set<String> have=new HashSet<>();for(Near.Thing t:out)have.add(key(t));for(Near.Thing t:found){if(have.add(key(t)))out.add(t);on.add(key(t));}drawn="";draw();if(n>0)snack(n==1?"تعذّر فتح أحد الملفات.":"تعذّر فتح "+files(n)+".",null,null,null);});
   }).start();
  }
- Near.Thing thing(Uri u)throws java.io.IOException{
+ static Near.Thing thing(Context c0,Uri u)throws java.io.IOException{
   // never a file of Sahab's own, whoever asks
-  if(!"content".equals(u.getScheme())||String.valueOf(u.getAuthority()).startsWith(getPackageName()))return null;
-  Near.Thing t=new Near.Thing();t.uri=u;t.type=getContentResolver().getType(u);
-  try(android.database.Cursor c=getContentResolver().query(u,null,null,null,null)){if(c!=null&&c.moveToFirst()){int n=c.getColumnIndex("_display_name"),d=c.getColumnIndex("duration");if(n>=0&&c.getString(n)!=null)t.name=c.getString(n);if(d>=0)t.length=c.getLong(d)/1000;}}catch(RuntimeException e){}
+  if(!"content".equals(u.getScheme())||String.valueOf(u.getAuthority()).startsWith(c0.getPackageName()))return null;
+  Near.Thing t=new Near.Thing();t.uri=u;t.type=c0.getContentResolver().getType(u);
+  try(android.database.Cursor c=c0.getContentResolver().query(u,null,null,null,null)){if(c!=null&&c.moveToFirst()){int n=c.getColumnIndex("_display_name"),d=c.getColumnIndex("duration");if(n>=0&&c.getString(n)!=null)t.name=c.getString(n);if(d>=0)t.length=c.getLong(d)/1000;}}catch(RuntimeException e){}
   named(t);
-  try(ParcelFileDescriptor f=getContentResolver().openFileDescriptor(u,"r")){if(f==null)return null;t.size=f.getStatSize();}
+  try(ParcelFileDescriptor f=c0.getContentResolver().openFileDescriptor(u,"r")){if(f==null)return null;t.size=f.getStatSize();}
   if(t.size<=0){ // it comes as a stream: kept here for the way
-   java.io.File dir=Apps.shelf(this);dir.mkdirs();java.io.File f=java.io.File.createTempFile("in","",dir);
-   try(java.io.InputStream i=getContentResolver().openInputStream(u);java.io.OutputStream o=new java.io.FileOutputStream(f)){Apps.copy(i,o);}t.size=f.length();t.uri=Uri.fromFile(f);if(t.size==0){f.delete();return null;}
+   java.io.File dir=Apps.shelf(c0);dir.mkdirs();java.io.File f=java.io.File.createTempFile("in","",dir);
+   try(java.io.InputStream i=c0.getContentResolver().openInputStream(u);java.io.OutputStream o=new java.io.FileOutputStream(f)){Apps.copy(i,o);}t.size=f.length();t.uri=Uri.fromFile(f);if(t.size==0){f.delete();return null;}
   }
   return t;
  }

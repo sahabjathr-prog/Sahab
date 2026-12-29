@@ -8,7 +8,7 @@ import org.json.*;
 final class Tally{
  static final class Site{String name;int ok,no;String why="",detail="";int all(){return ok+no;}}
  /** Not the app's doing, so not counted: the network, the phone's room, and what the site itself no longer has or never had. */
- static final Set<String> OUT=new HashSet<>(Arrays.asList("net","space","wifi","lost","gone","geo","live","drm","words","mute","files","wait","small","edit","app","bad"));
+ static final Set<String> OUT=new HashSet<>(Arrays.asList("net","space","wifi","lost","gone","geo","live","drm","words","mute","files","wait","small","edit","app","bad","tg","tgc","tgn"));
  static String site(String url){
   String h=Uri.parse(url).getHost();if(h==null)return "";h=h.toLowerCase(Locale.ROOT);if(h.equals("youtu.be"))return "youtube.com";if(h.equals("fb.watch"))return "facebook.com";if(h.equals("x.com")||h.equals("t.co"))return "twitter.com";if(h.equals("pin.it"))return "pinterest.com";
   if(h.matches("[0-9.:\\[\\]a-f]+"))return h;

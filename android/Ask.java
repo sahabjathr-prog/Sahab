@@ -26,9 +26,12 @@ public class Ask extends Look{
  /** Notifications are asked for once, after the first choice. */
  boolean first;
  public void onRequestPermissionsResult(int q,String[] p,int[] r){super.onRequestPermissionsResult(q,p,r);finish();}
+ /** Telegram's private links end here: nothing is asked of them. */
+ boolean gone(){java.util.List<String> l=Engine.links(String.valueOf(getIntent().getStringExtra("link")));Sheet no=l.size()==1?gram(l.get(0)):null;if(no==null)return false;no.setOnDismissListener(d->finish());no.show();return true;}
  String when="";boolean turned;Peek peek;boolean closed;TextView[] tile=new TextView[4];int lit=-1;TextView name,line;Thumb pic;View wait;
  static final int[] icon={PLAY,NOTE,TEXT,PAGE};static final String[] what={"فيديو","صوت","نص","ملفات"};
  void render(){
+  if(gone())return;
   String link=String.valueOf(getIntent().getStringExtra("link"));java.util.List<String> all=Engine.links(link);Sheet s=new Sheet(all.size()>1?"ماذا تريد من الروابط؟":"ماذا تريد من الرابط؟");LinearLayout l=box(true);
   if(all.size()==1){
    LinearLayout top=box(true),w=box(false);pic=new Thumb(false);top.addView(pic,dp(88),dp(58));
@@ -63,7 +66,7 @@ public class Ask extends Look{
   if(closed||wait==null)return;
   if(o!=null&&o.optString("type").equals("name")){if(!o.optString("title").isEmpty())name.setText(o.optString("title"));if(o.optString("pic").startsWith("https://"))pic.web(o.optString("pic"));return;} // the rest is still on its way
   wait.setVisibility(View.INVISIBLE);if(o==null){line.setText("اختر ما تريد");return;}
-  if(o.has("fail")){String f=o.optString("fail");line.setText(f.matches("login|gone|geo|drm|live")?Engine.why(f):"اختر ما تريد");return;}
+  if(o.has("fail")){String f=o.optString("fail");line.setText(f.matches("login|gone|geo|drm|live|tg.?")?Engine.why(f):"اختر ما تريد");return;}
   String type=o.optString("type"),t=o.optString("title");int n=o.optInt("count");boolean heard=o.optBoolean("heard");long sec=(long)o.optDouble("length",0);int high=o.optInt("high");
   if(!t.isEmpty())name.setText(t);
   line.setText(type.equals("file")?"ملف"+(o.optLong("size")>0?"  ·  "+Engine.mb(o.optLong("size")):""):type.equals("page")?n>0?"صفحة  ·  "+Archive.files(n):"اختر ما تريد":type.equals("list")?(heard?"صوت":"قائمة")+"  ·  "+(o.optBoolean("more")?"أكثر من 100 مقطع":Archive.clips(n)):

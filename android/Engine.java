@@ -58,6 +58,9 @@ class Engine {
    case "small":return "هذا الحجم لا يكفي لطوله. اختر حجمًا أكبر أو قص منه مقطعًا.";
    case "lost":return "الملف لم يعد في الجوال.";
    case "link":return "لم أجد في هذا الرابط شيئًا يُحمَّل.";
+   case "tgc":return "قناة خاصة أو رابط دعوة، لا يراه إلا أعضاؤها داخل تليجرام. افتح الفيديو هناك، ومن خياراته شاركه إلى سحاب. إن لم تجد المشاركة، فصاحب القناة منع حفظه.";
+   case "tgn":return "هذا رابط القناة كلها. افتح فيها المنشور الذي تريده وانسخ رابطه هو.";
+   case "tg":return "لا يعرضه تليجرام خارج تطبيقه، لأنه كبير أو ممنوع الحفظ أو محذوف. افتحه في تليجرام، وإن وجدت المشاركة فشاركه إلى سحاب.";
    default:return "تعذّر جلب الفيديو من هذا الموقع.";
   }
  }
@@ -85,6 +88,13 @@ class Engine {
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?:youtu[.]be/|youtube[.]com/(?:watch[?](?:.*&)?v=|shorts/|embed/))([\\w-]{11})").matcher(url);
   return m.find()?"yt "+m.group(1):url.replaceFirst("^https?://(www[.]|m[.])?","").replaceFirst("[?](in|si|utm_).*$","");
  }
+ /** What a link of Telegram leads to: "tgc" only its members see it, "tgn" no single post, "tg" a post that anyone may open; else null. */
+ static String gram(String url){
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)https?://(?:www\\.)?(?:t|telegram)\\.(?:me|dog)(?:/([^?#]*))?(?:[?#].*)?").matcher(url);if(!m.matches())return null;
+  String p=m.group(1)==null?"":m.group(1);if(p.matches("(c|joinchat)/.*|\\+.*"))return "tgc";return p.matches("(s/)?\\w+(/\\d+){1,2}/?")?"tg":"tgn";
+ }
+ /** Its one address: without the page around it, and of a post within a topic the post. */
+ static String plain(String url){return "tg".equals(gram(url))?url.replaceFirst("(?i)^https?://[^/]+/(?:s/)?(\\w+)/(?:\\d+/)?(\\d+)","https://t.me/$1/$2"):url;}
  static String link(CharSequence text){
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("https?://[^\\s<>\"]+").matcher(text==null?"":text);
   return m.find()?m.group().replaceFirst("[،.,)]+$",""):null;

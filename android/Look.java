@@ -671,6 +671,12 @@ abstract class Look extends Activity {
   TextView t=label("يبدأ وحده ولو أغلقت سحاب، وقد يؤخره الجوال قليلًا.",14,secondary());t.setGravity(Gravity.CENTER);return s.view(t);
  }
  static String later(String when){return when.equals("wifi")?"يبدأ عند الواي فاي":"يبدأ الساعة 2:00 ليلًا";}
+ /** A link of Telegram that no one outside it can open: said at once, with what to do. Null for every other link. */
+ Sheet gram(String link){
+  String k=Engine.gram(link);if(k==null||k.equals("tg"))return null;
+  Sheet s=new Sheet(k.equals("tgc")?"قناة خاصة في تليجرام":"رابط قناة في تليجرام");TextView t=label(Engine.why(k).replaceFirst("^قناة خاصة أو رابط دعوة، لا يراه","لا يراها"),16,ink);t.setLineSpacing(0,1.25f);t.setPadding(dp(6),dp(6),dp(6),dp(14));
+  return s.view(t).buttons("افتح تليجرام",()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(RuntimeException e){}},"حسنًا");
+ }
  /** This link was saved before, and the file is still here. */
  Sheet here(org.json.JSONObject o,Runnable again){
   String name=o.optString("name"),type=o.optString("type");Uri uri=Uri.parse(o.optString("uri"));
