@@ -85,17 +85,18 @@ abstract class Look extends Activity {
    t.setMinHeight(dp(54));t.setPadding(dp(10),0,dp(10),0);t.setBackground(touch());t.setOnClickListener(v->{dismiss();run.run();});body.addView(t,-1,-2);return this;
   }
   /** yes may be null for a window that only closes. */
-  Sheet buttons(String yes,Runnable run,String no){
+  Sheet buttons(String yes,Runnable run,String no){return buttons(yes,run,no,null);}
+  Sheet buttons(String yes,Runnable run,String no,Runnable other){
    LinearLayout line=box(true);
    if(yes!=null)Look.this.add(line,button(yes,true,()->{dismiss();run.run();}),1);
-   Look.this.add(line,button(no,false,this::dismiss),1);
+   Look.this.add(line,button(no,false,()->{dismiss();if(other!=null)other.run();}),1);
    ((LinearLayout)((View)body.getParent()).getParent()).addView(line,-1,-2);return this;
   }
  }
  TextView label(String s,int size,int color){
   TextView t=new TextView(this);t.setTypeface(medium);t.setText(s);t.setTextColor(color);t.setTextSize(size);t.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);t.setPadding(dp(6),dp(5),dp(6),dp(5));return t;
  }
- static final int HOME=0,DOWN=1,BOX=2,TUNE=3,SUN=4,MOON=5,AUTO=6,BOLT=7,PLAY=8,SHARE=9,BIN=10,PEN=11,LINK=12,DOTS=13,CROSS=14,AGAIN=15,FLAG=16,OK=17,NOTE=18,PAGE=19,VOL=20,PAUSE=21,BACK=22,CC=23,TEXT=24,FULL=25,LOCK=26,FIND=27,COPY=28,FLOAT=29,EAR=30,SIZE=31,CAST=32,LOOP=33,SHOT=34,NEAR=35,PHONE=36,GET=37,NEXT=38,ADD=39,SMALL=40,CUT=41,FAST=42,REW=43,GRID=44,BELL=45,PUT=46;
+ static final int HOME=0,DOWN=1,BOX=2,TUNE=3,SUN=4,MOON=5,AUTO=6,BOLT=7,PLAY=8,SHARE=9,BIN=10,PEN=11,LINK=12,DOTS=13,CROSS=14,AGAIN=15,FLAG=16,OK=17,NOTE=18,PAGE=19,VOL=20,PAUSE=21,BACK=22,CC=23,TEXT=24,FULL=25,LOCK=26,FIND=27,COPY=28,FLOAT=29,EAR=30,SIZE=31,CAST=32,LOOP=33,SHOT=34,NEAR=35,PHONE=36,GET=37,NEXT=38,ADD=39,SMALL=40,CUT=41,FAST=42,REW=43,GRID=44,BELL=45,PUT=46,CLOCK=47;
  Drawable symbol(int id){return symbol(id,id<4?24:21,Color.WHITE);}
  Drawable symbol(int id,int dps,int color){
   int size=dp(dps);
@@ -129,6 +130,8 @@ abstract class Look extends Activity {
     c.drawLine(17,3,17,8,p);c.drawLine(14.5f,5.5f,19.5f,5.5f,p);break;
    case AUTO:
     c.drawCircle(12,12,8,p);p.setStyle(Paint.Style.FILL);c.drawArc(4,4,20,20,-90,180,true,p);break;
+   case CLOCK:
+    c.drawCircle(12,12,8.7f,p);path.moveTo(12,7);path.lineTo(12,12.2f);path.lineTo(15.6f,14.2f);c.drawPath(path,p);break;
    case BELL:
     path.moveTo(6,16.5f);path.lineTo(6,10.5f);path.cubicTo(6,2.8f,18,2.8f,18,10.5f);path.lineTo(18,16.5f);path.lineTo(19.5f,18.5f);path.lineTo(4.5f,18.5f);path.close();path.moveTo(10,21.4f);path.quadTo(12,22.6f,14,21.4f);path.moveTo(12,4.6f);path.lineTo(12,2.8f);c.drawPath(path,p);break;
    case BOLT:
@@ -653,7 +656,29 @@ abstract class Look extends Activity {
   if(c.get(Calendar.YEAR)==n.get(Calendar.YEAR)&&c.get(Calendar.DAY_OF_YEAR)==n.get(Calendar.DAY_OF_YEAR))return "أمس "+at;
   return c.get(Calendar.DAY_OF_MONTH)+" "+months[c.get(Calendar.MONTH)]+(c.get(Calendar.YEAR)==Calendar.getInstance().get(Calendar.YEAR)?"":" "+c.get(Calendar.YEAR));
  }
- boolean busy(){for(Work.Job j:Work.jobs)if(!j.app()&&(j.state==Work.RUN||j.state==Work.WAIT))return true;return false;}
+ boolean busy(){for(Work.Job j:Work.jobs)if(!j.app()&&(j.state==Work.RUN||Work.ready(j)))return true;return false;}
+ /** Two large buttons side by side: a sign, a word, and what it means; the first is the lit one. */
+ LinearLayout pair(int[] icon,String[] word,String[] more,int high,java.util.function.IntConsumer run){
+  LinearLayout l=box(true);
+  for(int k=0;k<2;k++){int n=k;boolean hot=k==0;LinearLayout b=box(false);b.setGravity(Gravity.CENTER);b.setBackground(metal(hot));b.setPadding(dp(4),dp(14),dp(4),dp(14));b.setMinimumHeight(dp(high));int col=hot?Color.WHITE:ink;
+   ImageView i=new ImageView(this);i.setImageDrawable(symbol(icon[k],34,col));b.addView(i,dp(40),dp(40));TextView t=label(word[k],17,col);t.setTypeface(bold);t.setGravity(Gravity.CENTER);b.addView(t,-2,-2);TextView d=label(more[k],13,hot?0xffffffff:secondary());d.setGravity(Gravity.CENTER);d.setPadding(0,0,0,0);b.addView(d,-1,-2);
+   b.setContentDescription(word[k]+"، "+more[k]);b.setOnClickListener(v->run.accept(n));add(l,b,1);b.getLayoutParams().height=-1;}
+  return l;
+ }
+ /** Not now: which moment is it to begin at? */
+ Sheet later(java.util.function.Consumer<String> take){
+  Sheet s=new Sheet("متى يُحمّل؟");s.view(pair(new int[]{NEAR,MOON},new String[]{"عند الواي فاي","الليلة"},new String[]{"حين يتصل جوالك","الساعة 2:00 ليلًا"},128,k->{s.dismiss();take.accept(k==0?"wifi":"night");}));
+  TextView t=label("يبدأ وحده ولو أغلقت سحاب، وقد يؤخره الجوال قليلًا.",14,secondary());t.setGravity(Gravity.CENTER);return s.view(t);
+ }
+ static String later(String when){return when.equals("wifi")?"يبدأ عند الواي فاي":"يبدأ الساعة 2:00 ليلًا";}
+ /** This link was saved before, and the file is still here. */
+ Sheet here(org.json.JSONObject o,Runnable again){
+  String name=o.optString("name"),type=o.optString("type");Uri uri=Uri.parse(o.optString("uri"));
+  Sheet s=new Sheet("هذا في أرشيفك");LinearLayout top=box(true),w=box(false);boolean plays=type.startsWith("video")||type.startsWith("audio");Thumb pic=new Thumb(plays);if(plays){pic.load(uri);pic.length(o.optLong("length"));}else{pic.pic.setImageDrawable(symbol(TEXT,26,Color.WHITE));pic.pic.setScaleType(ImageView.ScaleType.CENTER);}top.addView(pic,dp(88),dp(58));
+  TextView a=label(name,16,ink),b=label(when(o.optLong("time"))+"  ·  "+Engine.mb(o.optLong("size")),14,secondary());a.setTypeface(bold);a.setMaxLines(2);a.setEllipsize(android.text.TextUtils.TruncateAt.END);
+  for(TextView t:new TextView[]{a,b}){t.setPadding(dp(11),dp(2),dp(11),dp(2));w.addView(t,-1,-2);}w.setGravity(Gravity.CENTER_VERTICAL);w.setMinimumHeight(dp(72));top.addView(w,new LinearLayout.LayoutParams(0,-2,1));
+  return s.view(top).buttons("افتحه",()->{try{startActivity(Archive.show(this,uri,name,type,o.optString("url"),0,o.optLong("length")));}catch(RuntimeException e){}},"حمّله من جديد",again);
+ }
  /** The head of a page that is opened over another one. */
  LinearLayout top(String name){
   LinearLayout l=box(true);ImageView back=corner(BACK,"رجوع",this::onBackPressed);back.setImageDrawable(symbol(BACK,24,Color.WHITE));l.addView(back,dp(48),dp(48));

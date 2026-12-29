@@ -190,7 +190,7 @@ public class Send extends Look{
  void open(Intent i){ready=false;try{startActivity(i);}catch(RuntimeException e){try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}catch(RuntimeException x){}}}
  void find(){
   page.addView(top("إلى من؟"),-1,-2);Air a=new Air();page.addView(a,new LinearLayout.LayoutParams(-1,0,1));
-  page.addView(quiet("في الجوال الآخر: الأرشيف ثم «نقل» ثم «استلام»"),-1,-2);needs(page);
+  page.addView(quiet("في الجوال الآخر: افتح سحاب، ثم «النقل» ثم «استلام»"),-1,-2);needs(page);
   add(page,button(PHONE,"أو اكتب رقمه",false,this::type),0);
  }
  void type(){

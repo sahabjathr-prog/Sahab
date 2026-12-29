@@ -371,7 +371,7 @@ class Engine {
  }
  private static void info(Work.Job job,JSONObject j){
   if(!j.optString("title").isEmpty())job.title=j.optString("title");job.length=(long)j.optDouble("duration",0);job.say(job.line);
-  picture(job,j.optString("thumbnail"));
+  job.artist=j.optString("artist").replaceFirst(" - Topic$","");job.cover=j.optString("thumbnail");picture(job,job.cover);
  }
  static void picture(Work.Job job,String pic){
   if(pic.startsWith("https://"))new Thread(()->{Bitmap b=small(pic);if(b!=null){job.pic=b;Work.changed();}}).start();

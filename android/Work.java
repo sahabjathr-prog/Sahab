@@ -35,6 +35,10 @@ public class Work extends Service {
   /** What is taken away ("from-to,from-to"), or how long each piece of a series is; and all the pieces when they are saved. */
   String parts="";int each;List<Uri> pieces=new ArrayList<>();boolean series(){return each>0;}
   boolean edit(){return "edit".equals(q);}
+  /** Put off: "wifi", or "night" with the moment it may begin. */
+  String when="";long at;
+  /** Who it is by, and its picture on the net: for the sound's own tags. */
+  String artist="",cover="";
   volatile boolean cancelled,paused;java.lang.Process process;
   /** Told to end, for good or for now. */
   boolean ends(){return cancelled||paused;}
@@ -61,7 +65,9 @@ public class Work extends Service {
  static void changed(){main.post(()->{if(Early.job!=null)Early.check(Play.app());if(screen!=null)screen.run();if(second!=null)second.run();});}
 
  // ---- the list
+ private static Context app;
  static synchronized void load(Context c){
+  app=c.getApplicationContext();
   if(loaded)return;loaded=true;
   try{
    JSONArray a=new JSONArray(c.getSharedPreferences("local",0).getString("queue","[]"));
@@ -69,8 +75,8 @@ public class Work extends Service {
     JSONObject o=a.getJSONObject(i);Job j=new Job();
     j.id=o.getString("id");j.url=o.getString("url");j.q=o.getString("q");j.title=o.optString("title");
     j.kind=o.optString("kind");j.item=o.optInt("item");j.file=o.optBoolean("file");j.choice=o.optJSONArray("choice");j.lang=o.optString("lang");j.form=o.optString("form");j.list=o.optString("list");j.listed=o.optString("listed");j.place=o.optInt("place");j.length=o.optLong("length");
-    j.pick=o.optString("pick");j.quiet=o.optBoolean("quiet");if(o.has("src")){j.src=Uri.parse(o.optString("src"));j.from=o.optInt("from");j.to=o.optInt("to");j.limit=o.optLong("limit");j.send=o.optBoolean("send");j.key=o.optString("key");j.parts=o.optString("parts");j.each=o.optInt("each");}
-    boolean held=HOLD.equals(o.optString("state"));if(held){j.percent=o.optInt("percent");j.line=o.optString("line");}
+    j.when=o.optString("when");j.at=o.optLong("at");j.pick=o.optString("pick");j.quiet=o.optBoolean("quiet");if(o.has("src")){j.src=Uri.parse(o.optString("src"));j.from=o.optInt("from");j.to=o.optInt("to");j.limit=o.optLong("limit");j.send=o.optBoolean("send");j.key=o.optString("key");j.parts=o.optString("parts");j.each=o.optInt("each");}
+    boolean held=HOLD.equals(o.optString("state"));if(held||!j.when.isEmpty()){j.percent=o.optInt("percent");j.line=o.optString("line");}
     j.state=held?HOLD:FAIL.equals(o.optString("state"))?FAIL:j.choice!=null?ASK:WAIT;j.why=Engine.why(j.kind);j.counted=j.state==FAIL;
     jobs.add(j);
    }
@@ -82,15 +88,41 @@ public class Work extends Service {
  }
  static synchronized void keep(Context c){
   JSONArray a=new JSONArray();
-  try{for(Job j:jobs)if(j.state!=DONE)a.put(new JSONObject().put("id",j.id).put("url",j.url).put("q",j.q).put("title",j.title).put("kind",j.kind).put("state",j.state).put("item",j.item).put("file",j.file).put("length",j.length).put("choice",j.choice).put("lang",j.lang).put("form",j.form).put("list",j.list).put("listed",j.listed).put("place",j.place).put("quiet",j.quiet?true:null).put("src",j.src==null?null:j.src.toString()).put("from",j.from).put("to",j.to).put("limit",j.limit).put("send",j.send).put("key",j.key).put("parts",j.parts).put("each",j.each).put("pick",j.pick).put("percent",j.state==HOLD?j.percent:null).put("line",j.state==HOLD?j.line:null));}catch(JSONException ignored){}
+  try{for(Job j:jobs)if(j.state!=DONE)a.put(new JSONObject().put("id",j.id).put("url",j.url).put("q",j.q).put("title",j.title).put("kind",j.kind).put("state",j.state).put("item",j.item).put("file",j.file).put("length",j.length).put("choice",j.choice).put("lang",j.lang).put("form",j.form).put("list",j.list).put("listed",j.listed).put("place",j.place).put("quiet",j.quiet?true:null).put("src",j.src==null?null:j.src.toString()).put("from",j.from).put("to",j.to).put("limit",j.limit).put("send",j.send).put("key",j.key).put("parts",j.parts).put("each",j.each).put("pick",j.pick).put("when",j.when.isEmpty()?null:j.when).put("at",j.at==0?null:j.at).put("percent",j.state==HOLD||!j.when.isEmpty()?j.percent:null).put("line",j.state==HOLD?j.line:null));}catch(JSONException ignored){}
   c.getSharedPreferences("local",0).edit().putString("queue",a.toString()).commit();
  }
  static Job find(String id){for(Job j:jobs)if(j.id.equals(id))return j;return null;}
  static File dir(Context c,Job j){return new File(c.getFilesDir(),"jobs/"+j.id);}
- static boolean pending(){for(Job j:jobs)if(j.state==WAIT)return true;return false;}
+ static boolean pending(){for(Job j:jobs)if(ready(j))return true;return false;}
+ /** It waits, and nothing holds it back any more. */
+ static boolean ready(Job j){return j.state==WAIT&&(j.when.isEmpty()||(j.when.equals("wifi")?app!=null&&Follow.wifi(app):System.currentTimeMillis()>=j.at));}
+ /** Puts one off until then, also when it has begun; "" = now. */
+ static void later(Context c,Job j,String when){
+  j.when=when;j.at=when.equals("night")?night(System.currentTimeMillis()):0;
+  if(j.state==RUN){if(!when.isEmpty())pause(c,j);return;}
+  if(j.state==HOLD||j.state==FAIL){int p=j.percent;retry(c,j);j.percent=p;}
+  keep(c);Later.plan(c);changed();go(c);
+ }
+ /** The next two o'clock in the night. */
+ static long night(long now){Calendar d=Calendar.getInstance();d.setTimeInMillis(now);d.set(Calendar.HOUR_OF_DAY,2);d.set(Calendar.MINUTE,0);d.set(Calendar.SECOND,0);d.set(Calendar.MILLISECOND,0);if(d.getTimeInMillis()<=now)d.add(Calendar.DAY_OF_YEAR,1);return d.getTimeInMillis();}
+ /** Paused, or put off while it ran. */
+ private static void rest(Context c,Job j){if(j.when.isEmpty()){j.state=HOLD;j.line=j.held;}else{j.paused=false;j.state=WAIT;j.line="";}keep(c);Later.plan(c);}
+ /** What the archive has of this link in the kind that is wanted, when the file is still in the phone. */
+ static JSONObject have(Context c,String url,String q){
+  if(q.equals("files"))return null;String same=Engine.same(url);
+  try{
+   JSONArray a=new JSONArray(c.getSharedPreferences("local",0).getString("archive","[]"));
+   for(int i=a.length()-1;i>=0;i--){
+    JSONObject o=a.getJSONObject(i);if(o.optString("url").isEmpty()||o.optInt("item")!=0||o.optBoolean("file")||!Engine.same(o.optString("url")).equals(same))continue;
+    Uri u=Uri.parse(o.optString("uri"));String t=c.getContentResolver().getType(u);if(t==null||!(q.equals("text")?t.matches("text/plain|application/x-subrip"):t.startsWith(q.equals("audio")?"audio":"video")))continue;
+    try(ParcelFileDescriptor f=c.getContentResolver().openFileDescriptor(u,"r")){if(f!=null)return new JSONObject(o.toString()).put("type",t);}catch(Exception ignored){}
+   }
+  }catch(Exception ignored){}
+  return null;
+ }
  /** A link waits: the app's own update is never in its way. */
  static boolean link(){return waiting()>0;}
- static int waiting(){int n=0;for(Job j:jobs)if(j.state==WAIT&&!j.app())n++;return n;}
+ static int waiting(){int n=0;for(Job j:jobs)if(ready(j)&&!j.app())n++;return n;}
  /** The last links that were given to Sahab, as numbers only, so that the clipboard does not offer them again. */
  static boolean known(Context c,String url){return (" "+c.getSharedPreferences("local",0).getString("links","")+" ").contains(" "+Engine.same(url).hashCode()+" ");}
  private static void know(Context c,String url){
@@ -98,12 +130,13 @@ public class Work extends Service {
   p.edit().putString("links",String.join(" ",l.subList(Math.max(0,l.size()-30),l.size())).trim()).apply();
  }
  /** False when the link is already in the list. */
- static boolean add(Context c,String url,String q){
+ static boolean add(Context c,String url,String q){return add(c,url,q,"");}
+ static boolean add(Context c,String url,String q,String when){
   load(c);know(c,url);
-  for(Job j:jobs)if(j.url.equals(url)&&j.item==0&&j.state!=DONE){if(j.state==HOLD&&j.q.equals(q)){resume(c,j);return true;}if(j.state==FAIL){j.q=q;retry(c,j);return true;}if(j.q.equals(q))return false;}
+  for(Job j:jobs)if(j.url.equals(url)&&j.item==0&&j.state!=DONE){if((j.state==HOLD||j.state==WAIT&&!j.when.equals(when))&&j.q.equals(q)||j.state==FAIL){j.q=q;later(c,j,when);return true;}if(j.q.equals(q))return false;}
   for(Job j:jobs)if(j.state==DONE)jobs.remove(j);
   Job j=fresh();j.url=url;j.q=q;
-  jobs.add(j);keep(c);changed();go(c);return true;
+  jobs.add(j);if(when.isEmpty()){keep(c);changed();go(c);}else later(c,j,when);return true;
  }
  /** The language and the form were chosen. */
  static void words(Context c,Job j,String lang,String form){j.lang=lang;j.form=form;j.choice=null;retry(c,j);}
@@ -147,7 +180,7 @@ public class Work extends Service {
   for(Job x:jobs)if(x.state==DONE)jobs.remove(x);
   jobs.addAll(all);jobs.remove(list);keep(c);changed();go(c);
  }
- static void drop(Context c){for(Job j:jobs)if(j.state==WAIT&&!j.app()){jobs.remove(j);Engine.wipe(dir(c,j));}keep(c);changed();}
+ static void drop(Context c){for(Job j:jobs)if(ready(j)&&!j.app()){jobs.remove(j);Engine.wipe(dir(c,j));}keep(c);changed();}
  /** What a list still has that is not in the archive. */
  static List<JSONObject> news(Context c,Job list){
   Set<String> have=new HashSet<>();List<JSONObject> out=new ArrayList<>();
@@ -176,7 +209,7 @@ public class Work extends Service {
   java.lang.Process p;synchronized(j){if(!holds(j))return;j.paused=true;p=j.process;}
   if(!j.line.matches("[\\d.].*"))j.held="";else j.held=j.line;j.say("يتوقف…");end(p);
  }
- static void resume(Context c,Job j){if(j.state!=HOLD)return;int p=j.percent;retry(c,j);j.percent=p;}
+ static void resume(Context c,Job j){if(j.state!=HOLD)return;j.when="";int p=j.percent;retry(c,j);j.percent=p;}
  static void cancel(Context c,Job j){
   if(j.state==RUN){
    java.lang.Process p;
@@ -249,7 +282,7 @@ public class Work extends Service {
   wake.acquire(6*3600000L);
   try{
    while(!over){
-    Job next=null;for(Job j:jobs)if(j.state==WAIT&&(next==null||next.app())){next=j;if(!j.app())break;} // links before the update
+    Job next=null;for(Job j:jobs)if(ready(j)&&(next==null||next.app())){next=j;if(!j.app())break;} // links before the update
     if(next==null)break;
     now=next;next.state=RUN;next.line="يجهّز التحميل…";keep(this);changed();
     work(next);
@@ -278,13 +311,14 @@ public class Work extends Service {
    }
    catch(Throwable e){
     if(over||e instanceof Engine.Aside){j.state=WAIT;j.line="";return;}
-    if(j.paused&&!j.cancelled){j.state=HOLD;j.line=j.held;keep(this);return;}
+    if(j.paused&&!j.cancelled){rest(this,j);return;}
     if(j.cancelled||e instanceof Engine.Cancelled){jobs.remove(j);Engine.wipe(dir(this,j));return;}
     String kind=Engine.kind(this,e);
     if(j.app()&&kind.equals("other"))kind=e instanceof java.net.SocketException||e instanceof java.net.SocketTimeoutException||e instanceof java.net.UnknownHostException||e instanceof EOFException||e instanceof java.net.ProtocolException?"net":"app";
     j.detail=e instanceof Engine.Fail?((Engine.Fail)e).said:String.valueOf(e);
+    if(kind.equals("net")&&j.when.equals("wifi")&&!Follow.wifi(this)){j.state=WAIT;j.line="";keep(this);Later.plan(this);return;} // it goes on with the Wi-Fi
     if(kind.equals("net")&&!j.edit()&&++tries<=5&&back(j,tries))continue;
-    if(j.paused&&!j.cancelled){j.state=HOLD;j.line=j.held;return;}
+    if(j.paused&&!j.cancelled){rest(this,j);return;}
     if(j.cancelled){jobs.remove(j);Engine.wipe(dir(this,j));return;}
     if((kind.equals("other")||kind.equals("link"))&&!renewed&&!j.edit()){
      renewed=true;j.say("يحدّث محرك التحميل…");
@@ -292,7 +326,7 @@ public class Work extends Service {
     }
     if(!j.looked&&!j.edit()&&!j.app()&&!j.file&&kind.matches("other|link|files|wait|login|words")&&Engine.online(this)){
      j.looked=true;j.first=kind;j.percent=0;j.say("يفتح الصفحة بمتصفح الجوال…");String was=j.detail;j.page=Browse.look(this,j);Browse.keep(j.url,j.page);if(j.cancelled){jobs.remove(j);Engine.wipe(dir(this,j));return;}
-     if(j.paused){j.state=HOLD;j.line=j.held;return;}
+     if(j.paused){rest(this,j);return;}
      if(j.page!=null)continue;j.detail=was;
     }
     // what the site itself said first is truer than what the browser's page lacks
@@ -374,6 +408,7 @@ public class Work extends Service {
  }
  /** Into the phone's own folders and the archive. */
  void store(Job j,File video,File dir)throws Exception{
+  if(j.type.startsWith("audio")&&!j.file)video=Edit.tag(this,j,video);
   JSONObject entry=put(j,video);group(this,entry);record(this,entry);String at=entry.getString("uri");
   if(j.edit()){if(j.parts.isEmpty())Words.part(this,j.key,j.item,at,j.from,j.to);else Words.without(this,j.key,j.item,at,Edit.rest(Edit.parts(j.parts),Integer.MAX_VALUE));}
   done(j,dir,Uri.parse(at),entry.getString("name"));

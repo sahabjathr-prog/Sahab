@@ -190,6 +190,31 @@ final class Edit{
   catch(FileNotFoundException|SecurityException e){throw new Engine.Fail("lost");}
   return f.getPath();
  }
+ /** Gives a sound its name, its maker and its picture, as music apps show them; nothing of the sound itself changes. What has a name
+  of its own keeps it, and when anything goes wrong the file stays as it was. */
+ static File tag(Context c,Work.Job j,File f)throws Exception{return tag(c,j,f,Engine.runtime(c,j),c.getApplicationInfo().nativeLibraryDir);}
+ static File tag(Context c,Work.Job j,File f,File home,String bin)throws Exception{
+  if(!f.getName().matches(".*[.](m4a|mp3)"))return f;File dir=f.getParentFile(),cover=new File(dir,"cover.jpg"),meta=new File(dir,"names.txt"),out=new File(dir,"named."+f.getName().substring(f.getName().lastIndexOf('.')+1));
+  try{
+   StringBuilder said=new StringBuilder();ffmpeg(home,bin,dir,j,Arrays.asList("-i",f.getPath()),l->said.append(l).append('\n'));
+   if(java.util.regex.Pattern.compile("(?m)^\\s+title\\s*: \\S").matcher(said).find())return f;
+   String by=j.artist;android.graphics.Bitmap b=null;
+   if(j.cover.startsWith("https://"))try{byte[] d=Engine.get(j.cover,8<<20);b=android.graphics.BitmapFactory.decodeByteArray(d,0,d.length);}catch(Exception e){}
+   if(j.src!=null)try(android.media.MediaMetadataRetriever m=new android.media.MediaMetadataRetriever()){
+    m.setDataSource(c,j.src);if(by.isEmpty()&&m.extractMetadata(2)!=null)by=m.extractMetadata(2);byte[] d=b==null?m.getEmbeddedPicture():null;if(d!=null)b=android.graphics.BitmapFactory.decodeByteArray(d,0,d.length);
+    if(b==null&&m.extractMetadata(17)!=null)b=m.getScaledFrameAtTime(1000000,2,720,720);
+   }catch(Exception e){}
+   if(b==null)b=j.pic;
+   if(b!=null){int most=Math.max(b.getWidth(),b.getHeight());if(most>1000)b=android.graphics.Bitmap.createScaledBitmap(b,Math.max(1,b.getWidth()*1000/most),Math.max(1,b.getHeight()*1000/most),true);try(OutputStream o=new FileOutputStream(cover)){b.compress(android.graphics.Bitmap.CompressFormat.JPEG,88,o);}}
+   java.nio.file.Files.write(meta.toPath(),(";FFMETADATA1\ntitle="+plain(j.title)+"\n"+(by.isEmpty()?"":"artist="+plain(by)+"\n")).getBytes("UTF-8"));
+   List<String> a=new ArrayList<>(Arrays.asList("-y","-loglevel","error","-i",f.getPath(),"-f","ffmetadata","-i",meta.getPath()));if(b!=null)Collections.addAll(a,"-i",cover.getPath());Collections.addAll(a,"-map","0:a:0");if(b!=null)Collections.addAll(a,"-map","2:v:0","-disposition:v:0","attached_pic");
+   Collections.addAll(a,"-c","copy","-id3v2_version","3","-map_metadata","1","-movflags","+faststart",out.getPath());
+   if(ffmpeg(home,bin,dir,j,a,l->{})!=0||out.length()<f.length()*9/10)return f;
+   if(!f.delete()||!out.renameTo(f))return out.exists()?out:f;return f;
+  }catch(Engine.Cancelled e){throw e;}catch(Exception e){return f;}
+  finally{cover.delete();meta.delete();}
+ }
+ private static String plain(String s){return s.replaceAll("[\\r\\n]+"," ").replaceAll("([=;#\\\\])","\\\\$1");}
  static int ffmpeg(File home,String bin,File dir,Work.Job j,List<String> a,java.util.function.Consumer<String> line)throws Exception{
   List<String> all=new ArrayList<>(Arrays.asList(bin+"/libffmpeg.so","-hide_banner","-nostdin"));all.addAll(a);
   ProcessBuilder pb=new ProcessBuilder(all);pb.directory(dir);pb.redirectErrorStream(true);

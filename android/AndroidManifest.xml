@@ -31,6 +31,8 @@
 <provider android:name=".Main$UpdateFile" android:authorities="app.sahab.video.updates" android:exported="false" android:grantUriPermissions="true"/>
 <service android:name=".Work" android:exported="false" android:foregroundServiceType="dataSync"/>
 <service android:name=".Fresh" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
+<service android:name=".Later" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
+<service android:name=".Quick" android:exported="true" android:label="سحاب" android:icon="@drawable/tile" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
 <service android:name=".Play" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
 <activity android:configChanges="uiMode|orientation|screenSize|smallestScreenSize|screenLayout" android:name=".Watch" android:exported="false" android:launchMode="singleTask" android:supportsPictureInPicture="true" android:resizeableActivity="true"/>
 <service android:name=".Near" android:exported="false" android:foregroundServiceType="dataSync"/>

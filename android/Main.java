@@ -17,7 +17,7 @@ import org.json.*;
 
 public class Main extends Archive {
  int page;
- LinearLayout root,home,list;
+ LinearLayout root,home,list,carry;
  Bar nav;
  // One head for all pages: the word stands in the middle and the look button at the side, and neither moves. Only on the
  // home page is the word large.
@@ -29,8 +29,8 @@ public class Main extends Archive {
  TextView section,hint;
  EditText input;
  ScrollView scroll;
- static final String[] tabs={"الرئيسية","الأرشيف","الإعدادات"};
- static final int[] tabIcons={0,2,3};
+ static final String[] tabs={"الرئيسية","الأرشيف","النقل","الإعدادات"};
+ static final int[] tabIcons={HOME,BOX,NEAR,TUNE};
  static final String[] qualities={"best","1080","720","480"};
  /** What is wanted of a link: the video in a quality, only its sound, only its words, or the files of a page. */
  static final String[] kinds={"video","audio","text","files"};
@@ -72,7 +72,7 @@ public class Main extends Archive {
    go=android.animation.ValueAnimator.ofFloat(at,k);go.setDuration(320);go.setInterpolator(new android.view.animation.PathInterpolator(.22f,.8f,.27f,1));
    go.addUpdateListener(a->{at=(float)a.getAnimatedValue();onLayout(true,0,0,0,0);invalidate();});go.start();
   }
-  boolean dot;void dot(boolean on){if(on!=dot){dot=on;getChildAt(2).setContentDescription(tabs[2]+(on?"، يتوفر تحديث":""));invalidate();}}
+  boolean dot;void dot(boolean on){if(on!=dot){dot=on;getChildAt(3).setContentDescription(tabs[3]+(on?"، يتوفر تحديث":""));invalidate();}}
   void progress(int p){if(p!=progress){progress=p;invalidate();}}
   protected void onDraw(Canvas c){
    int k=(int)at;float f=at-k,l=edge(k+1)*(1-f)+(k+1<tabs.length?edge(k+2)*f:0),r=edge(k)*(1-f)+(k+1<tabs.length?edge(k+1)*f:0);
@@ -86,7 +86,7 @@ public class Main extends Archive {
      float rr=dp(17),cx=x-s/2f;ring.setColor(color);ring.setAlpha(60);c.drawCircle(cx,mid,rr,ring);
      ring.setColor(on>.5f?Color.WHITE:accent);c.drawArc(cx-rr,mid-rr,cx+rr,mid+rr,-90,Math.max(8,3.6f*progress),false,ring);
     }
-    if(i==2&&dot){Paint d=new Paint(1);d.setColor(on>.5f?Color.WHITE:accent);c.drawCircle(x-dp(1),mid-dp(9),dp(4),d);}
+    if(i==3&&dot){Paint d=new Paint(1);d.setColor(on>.5f?Color.WHITE:accent);c.drawCircle(x-dp(1),mid-dp(9),dp(4),d);}
     if(on>0){
      // with the ring the name keeps clear of it
      float from=x-s-dp(8)-(i==0&&progress>=0?dp(4):0);
@@ -102,15 +102,30 @@ public class Main extends Archive {
  void select(int n,boolean go){
   hideSnack();if(n!=1||go){stop();stop();}
   nav.move(n);page=n;
-  home.setVisibility(n==0?0:8);history.setVisibility(n==1?0:8);settings.setVisibility(n==2?0:8);
+  home.setVisibility(n==0?0:8);history.setVisibility(n==1?0:8);carry.setVisibility(n==2?0:8);settings.setVisibility(n==3?0:8);if(n==2)moves();
   if(n>0)section.setText(tabs[n]);
   if(shrink!=null)shrink.cancel();float to=n==0?0:1;
   if(!go||!fx||small==to)head(to);
   else{shrink=android.animation.ValueAnimator.ofFloat(small,to);shrink.setDuration(260);shrink.setInterpolator(new android.view.animation.DecelerateInterpolator());shrink.addUpdateListener(a->head((float)a.getAnimatedValue()));shrink.start();}
   if(!go)return;
   scroll.scrollTo(0,0);
-  View body=n==0?home:n==1?history:settings;
+  View body=n==0?home:n==1?history:n==2?carry:settings;
   if(fx){body.setAlpha(.45f);body.animate().alpha(1).setDuration(230).start();}
+ }
+ // ---- from one phone to another
+ String moved="";
+ void moves(){
+  JSONArray a=Near.past(this);String now=a.toString()+Calendar.getInstance().get(Calendar.DAY_OF_YEAR);if(now.equals(moved))return;moved=now;carry.removeAllViews();
+  add(carry,pair(new int[]{PUT,GET},new String[]{"إرسال","استلام"},new String[]{"أي شيء من جوالك","من جوال قريب"},150,k->startActivity(k==0?Send.of(this,null):Send.get(this))),0);
+  if(a.length()==0){TextView t=label("بلا إنترنت، مباشرة بين الجوالين.\nفي الجوال الآخر افتح سحاب والمس «النقل».",15,night?0xffe4eefa:Color.WHITE);t.setLineSpacing(0,1.25f);t.setGravity(Gravity.CENTER);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(22);carry.addView(t,p);return;}
+  TextView h=label("آخر ما نُقل",17,night?orange:Color.WHITE);h.setTypeface(bold);LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(-1,-2);q.topMargin=dp(12);carry.addView(h,q);
+  for(int i=a.length()-1;i>=0;i--){
+   JSONObject o=a.optJSONObject(i);if(o==null)continue;boolean out=o.optBoolean("out");int n=o.optInt("n");String who=o.optString("who"),what=n==1?o.optString("name"):o.optBoolean("pics")?n==2?"صورتان":n<=10?n+" صور":n+" صورة":files(n);
+   LinearLayout c=box(true);panel(c);c.setPadding(dp(12),dp(10),dp(12),dp(10));ImageView s=new ImageView(this);s.setImageDrawable(symbol(out?PUT:GET,22,out?orange:night?0xff7fc0ff:0xff1c6fc0));s.setScaleType(ImageView.ScaleType.CENTER);s.setBackground(metal(false));c.addView(s,dp(46),dp(46));
+   LinearLayout w=box(false);TextView x=label((out?"إلى ":"من ")+(who.isEmpty()?"جوال قريب":who),16,ink),y=label(what,14,secondary()),z=label("  ·  "+Engine.mb(o.optLong("size")),14,secondary());x.setTypeface(bold);x.setPadding(dp(4),0,dp(12),0);w.addView(x,-1,-2);
+   LinearLayout under=box(true);under.setPadding(0,0,dp(12),0);y.setPadding(0,dp(2),0,dp(2));z.setPadding(0,dp(2),0,dp(2));for(TextView t:new TextView[]{x,y}){t.setMaxLines(1);t.setEllipsize(android.text.TextUtils.TruncateAt.END);}under.addView(y,-2,-2);under.addView(z,-2,-2);w.addView(under,-1,-2);c.addView(w,new LinearLayout.LayoutParams(0,-2,1));
+   TextView d=label(when(o.optLong("time")).replaceFirst(" \\d+:.*",""),13,secondary());z.setMaxLines(1);z.measure(0,0);d.measure(0,0);y.setMaxWidth(Math.max(dp(40),getResources().getDisplayMetrics().widthPixels-dp(150)-z.getMeasuredWidth()-d.getMeasuredWidth()));c.addView(d,-2,-2);add(carry,c,0);
+  }
  }
  static final Uri packageUri=Uri.parse("content://app.sahab.video.updates/Sahab.apk");
  static final String mime="application/vnd.android.package-archive";
@@ -154,7 +169,7 @@ public class Main extends Archive {
    runOnUiThread(()->{
     updating=false;news=text;if(isFinishing()||isDestroyed())return;
     updates();
-    if(!manual&&j!=null&&newer()!=null&&page!=2)snack("يتوفر سحاب "+j.optString("versionName"),"عرض",()->{select(2);scroll.post(()->scroll.requestChildFocus(updateBox,updateBox));},null);
+    if(!manual&&j!=null&&newer()!=null&&page!=3)snack("يتوفر سحاب "+j.optString("versionName"),"عرض",()->{select(3);scroll.post(()->scroll.requestChildFocus(updateBox,updateBox));},null);
    });
   }).start();
  }
@@ -228,6 +243,7 @@ public class Main extends Archive {
  public void onBackPressed(){if(page==1&&back())return;if(page!=0)select(0);else super.onBackPressed();}
  // ---- the downloads on the home page
  class Card{
+  ImageView put;
   Work.Job job;View hold;TextView name,line,percent,early;ProgressBar bar;Thumb pic;
   LinearLayout view(Work.Job j){
    job=j;LinearLayout card=box(false);panel(card);card.setPadding(dp(12),dp(12),dp(12),dp(12));
@@ -246,6 +262,7 @@ public class Main extends Archive {
    if(done)top.addView(corner(SHARE,j.series()?"شارك الكل":"مشاركة",()->{
     if(!j.series()){share(j.uri,j.title,j.type);return;}
     List<Film> l=new ArrayList<>();for(Uri u:j.pieces){Film f=new Film();f.uri=u;f.name=j.title;f.type=j.type;f.url="";l.add(f);}share(l);}),dp(46),dp(48));
+   if((j.state==Work.RUN||j.state==Work.HOLD||j.state==Work.WAIT)&&!j.edit()){put=corner(CLOCK,"تأجيل",()->Main.this.later(w->Work.later(Main.this,j,w)).show());top.addView(put,dp(46),dp(48));}
    top.addView(corner(CROSS,done?"إخفاء البطاقة، ويبقى الملف في الأرشيف":j.state==Work.RUN||j.state==Work.HOLD?"إلغاء":"إزالة من القائمة",()->Work.cancel(Main.this,j)),dp(48),dp(48));
    card.addView(top);
    if(j.state==Work.ASK&&Follow.can(j)){
@@ -265,7 +282,8 @@ public class Main extends Archive {
      if(Early.more(j)&&!Follow.wifi(Main.this))snack("تُعرض نسخة أخف، وتستهلك من بياناتك فوق التحميل.","شاهد",go,null);else go.run();});early.setVisibility(8);add(foot,early,16);
     hold=j.state==Work.HOLD?tap(DOWN,"أكمل التحميل",true,()->Work.resume(Main.this,j)):tap(PAUSE,"إيقاف مؤقت",false,()->Work.pause(Main.this,j));
     LinearLayout.LayoutParams h=new LinearLayout.LayoutParams(dp(60),dp(50));h.setMargins(dp(4),dp(5),dp(3),dp(5));foot.addView(hold,h);
-   }else if(j.state==Work.FAIL){
+   }else if(j.state==Work.WAIT&&!Work.ready(j))add(foot,button(DOWN,"ابدأ الآن",false,()->Work.later(Main.this,j,"")),1);
+   else if(j.state==Work.FAIL){
     boolean site=!j.edit()&&Sites.can(j.url),asks=site&&"login".equals(j.kind),maybe=site&&!asks&&Sites.known(Sites.site(j.url))!=null&&j.kind.matches("other|gone|link");
     if(asks)add(foot,button(LOCK,"سجّل الدخول",true,()->sign(Sites.site(j.url),j)),1);
     boolean wait="wait".equals(j.kind);if(wait)add(foot,button(LINK,"افتح الصفحة",true,()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(j.url)).addCategory(Intent.CATEGORY_BROWSABLE));}catch(ActivityNotFoundException e){snack("لا يوجد متصفح في جوالك.",null,null,null);}}),1);
@@ -297,9 +315,10 @@ public class Main extends Archive {
   }
   void show(){
    name.setText(job.name());
-   line.setText(job.state==Work.FAIL?!"login".equals(job.kind)?job.why:Sites.google(Sites.site(job.url))?"يطلب يوتيوب تسجيل الدخول، ولا تسمح به جوجل داخل التطبيقات.":Sites.in(Main.this,Sites.site(job.url))?"حسابك لا يرى هذا الفيديو، أو انتهى دخولك.":job.why:job.state==Work.ASK?(sounds(job)?"فيه صوتان، أيهما تريد؟"+(job.choice.optJSONObject(1).optString("title").isEmpty()?"":"\nالموسيقى: "+job.choice.optJSONObject(1).optString("title")):words(job)?job.choice.length()==1?"وجدت نصًا واحدًا":"وجدت "+job.choice.length()+" نصوص، اختر":files(job)?"في الصفحة "+Archive.files(job.choice.length()):pictures(job)?job.choice.length()==1?"لا فيديو هنا، وفيه صورة":"لا فيديو هنا، وفيه "+job.choice.length()+" صور":"قائمة  ·  "+(job.choice.length()==200?"أول ":"")+clips(job.choice.length())):job.state==Work.HOLD?"متوقف"+(job.line.isEmpty()?"":"  ·  "+job.line):job.state==Work.WAIT?(job.percent>0?"يكمل من "+job.percent+"%":job.line.isEmpty()?"في الانتظار":job.line):job.state==Work.DONE?(job.series()?"✓ "+clips(job.pieces.size())+" بالترتيب  ·  ":!job.parts.isEmpty()?"✓ حُفظ الملف الجديد  ·  ":job.edit()?job.limit<0?"✓ حُفظ الصوت  ·  ":job.limit>0?"✓ صار أصغر  ·  ":"✓ حُفظ المقطع  ·  ":job.words()?"✓ حُفظ النص  ·  ":job.type.startsWith("audio")?"✓ حُفظ الصوت  ·  ":!job.subs.isEmpty()?"✓ حُفظ مع الترجمة  ·  ":"✓ حُفظ  ·  ")+Engine.mb(job.size):job.line);
+   line.setText(job.state==Work.FAIL?!"login".equals(job.kind)?job.why:Sites.google(Sites.site(job.url))?"يطلب يوتيوب تسجيل الدخول، ولا تسمح به جوجل داخل التطبيقات.":Sites.in(Main.this,Sites.site(job.url))?"حسابك لا يرى هذا الفيديو، أو انتهى دخولك.":job.why:job.state==Work.ASK?(sounds(job)?"فيه صوتان، أيهما تريد؟"+(job.choice.optJSONObject(1).optString("title").isEmpty()?"":"\nالموسيقى: "+job.choice.optJSONObject(1).optString("title")):words(job)?job.choice.length()==1?"وجدت نصًا واحدًا":"وجدت "+job.choice.length()+" نصوص، اختر":files(job)?"في الصفحة "+Archive.files(job.choice.length()):pictures(job)?job.choice.length()==1?"لا فيديو هنا، وفيه صورة":"لا فيديو هنا، وفيه "+job.choice.length()+" صور":"قائمة  ·  "+(job.choice.length()==200?"أول ":"")+clips(job.choice.length())):job.state==Work.HOLD?"متوقف"+(job.line.isEmpty()?"":"  ·  "+job.line):job.state==Work.WAIT?(!Work.ready(job)?(job.percent>0?later(job.when).replace("يبدأ","يكمل"):later(job.when)):job.percent>0?"يكمل من "+job.percent+"%":job.line.isEmpty()?"في الانتظار":job.line):job.state==Work.DONE?(job.series()?"✓ "+clips(job.pieces.size())+" بالترتيب  ·  ":!job.parts.isEmpty()?"✓ حُفظ الملف الجديد  ·  ":job.edit()?job.limit<0?"✓ حُفظ الصوت  ·  ":job.limit>0?"✓ صار أصغر  ·  ":"✓ حُفظ المقطع  ·  ":job.words()?"✓ حُفظ النص  ·  ":job.type.startsWith("audio")?"✓ حُفظ الصوت  ·  ":!job.subs.isEmpty()?"✓ حُفظ مع الترجمة  ·  ":"✓ حُفظ  ·  ")+Engine.mb(job.size):job.line);
    if(bar!=null){bar.setProgress(job.percent,fx);percent.setText(job.percent>0?job.percent+"%":"");}
    if(hold!=null&&job.state==Work.RUN)hold.setVisibility(Work.holds(job)?0:job.edit()?8:4);
+   if(put!=null&&job.state==Work.RUN)put.setVisibility(Work.holds(job)?0:4);
    if(early!=null)early.setVisibility(Early.can(job)?0:8);
    if(job.pic!=null)pic.pic.setImageBitmap(job.pic);else if(job.uri!=null)pic.load(job.uri);else if(job.src!=null&&!job.type.startsWith("audio"))pic.load(job.src);
    pic.length(job.length);
@@ -428,14 +447,14 @@ public class Main extends Archive {
  /** Shows what the list says; the cards are made anew only when one comes, goes or changes its state. */
  void sync(){
   StringBuilder b=new StringBuilder();int done=0;
-  for(Work.Job j:Work.jobs){if(j.app())continue;b.append(j.id).append(j.state).append(' ');if(j.state==Work.DONE)done++;}
+  for(Work.Job j:Work.jobs){if(j.app())continue;b.append(j.id).append(j.state).append(j.when).append(Work.ready(j)).append(' ');if(j.state==Work.DONE)done++;}
   if(!b.toString().equals(shape)){
    shape=b.toString();list.removeAllViews();works.clear();
    List<Work.Job> order=new ArrayList<>();
    for(String s:new String[]{Work.RUN,Work.HOLD,Work.ASK,Work.DONE,Work.FAIL,Work.WAIT})for(Work.Job j:Work.jobs)if(j.state==s&&!j.app())order.add(j);
    int waits=0,all=Work.waiting(),show=all>3?2:3;
    for(Work.Job j:order){
-    if(j.state==Work.WAIT&&++waits>show)continue;
+    if(Work.ready(j)&&++waits>show)continue;
     Card c=new Card();works.put(j.id,c);add(list,c.view(j),0);
    }
    // a long list does not fill the page
@@ -455,7 +474,7 @@ public class Main extends Archive {
   nav.progress(p);updates();
   if(Work.arrived&&Work.visible){Work.arrived=false;installUpdate();}
  }
- static boolean waitsFiles(){for(Work.Job j:Work.jobs)if(j.state==Work.WAIT&&!j.file)return false;return true;}
+ static boolean waitsFiles(){for(Work.Job j:Work.jobs)if(Work.ready(j)&&!j.file)return false;return true;}
  /** To the site's own page. What it means is said once, before the first time. */
  void sign(String site,Work.Job j){
   Runnable go=()->startActivity(Sign.of(this,site,j));if(prefs.getBoolean("signing",false)){go.run();return;}
@@ -480,6 +499,11 @@ public class Main extends Archive {
   TextView t=label("أي موقع آخر يطلب الدخول يظهر زره على بطاقة التحميل نفسها. ولا تسمح جوجل بالدخول إلى يوتيوب داخل التطبيقات.",13,secondary());t.setLineSpacing(dp(3),1);t.setPadding(dp(6),dp(10),dp(6),dp(6));s.view(t);s.buttons(null,null,"إغلاق").show();
  }
  /** How many links were saved at the first try. */
+ /** The button among the phone's quick settings. */
+ void tile(LinearLayout card){
+  rule(card);TextView t=label("زر سحاب في الإعدادات السريعة",16,ink);t.setMinHeight(dp(54));t.setCompoundDrawables(symbol(ADD,20,secondary()),null,null,null);t.setBackground(touch());
+  t.setOnClickListener(v->{Runnable there=()->snack("الزر هناك: انسخ رابطًا ثم المسه.",null,null,null);if(Quick.can())Quick.offer(this,there);else new Sheet("زر سحاب").view(label("اسحب شاشة جوالك من أعلاها، ثم المس القلم وأضف «سحاب». بعدها انسخ أي رابط والمس الزر، فيبدأ تحميله دون فتح التطبيق.",16,ink)).buttons(null,null,"حسنًا").show();});card.addView(t,-1,-2);
+ }
  void tally(LinearLayout card){
   int[] n=Tally.sum(Tally.read(this));rule(card);LinearLayout r=box(true);r.setMinimumHeight(dp(54));
   TextView t=label("نجاح الروابط",16,ink);r.addView(t,new LinearLayout.LayoutParams(0,-2,1));TextView v=label(n[1]==0?"لم يبدأ بعد":n[0]+" من "+n[1],16,n[1]==0?secondary():ink);if(n[1]>0)v.setTypeface(bold);v.setCompoundDrawables(null,null,null,null);r.addView(v,-2,-2);
@@ -573,17 +597,18 @@ public class Main extends Archive {
   View deep=seg(new Object[]{"أفضل","1080","720","480"},new String[]{"أفضل جودة","جودة 1080","جودة 720","جودة 480"},prefs.getInt("quality",0),i->prefs.edit().putInt("quality",i).apply());
   TextView only=label("",15,secondary());only.setGravity(Gravity.CENTER);how.addView(deep,-1,-2);how.addView(only,-1,dp(54));add(home,how,0);
   turn[0]=()->{int k=prefs.getInt("kind",0);deep.setVisibility(k==0?0:4);only.setVisibility(k==0?4:0);only.setText(k==1?"الصوت وحده دون الصورة":k==2?"الكلام المكتوب دون الفيديو":"مثل PDF وWord والصور من صفحة واحدة");if(k==0||!fx)return;only.setAlpha(0);only.animate().alpha(1).setDuration(180).start();};turn[0].run();
-  TextView go=button(DOWN,"تحميل",true,this::download);go.setTextSize(20);go.setMinHeight(dp(60));add(home,go,0);
+  TextView go=button(DOWN,"تحميل",true,()->download(""));go.setTextSize(20);go.setMinHeight(dp(60));go.setOnLongClickListener(v->{List<String> all=Engine.links(input.getText());if(all.isEmpty())hint("ضع الرابط أولًا.",true);else later(w->download(w)).show();return true;});add(home,go,0);
   hint=label("",15,secondary());hint.setGravity(Gravity.CENTER);add(home,hint,0);
   list=box(false);home.addView(list,-1,-2);follows=box(false);home.addView(follows,-1,-2);told="";
   history=box(false);add(root,history,0);
 
+  carry=box(false);add(root,carry,0);moved="";
   settings=box(false);add(root,settings,0);
   LinearLayout help=box(true);panel(help);help.setPadding(dp(12),dp(10),dp(12),dp(10));TextView q=label("؟",25,Color.WHITE);q.setTypeface(bold);q.setGravity(Gravity.CENTER);q.setPadding(0,0,0,0);q.setBackground(metal(true));q.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);help.addView(q,dp(46),dp(46));
   LinearLayout said=box(false);for(TextView t:new TextView[]{label("المساعدة",17,ink),label("ماذا يفعل سحاب، والأسئلة، ودليل الرموز",14,secondary())}){t.setPadding(dp(4),dp(1),dp(12),dp(1));said.addView(t,-1,-2);}((TextView)said.getChildAt(0)).setTypeface(bold);help.addView(said,new LinearLayout.LayoutParams(0,-2,1));help.setOnClickListener(v->startActivity(new Intent(this,Help.class)));add(settings,help,0);
   LinearLayout speed=group("التحميل");
   pick(speed,"speed","السرعة",new Drawable[]{signs(BOLT,1,Color.WHITE),signs(BOLT,2,Color.WHITE),signs(BOLT,3,Color.WHITE)},new String[]{"عادية","سريعة","أسرع"},1,()->{});
-  pick(speed,"now","عند المشاركة",new Object[]{"يسألني","فورًا"},new String[]{"يسألني ماذا أريد","يبدأ التحميل فورًا"},0,()->{});toggle(speed,"subs","ترجمة داخل الفيديو إن وُجدت",0);signed(speed);tally(speed);
+  pick(speed,"now","عند المشاركة",new Object[]{"يسألني","فورًا"},new String[]{"يسألني ماذا أريد","يبدأ التحميل فورًا"},0,()->{});toggle(speed,"subs","ترجمة داخل الفيديو إن وُجدت",0);tile(speed);signed(speed);tally(speed);
   LinearLayout look=group("المظهر والحركة");
   pick(look,"mode","المظهر",new Drawable[]{symbol(AUTO),symbol(SUN),symbol(MOON)},new String[]{"تلقائي","صباحي","مسائي"},0,()->clock.postDelayed(this::render,fx?320:0));
   toggle(look,"motion","حركة السحب");toggle(look,"fx","المؤثرات البصرية");
@@ -607,10 +632,10 @@ public class Main extends Archive {
  String previous="";boolean readClip,given;
  void receive(Intent i){
   String act=String.valueOf(i.getAction()),link=i.getStringExtra("link");
-  if(act.matches("page[0-2]"))select(act.charAt(4)-'0');
-  else if(act.equals("new")){select(2);scroll.post(()->scroll.requestChildFocus(updateBox,updateBox));}
+  if(act.matches("page[0-3]"))select(act.charAt(4)-'0');
+  else if(act.equals("new")){select(3);scroll.post(()->scroll.requestChildFocus(updateBox,updateBox));}
   else if(act.equals("follows")){select(0);mine();}
-  else if(act.equals("install")){select(2);if(fetched())installUpdate();}
+  else if(act.equals("install")){select(3);if(fetched())installUpdate();}
   else if(link!=null&&(act.equals("add")||act.equals("fill"))){
    given=true;select(0);
    if(act.equals("add"))for(String l:Engine.links(link))start(l);else{previous=link;input.setText(link);}
@@ -621,7 +646,7 @@ public class Main extends Archive {
  protected void onStop(){super.onStop();if(page==0&&!isChangingConfigurations())for(Work.Job j:Work.jobs)if(j.state==Work.DONE&&works.containsKey(j.id)&&!j.app())met.add(j);}
  protected void onStart(){super.onStart();Work.jobs.removeAll(met);met.clear();}
  protected void onNewIntent(Intent i){super.onNewIntent(i);receive(i);}
- protected void onResume(){super.onResume();Work.screen=own;Work.visible=true;Work.seen(this);readClip=!given;given=false;refresh();sync();count();mini();Work.go(this);
+ protected void onResume(){super.onResume();Work.screen=own;Work.visible=true;Work.seen(this);readClip=!given;given=false;refresh();if(page==2)moves();sync();count();mini();Work.go(this);
   if(waitingPermission){waitingPermission=false;if(getPackageManager().canRequestPackageInstalls())installUpdate();else{news="لم يُسمح لسحاب بالتثبيت.";updates();}}
   else checkUpdate(false);
   Fresh.plan(this);Follow.look(this,false);getSystemService(NotificationManager.class).cancel(Follow.TOLD,Follow.ID);
@@ -635,16 +660,22 @@ public class Main extends Archive {
   if(!manual){boolean all=true;for(String l:Engine.links(link))all&=Work.known(this,l);if(all)return;}
   if(manual||!previous.equals(link)){previous=link;input.setText(link);input.setSelection(0);}
  }
- void download(){
+ void download(String when){
   List<String> all=Engine.links(input.getText());
   if(all.isEmpty()){hint("ضع الرابط أولًا.",true);return;}
-  boolean one=false;for(String l:all)one|=start(l);
+  JSONObject o=all.size()==1?Work.have(this,all.get(0),quality(prefs)):null;
+  if(o!=null){here(o,()->fetch(all,when)).show();return;}
+  fetch(all,when);
+ }
+ void fetch(List<String> all,String when){
+  boolean one=false;for(String l:all)one|=start(l,quality(prefs),when);
   if(one){previous=String.join(" ",all);input.setText("");rest();}
  }
  boolean start(String link){return start(link,quality(prefs));}
- boolean start(String link,String q){
+ boolean start(String link,String q){return start(link,q,"");}
+ boolean start(String link,String q,String when){
   mark.spark();ask();
-  if(!Work.add(this,link,q)){hint("هذا الرابط في القائمة.",true);return false;}
+  if(!Work.add(this,link,q,when)){hint("هذا الرابط في القائمة.",true);return false;}
   rest();return true;
  }
  /** Asks once for notifications, at the first download. */

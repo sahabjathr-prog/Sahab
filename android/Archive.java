@@ -74,7 +74,7 @@ abstract class Archive extends Look{
   if(b.toString().equals(films)&&body.getChildCount()>0)return;
   films=b.toString();body.removeAllViews();cards.clear();int n=l.size();
   if(n==0){
-   TextView t=label("ستظهر هنا ما تحمّله من فيديو وصوت وصور وملفات",15,ink);t.setGravity(Gravity.CENTER);t.setBackground(metal(false));t.setMinHeight(dp(92));add(body,t,0);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,dp(48));p.gravity=Gravity.CENTER_HORIZONTAL;p.topMargin=dp(8);body.addView(getButton(),p);if(Secret.any(this)){ImageView k=lock();k.setImageDrawable(symbol(LOCK,22,ink));p=new LinearLayout.LayoutParams(dp(56),dp(52));p.gravity=Gravity.CENTER_HORIZONTAL;body.addView(k,p);}return;
+   TextView t=label("ستظهر هنا ما تحمّله من فيديو وصوت وصور وملفات",15,ink);t.setGravity(Gravity.CENTER);t.setBackground(metal(false));t.setMinHeight(dp(92));add(body,t,0);if(Secret.any(this)){ImageView k=lock();k.setImageDrawable(symbol(LOCK,22,ink));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(56),dp(52));p.gravity=Gravity.CENTER_HORIZONTAL;body.addView(k,p);}return;
   }
   int col=night?0xffe4eefa:Color.WHITE;
   LinearLayout line=box(true);TextView sum=label((one&&media?clips(n):mixed?files(n):count(n))+(size>0?"  ·  "+Engine.mb(size):""),14,col);
@@ -82,7 +82,6 @@ abstract class Archive extends Look{
    sum.setCompoundDrawables(symbol(NEXT,15,col),null,null,null);sum.setCompoundDrawablePadding(dp(5));sum.setMinHeight(dp(48));sum.setBackground(touch());sum.setContentDescription("المساحة، "+sum.getText());sum.setOnClickListener(v->startActivity(new Intent(this,Space.class)));
    LinearLayout in=box(true);in.addView(sum,-2,-2);line.addView(in,new LinearLayout.LayoutParams(0,-2,1));
    if(g.isEmpty()){ImageView x=corner(FIND,"بحث في الأرشيف",this::seek);x.setImageDrawable(symbol(FIND,22,col));line.addView(x,dp(48),dp(48));if(Secret.any(this)){ImageView k=lock();k.setImageDrawable(symbol(LOCK,21,col));line.addView(k,dp(48),dp(48));}}
-   line.addView(getButton(),-2,dp(48));
   }else{
    line.addView(sum,new LinearLayout.LayoutParams(0,-2,1));
    ImageView x=corner(DOTS,"خيارات مجموعة "+group,this::groupMenu);x.setImageDrawable(symbol(DOTS,21,col));line.addView(x,dp(48),dp(48));
@@ -394,15 +393,6 @@ abstract class Archive extends Look{
    return true;
   }
  }
- /** To another phone, or from it. */
- void move(){
-  Sheet s=new Sheet("نقل بين جوالين");LinearLayout l=box(true);int[] icon={PUT,GET};String[] word={"إرسال","استلام"},more={"أي شيء من جوالك","من جوال قريب"};
-  for(int k=0;k<2;k++){boolean out=k==0;LinearLayout b=box(false);b.setGravity(Gravity.CENTER);b.setBackground(metal(out));b.setPadding(dp(4),dp(14),dp(4),dp(14));b.setMinimumHeight(dp(128));int col=out?Color.WHITE:ink;
-   ImageView i=new ImageView(this);i.setImageDrawable(symbol(icon[k],34,col));b.addView(i,dp(40),dp(40));TextView t=label(word[k],17,col);t.setTypeface(bold);t.setGravity(Gravity.CENTER);b.addView(t,-2,-2);TextView d=label(more[k],13,out?0xffffffff:secondary());d.setGravity(Gravity.CENTER);d.setPadding(0,0,0,0);b.addView(d,-1,-2);
-   b.setContentDescription(word[k]+"، "+more[k]);b.setOnClickListener(v->{s.dismiss();startActivity(out?Send.of(this,null):Send.get(this));});add(l,b,1);}
-  s.view(l).show();
- }
- TextView getButton(){TextView t=button(NEAR,"نقل",false,this::move);t.setContentDescription("نقل بين جوالين فيهما سحاب");t.setPadding(dp(16),0,dp(16),0);return t;}
  /** To a phone near by, or by any other app. */
  void share(List<Film> l){
   if(l.isEmpty())return;if(l.size()==1){share(l.get(0).uri,l.get(0).name,l.get(0).type);return;}

@@ -49,7 +49,7 @@ def progress(d):
     if stopping:raise KeyboardInterrupt # it was asked where Python could not pass it on
     if (d.get('filename') or '').endswith(('.vtt','.srt','.ass','.ttml','.json3')):return
     i=d.get('info_dict') or {}
-    if not files:say('INFO',dict(title=i.get('title') or '',duration=i.get('duration') or 0,thumbnail=i.get('thumbnail') or ''))
+    if not files:say('INFO',dict(title=i.get('title') or '',artist=artist(i),duration=i.get('duration') or 0,thumbnail=i.get('thumbnail') or ''))
     if not files:lighter(i)
     if d.get('filename') not in files:files.append(d.get('filename'))
     if d['status']!='downloading':return
@@ -263,7 +263,7 @@ def direct(y,d,e):
     if not d or not refused(e) or d.get('requested_formats') or not str(d.get('protocol') or '').startswith('http') or not d.get('url'):raise e
     h=dict(d.get('http_headers') or {});c=y.cookiejar.get_cookie_header(d['url'])
     if c:h['Cookie']=c
-    say('INFO',dict(title=d.get('title') or '',duration=d.get('duration') or 0,thumbnail=d.get('thumbnail') or ''))
+    say('INFO',dict(title=d.get('title') or '',artist=artist(d),duration=d.get('duration') or 0,thumbnail=d.get('thumbnail') or ''))
     say('DIRECT',dict(url=d['url'],headers=h,ext=d.get('ext') or 'mp4',title=d.get('title') or ''));sys.exit(0)
 def songs_in(text,u):
     """An article of Bandcamp: the songs that its players carry (wherever in the page they are written down), else the albums it links to."""
@@ -323,7 +323,7 @@ def own_sound(r):
     # "original sound" is the film's own, so there is nothing to choose
     if sound and music and job.get('ask') and not re.search(r'original|orijinal|оригинал|الأصلي|اصلي|اصل|asli',track,re.I):
         pics=[t.get('url') for t in r.get('thumbnails') or () if t.get('url')]
-        say('INFO',dict(title=r.get('title') or '',duration=r.get('duration') or 0,thumbnail=r.get('thumbnail') or (pics[-1] if pics else '')))
+        say('INFO',dict(title=r.get('title') or '',artist=artist(r),duration=r.get('duration') or 0,thumbnail=r.get('thumbnail') or (pics[-1] if pics else '')))
         offer(r.get('title'),[dict(pick='own',title=''),dict(pick='music',title=track)])
     return dict(r,formats=left,_other=None if music else form)
 def several(r):
@@ -520,7 +520,7 @@ def words(y,r,extra):
     offered=own+[k for k in dict.fromkeys([k for k in auto if tongue(k)=='ar'][:1]+spoken[:1]+[k for k in auto if k=='en']) if k not in own]
     offered.sort(key=lambda k:(tongue(k)!='ar',k not in own,tongue(k)!='en'))
     if lang=='best':lang=subtitles(d) or (offered or [None])[0]
-    say('INFO',dict(title=d.get('title') or '',duration=d.get('duration') or 0,thumbnail=d.get('thumbnail') or ''))
+    say('INFO',dict(title=d.get('title') or '',artist=artist(d),duration=d.get('duration') or 0,thumbnail=d.get('thumbnail') or ''))
     if not offered:fail('words')
     if not lang:
         name=lambda k:NAMES.get(tongue(k)) or ((d.get('subtitles') or {}).get(k) or auto and d['automatic_captions'].get(k) or [{}])[0].get('name') or k
@@ -684,6 +684,10 @@ def main(y):
     if not d:fail('link')
     if d.get('is_live'):fail('live')
     say('RESULT',dict(title=d.get('title') or '',chapters=chapters(d),subs=lang or '',words=keep_words(d,lang) if lang else ''))
+def artist(d):
+    """Who a song or a film is by, as the site says it."""
+    many=d.get('artists') or d.get('creators') or []
+    return re.sub(r'\s+',' ',str(d.get('artist') or ', '.join(map(str,many)) or d.get('uploader') or d.get('channel') or '')).strip()[:200]
 CHAPTERS_KEEP=200
 def chapters(d):
     """What its owner divided it into: [second, name] each; one alone is no division."""

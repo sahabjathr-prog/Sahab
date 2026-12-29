@@ -32,6 +32,13 @@ public class Near extends Service{
  static void tell(){if(Looper.myLooper()==Looper.getMainLooper())for(Runnable r:ears)r.run();else main.post(Near::tell);}
  private static void to(int s,String w){state=s;why=w;if(s!=RUN&&s!=LINK&&s!=ASKED)loose();tell();}
 
+ /** The last ones that went or came: with whom, how many, how much and when. No file is kept by it. */
+ static JSONArray past(Context c){try{return new JSONArray(c.getSharedPreferences("local",0).getString("moved","[]"));}catch(JSONException e){return new JSONArray();}}
+ static void note(Context c,boolean out,String who,List<Carry.Item> l,long at){
+  if(l.isEmpty())return;boolean pics=true;for(Carry.Item i:l)pics&=i.type.startsWith("image");
+  try{JSONArray a=past(c);a.put(new JSONObject().put("out",out).put("who",who.equals("الجوال الآخر")?"":who).put("n",l.size()).put("size",Carry.total(l)).put("name",l.get(0).name).put("pics",pics).put("time",at));while(a.length()>10)a.remove(0);c.getSharedPreferences("local",0).edit().putString("moved",a.toString()).apply();}catch(JSONException e){}
+ }
+
  static String name(Context c){
   String n=android.provider.Settings.Global.getString(c.getContentResolver(),"device_name");return n==null||n.trim().isEmpty()?Build.MODEL:n.trim();
  }
@@ -82,7 +89,7 @@ public class Near extends Service{
      Work.record(app,o);
     }catch(Exception ignored){}
    }
-   came=new TreeMap<>(made);made.clear();main.post(()->{took=SystemClock.elapsedRealtime()-began;to(DONE,"");});
+   note(app,false,other,l,at);came=new TreeMap<>(made);made.clear();main.post(()->{took=SystemClock.elapsedRealtime()-began;to(DONE,"");});
   }
   public void lost(){for(Thing t:made.values()){quiet(t);try{app.getContentResolver().delete(t.uri,null,null);}catch(RuntimeException ignored){}}made.clear();main.post(()->{if(state==RUN)to(FAIL,"توقف النقل ولم يكتمل.");});}
  };
@@ -114,7 +121,7 @@ public class Near extends Service{
    String r=o.run();
    main.post(()->{
     if(out!=o)return;out=null;took=SystemClock.elapsedRealtime()-began;
-    if(r.equals("kept")){Apps.wipe(app);to(DONE,"");}
+    if(r.equals("kept")){Apps.wipe(app);note(app,true,other,items,System.currentTimeMillis());to(DONE,"");}
     else to(FAIL,r.equals("no")?"لم يقبل الجوال الآخر.":r.equals("busy")?"الجوال الآخر يستلم من غيرك الآن.":r.equals("space")?"لا تكفي الذاكرة في الجوال الآخر.":r.equals("file")?"تعذّر فتح أحد الملفات.":r.equals("stop")?"أوقفت الإرسال.":o.accepted?"انقطع الاتصال ولم يعد. قرّب الجوالين وأعد المحاولة.":"لم أصل إلى الجوال الآخر. تأكد أنه في صفحة «استلام» وأن الواي فاي مفتوح فيهما.");
    });
   },"sahab-send").start();

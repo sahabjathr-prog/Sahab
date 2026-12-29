@@ -57,7 +57,7 @@ public class ShotTest{
   for(int i=0;i<40&&find(root,"شرح درس")!=null;i++){Thread.sleep(50);Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100));}
   Assert.assertNull(find(root,"شرح درس"));View undo=find(root,"تراجع");Assert.assertNotNull(undo);shot(a,n+"_gone",false);
   undo.performClick();wait(a,"شرح درس");Assert.assertNotNull(find(root,"شرح درس"));Assert.assertEquals(away,Fake.deleted);
-  call(a,"select",int.class,2);idle();shot(a,n+"_set",false);
+  call(a,"select",int.class,3);idle();shot(a,n+"_set",false);
   android.widget.ScrollView sc=(android.widget.ScrollView)get(a,"scroll");sc.scrollTo(0,200);
   ((View)find(root,"حركة السحب").getParent()).performClick();idle();Assert.assertEquals(200,sc.getScrollY());
   find(root,"أسرع").performClick();Assert.assertEquals(2,a.getSharedPreferences("local",0).getInt("speed",9));
@@ -151,14 +151,14 @@ public class ShotTest{
  @Test public void update()throws Exception{
   jobs().clear();Application app=RuntimeEnvironment.getApplication();SharedPreferences p=app.getSharedPreferences("local",0);p.edit().putBoolean("asked",true).putString("update","{\"versionCode\":99,\"versionName\":\"9.9\",\"notes\":\"تحسينات في السرعة.\",\"url\":\"https://e.com/a.apk\",\"sha256\":\"00\"}").commit();
   Activity a=open(1,1f);View root=a.getWindow().getDecorView();
-  shot(a,"up_dot",false);call(a,"select",int.class,2);idle();
+  shot(a,"up_dot",false);call(a,"select",int.class,3);idle();
   Assert.assertNotNull(find(root,"سحاب 9.9 متاح"));shot(a,"up_found",false);
   find(root,"حدّث الآن").performClick();idle();Assert.assertEquals(1,jobs().size());Assert.assertNotNull(find(root,"إلغاء"));
   Object j=jobs().get(0);java.lang.reflect.Field f=j.getClass().getDeclaredField("state");f.setAccessible(true);f.set(j,get(null,"Work.RUN"));
   f=j.getClass().getDeclaredField("percent");f.setAccessible(true);f.set(j,38);f=j.getClass().getDeclaredField("line");f.setAccessible(true);f.set(j,"22 من 58 م.ب");
   call(a,"sync",null,null);idle();shot(a,"up_run",false);
   Assert.assertNotNull(find(root,"38%"));
-  call(a,"select",int.class,0);idle();find(root,"الصوت فقط").performClick();idle();Assert.assertNotNull(find(root,"الصوت وحده"));shot(a,"up_sound",false);call(a,"select",int.class,2);
+  call(a,"select",int.class,0);idle();find(root,"الصوت فقط").performClick();idle();Assert.assertNotNull(find(root,"الصوت وحده"));shot(a,"up_sound",false);call(a,"select",int.class,3);
   jobs().clear();java.io.File x=new java.io.File(app.getFilesDir(),"update/Sahab.apk");x.getParentFile().mkdirs();x.createNewFile();p.edit().putLong("ready",99).commit();
   call(a,"sync",null,null);idle();Assert.assertNotNull(find(root,"ثبّت الآن"));shot(a,"up_ready",false);
  }
@@ -385,7 +385,7 @@ public class ShotTest{
    int n=(Integer)method("Apps","write").invoke(null,new FileInputStream(f),to);System.out.println("== app "+f.getName()+" "+n+" "+got);Assert.assertEquals(f==pack?2:f.getName().equals("junk")?0:1,n);Assert.assertEquals(n,got.size());if(f==pack)Assert.assertTrue(got.containsValue(new File(dir,"split_arm64.apk").length()));}
   Class<? extends Activity> W=(Class<? extends Activity>)Class.forName("app.sahab.video.Send");
   for(int mode=2;mode>0;mode--){app.getSharedPreferences("local",0).edit().putInt("mode",mode).commit();
-   Activity m=open(mode,1f);call(m,"select",int.class,1);wait(m,"شرح درس");shot(m,"any_archive"+mode,false);find(m.getWindow().getDecorView(),"نقل بين").performClick();idle();shot(m,"any_move"+mode,true);find(dialog(),"إرسال").performClick();idle();m.finish();
+   Activity m=open(mode,1f);call(m,"select",int.class,2);idleFor(400);shot(m,"any_move"+mode,false);find(m.getWindow().getDecorView(),"إرسال").performClick();idle();m.finish();
    Activity a=Robolectric.buildActivity(W,new Intent(app,W).setAction("send")).setup().get();View r=a.getWindow().getDecorView();for(int k=0;k<60&&find(r,"شرح درس")==null;k++){Thread.sleep(50);idle();}
    find(r,"إضافة تطبيقات").performClick();for(int k=0;k<60&&find(r,"مفكرة")==null;k++){Thread.sleep(50);idle();}Assert.assertNull(find(r,"الكاميرا"));find(r,"ألعاب الحساب").performClick();find(r,"مفكرة").performClick();idleFor(300);Assert.assertNotNull(find(r,"أضف تطبيقين"));shot(a,"any_apps"+mode,false);
    ((android.widget.EditText)find(r,android.widget.EditText.class)).setText("قارئ");idle();Assert.assertNull(find(r,"مفكرة"));find(r,"أضف تطبيقين").performClick();idle();
@@ -415,11 +415,11 @@ public class ShotTest{
  @Test public void tally()throws Exception{
   Application app=RuntimeEnvironment.getApplication();app.getSharedPreferences("local",0).edit().remove("tally").putInt("mode",1).commit();java.lang.reflect.Method n=method("Tally","count"),site=method("Tally","site");
   for(String[] u:new String[][]{{"https://youtu.be/a","youtube.com"},{"https://m.youtube.com/watch?v=1","youtube.com"},{"https://vt.tiktok.com/x/","tiktok.com"},{"https://www.bbc.co.uk/a","bbc.co.uk"},{"https://x.com/a","twitter.com"},{"http://192.168.1.4/a","192.168.1.4"},{"nothing",""}})Assert.assertEquals(u[1],site.invoke(null,u[0]));
-  Activity m=open(1,1f);call(m,"select",int.class,2);idle();View r=m.getWindow().getDecorView();Assert.assertNotNull(find(r,"لم يبدأ"));find(r,"نجاح الروابط، ").performClick();idle();Assert.assertNotNull(find(dialog(),"يبدأ العدّ"));m.finish();
+  Activity m=open(1,1f);call(m,"select",int.class,3);idle();View r=m.getWindow().getDecorView();Assert.assertNotNull(find(r,"لم يبدأ"));find(r,"نجاح الروابط، ").performClick();idle();Assert.assertNotNull(find(dialog(),"يبدأ العدّ"));m.finish();
   String[] sites={"https://youtu.be/a","https://vt.tiktok.com/x","https://soundcloud.com/a","https://www.instagram.com/reel/1"};int[][] many={{14,1},{6,0},{3,0},{2,2}};
   for(int i=0;i<4;i++){for(int k=0;k<many[i][0];k++)n.invoke(null,app,sites[i],null,"");for(int k=0;k<many[i][1];k++)n.invoke(null,app,sites[i],i==3?"login":"other","HTTP Error 403");}
   for(String k:new String[]{"net","gone","drm","live","space"})n.invoke(null,app,sites[0],k,"x");
-  for(int mode=2;mode>0;mode--){m=open(mode,1f);call(m,"select",int.class,2);idle();r=m.getWindow().getDecorView();Assert.assertNotNull(find(r,"25 من 28"));shot(m,"tally_set"+mode,false);find(r,"نجاح الروابط، 25").performClick();idleFor(300);Assert.assertNotNull(find(dialog(),"89%"));shot(m,"tally"+mode,true);if(mode>1)m.finish();}
+  for(int mode=2;mode>0;mode--){m=open(mode,1f);call(m,"select",int.class,3);idle();r=m.getWindow().getDecorView();Assert.assertNotNull(find(r,"25 من 28"));shot(m,"tally_set"+mode,false);find(r,"نجاح الروابط، 25").performClick();idleFor(300);Assert.assertNotNull(find(dialog(),"89%"));shot(m,"tally"+mode,true);if(mode>1)m.finish();}
   find(dialog(),"أبلغنا").performClick();Intent i=Shadows.shadowOf(m).getNextStartedActivity();String s=android.net.Uri.decode(i.getDataString());System.out.println("== mail "+s.replace("\n"," / "));Assert.assertTrue(s.contains("instagram.com: 2 من 4")&&!s.contains("soundcloud"));
   find(dialog(),"عدّ جديد").performClick();idle();Assert.assertNotNull(find(m.getWindow().getDecorView(),"لم يبدأ"));m.finish();
  }
@@ -542,11 +542,11 @@ public class ShotTest{
   }
   RuntimeEnvironment.setFontScale(1f);
   // every failure that has an answer has it here, and every place that is opened exists
-  Set<String> keys=new HashSet<>();for(String[] q:(String[][])get(null,"Help.ASKED")){Assert.assertTrue(q[0],keys.add(q[0]));Assert.assertTrue(q.length==3||q.length==5);if(q.length==5)Assert.assertTrue(q[4],q[4].matches("page[0-2]|new|space"));}
+  Set<String> keys=new HashSet<>();for(String[] q:(String[][])get(null,"Help.ASKED")){Assert.assertTrue(q[0],keys.add(q[0]));Assert.assertTrue(q.length==3||q.length==5);if(q.length==5)Assert.assertTrue(q[4],q[4].matches("page[0-3]|new|space"));}
   for(String k:"net space login gone geo live drm words files link other wait mute edit bad lost".split(" ")){String to=(String)method("Help","of").invoke(null,k);if(to!=null)Assert.assertTrue(k,keys.contains(to));}
   jobs().add(job("FAIL","درس الكسور",0,"","الفيديو خاص أو يتطلب تسجيل الدخول."));Activity m=open(1,1f);View r=m.getWindow().getDecorView();shot(m,"help_why",false);find(r,"لماذا؟ وماذا أفعل؟").performClick();Intent to=Shadows.shadowOf(m).getNextStartedActivity();Assert.assertEquals("login",to.getStringExtra("at"));
   Activity a=Robolectric.buildActivity(H,to).setup().get();idleFor(900);Assert.assertNotNull(find(a.getWindow().getDecorView(),"لأن صاحب الفيديو"));shot(a,"help_login",false);a.finish();
-  call(m,"select",int.class,2);idleFor(400);shot(m,"help_set",false);find(r,"المساعدة").getParent();((View)find(r,"المساعدة").getParent().getParent()).performClick();Assert.assertTrue(Shadows.shadowOf(m).getNextStartedActivity().getComponent().getClassName().endsWith(".Help"));jobs().clear();m.finish();
+  call(m,"select",int.class,3);idleFor(400);shot(m,"help_set",false);find(r,"المساعدة").getParent();((View)find(r,"المساعدة").getParent().getParent()).performClick();Assert.assertTrue(Shadows.shadowOf(m).getNextStartedActivity().getComponent().getClassName().endsWith(".Help"));jobs().clear();m.finish();
   // the player says once that a sign can say its name
   Robolectric.setupContentProvider(Fake.class,"fake");play("close",new Class[0]);org.robolectric.android.controller.ActivityController<? extends Activity> c=Robolectric.buildActivity((Class<? extends Activity>)Class.forName("app.sahab.video.Watch"),watch(app,1,"video/mp4","الدرس 1",90000)).setup();Activity w=c.get();idleFor(600);View v=w.getWindow().getDecorView();Assert.assertNotNull(find(v,"اضغط مطوّلًا على"));shot(w,"help_hint",false);find(v,"فهمت").performClick();idle();Assert.assertNull(find(v,"اضغط مطوّلًا على"));Assert.assertTrue(app.getSharedPreferences("local",0).getBoolean("named",false));w.finish();c.pause().stop().destroy();play("close",new Class[0]);
  }
@@ -825,6 +825,64 @@ public class ShotTest{
  }
  static float pace(int ms)throws Exception{int a=(Integer)play("at",new Class[0]);long t=SystemClock.uptimeMillis();idleFor(ms);return ((Integer)play("at",new Class[0])-a)/(float)(SystemClock.uptimeMillis()-t);}
  /** Paused: what is here of it stays, also after the app was closed, and it goes on from there. */
+ @Test public void moving()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();java.lang.reflect.Method note=method("Near","note");Class<?> T=Class.forName("app.sahab.video.Near$Thing");
+  java.util.function.BiFunction<Integer,String,List<Object>> make=(n,type)->{List<Object> l=new ArrayList<>();try{for(int i=0;i<n;i++){java.lang.reflect.Constructor<?> k=T.getDeclaredConstructor();k.setAccessible(true);Object o=k.newInstance();set0(o,"name","سورة الملك بصوت القارئ كاملة من المسجد الأقصى");set0(o,"type",type);set0(o,"size",9L<<20);l.add(o);}}catch(Exception e){throw new RuntimeException(e);}return l;};
+  long now=System.currentTimeMillis();for(int i=0;i<9;i++)note.invoke(null,app,false,"قديم",make.apply(1,"video/mp4"),now-9*86400000L);
+  note.invoke(null,app,true,"Galaxy Tab A9",make.apply(1,"audio/mp4"),now-6*86400000L);note.invoke(null,app,false,"جوال أبي",make.apply(12,"image/jpeg"),now-86400000L);note.invoke(null,app,true,"جوال خالد",make.apply(2,"video/mp4"),now);
+  Assert.assertEquals(10,((org.json.JSONArray)method("Near","past").invoke(null,app)).length());
+  for(int k=1;k<4;k++){
+   Activity a=open(k==3?1:k,k==3?1.6f:1f);View r=a.getWindow().getDecorView();find(r,"النقل").performClick();idleFor(400);shot(a,"move_page"+k,false);
+   Assert.assertNotNull(find(r,"إلى جوال خالد"));Assert.assertNotNull(find(r,"12 صورة"));Assert.assertNotNull(find(r,"أمس"));
+   Shadows.shadowOf(a).clearNextStartedActivities();find(r,"استلام").performClick();Assert.assertEquals("get",Shadows.shadowOf(a).getNextStartedActivity().getAction());
+   call(a,"onBackPressed",null,null);idle();Assert.assertEquals(0,get(a,"page"));a.finish();}
+  app.getSharedPreferences("local",0).edit().remove("moved").commit();Activity a=open(2,1f);call(a,"select",int.class,2);idleFor(400);Assert.assertNotNull(find(a.getWindow().getDecorView(),"بلا إنترنت"));shot(a,"move_first",false);a.finish();
+ }
+ @Test public void postponed()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();app.getSharedPreferences("local",0).edit().putBoolean("asked",true).commit();net(app,0);android.app.job.JobScheduler js=app.getSystemService(android.app.job.JobScheduler.class);
+  for(int mode=1;mode<3;mode++){
+   jobs().clear();js.cancelAll();Activity a=open(mode,1f);View r=a.getWindow().getDecorView();Object j=job("RUN","رحلة الشتاء إلى وادي رم",46,"22 من 48 م.ب","");set0(j,"length",272L);jobs().add(j);set("running",true);call(a,"sync",null,null);idle();shot(a,"later_run"+mode,false);
+   find(r,"تأجيل").performClick();idle();shot(a,"later_ask"+mode,true);find(dialog(),"عند الواي فاي").performClick();idle();Assert.assertEquals(true,get(j,"paused"));
+   Service s=Robolectric.buildService((Class<? extends Service>)Class.forName("app.sahab.video.Work")).get();java.lang.reflect.Method w=s.getClass().getDeclaredMethod("work",j.getClass());w.setAccessible(true);w.invoke(s,j);
+   Assert.assertEquals("wait",get(j,"state"));Assert.assertNotNull(js.getPendingJob(9));Assert.assertEquals(false,method("Work","pending").invoke(null));
+   method("Work","keep").invoke(null,app);jobs().clear();call(a,"sync",null,null);set("loaded",false);method("Work","load").invoke(null,app);j=jobs().get(0);Assert.assertEquals("wifi",get(j,"when"));Assert.assertEquals(46,get(j,"percent"));
+   call(a,"sync",null,null);idle();shot(a,"later_card"+mode,false);Assert.assertNotNull(find(r,"يكمل عند الواي فاي"));
+   net(app,1);Assert.assertEquals(true,method("Work","pending").invoke(null));net(app,0);
+   find(r,"تأجيل").performClick();idle();find(dialog(),"الليلة").performClick();idle();Assert.assertNull(js.getPendingJob(9));Assert.assertNotNull(js.getPendingJob(10));long at=(Long)get(j,"at");Assert.assertTrue(at>System.currentTimeMillis()&&at<=System.currentTimeMillis()+25*3600000L);Calendar c=Calendar.getInstance();c.setTimeInMillis(at);Assert.assertEquals(2,c.get(Calendar.HOUR_OF_DAY));Assert.assertNotNull(find(r,"يكمل الساعة 2:00"));
+   find(r,"ابدأ الآن").performClick();idle();Assert.assertEquals("",get(j,"when"));Assert.assertEquals(true,method("Work","pending").invoke(null));Assert.assertNull(js.getPendingJob(10));
+   // the large button, held
+   jobs().clear();call(a,"sync",null,null);((android.widget.EditText)get(a,"input")).setText("https://example.com/new"+mode);find(r,"تحميل").performLongClick();idle();find(dialog(),"عند الواي فاي").performClick();idle();Assert.assertEquals(1,jobs().size());Assert.assertEquals("wifi",get(jobs().get(0),"when"));
+   // the same link again, and now
+   call(a,"start",String.class,"https://example.com/new"+mode);Assert.assertEquals(1,jobs().size());Assert.assertEquals("",get(jobs().get(0),"when"));
+   Class<? extends Activity> K=(Class<? extends Activity>)Class.forName("app.sahab.video.Ask");jobs().clear();Activity b=Robolectric.buildActivity(K,new Intent(app,K).putExtra("link","https://example.com/x.mp4")).setup().get();idle();View d=dialog();shot(b,"later_share"+mode,true);find(d,"حمّله لاحقًا").performClick();idle();find(dialog(),"الليلة").performClick();idle();Assert.assertNotNull(find(d,"يبدأ الساعة 2:00 ليلًا، اختر"));find(d,"فيديو").performClick();idle();Assert.assertEquals("night",get(jobs().get(0),"when"));Assert.assertTrue(b.isFinishing());
+   jobs().clear();set("running",false);a.finish();}
+ }
+ static void net(Application app,int wifi){android.net.ConnectivityManager cm=app.getSystemService(android.net.ConnectivityManager.class);android.net.NetworkCapabilities can=org.robolectric.shadows.ShadowNetworkCapabilities.newInstance();for(int x:new int[]{12,16})Shadows.shadowOf(can).addCapability(x);Shadows.shadowOf(can).addTransportType(wifi);Shadows.shadowOf(cm).setNetworkCapabilities(cm.getActiveNetwork(),can);}
+ @Test public void had()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();Robolectric.setupContentProvider(Fake.class,"fake");String link="https://www.youtube.com/watch?v=abcdefghijk";
+  app.getSharedPreferences("local",0).edit().putBoolean("asked",true).putString("archive","[{\"uri\":\"content://fake/1\",\"name\":\"رحلة الشتاء إلى وادي رم\",\"url\":\""+link+"\",\"size\":56000000,\"length\":272,\"time\":"+(System.currentTimeMillis()-86400000L)+"}]").commit();
+  Assert.assertNull("only its sound was not saved",method("Work","have").invoke(null,app,link,"audio"));Assert.assertNotNull(method("Work","have").invoke(null,app,"https://youtu.be/abcdefghijk","720"));
+  for(int mode=1;mode<3;mode++){
+   jobs().clear();Activity a=open(mode,1f);((android.widget.EditText)get(a,"input")).setText("https://youtu.be/abcdefghijk");find(a.getWindow().getDecorView(),"تحميل").performClick();idle();Assert.assertEquals(0,jobs().size());shot(a,"had_home"+mode,true);
+   Shadows.shadowOf(a).clearNextStartedActivities();find(dialog(),"افتحه").performClick();idle();Assert.assertTrue(Shadows.shadowOf(a).getNextStartedActivity().getComponent().getClassName().endsWith(".Watch"));
+   find(a.getWindow().getDecorView(),"تحميل").performClick();idle();find(dialog(),"حمّله من جديد").performClick();idle();Assert.assertEquals(1,jobs().size());a.finish();
+   Class<? extends Activity> K=(Class<? extends Activity>)Class.forName("app.sahab.video.Ask");jobs().clear();
+   app.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("",link));Activity b=Robolectric.buildActivity(K,new Intent(app,K).setAction("paste")).setup().get();b.onWindowFocusChanged(true);idle();find(dialog(),"فيديو").performClick();idle();Assert.assertEquals(0,jobs().size());Assert.assertNotNull(find(dialog(),"افتحه"));Assert.assertFalse(b.isFinishing());find(dialog(),"حمّله من جديد").performClick();idle();Assert.assertEquals(1,jobs().size());Assert.assertTrue(b.isFinishing());
+   app.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("","كلام"));b=Robolectric.buildActivity(K,new Intent(app,K).setAction("paste")).setup().get();b.onWindowFocusChanged(true);idle();Assert.assertTrue(b.isFinishing());}
+  jobs().clear();
+ }
+ @Test public void named()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();File bin=java.nio.file.Files.createTempDirectory("bin").toFile(),dir=java.nio.file.Files.createTempDirectory("job").toFile();
+  String tool=null;for(String p:System.getenv("PATH").split(":"))if(tool==null&&new File(p,"ffmpeg").exists())tool=new File(p,"ffmpeg").getPath();if(tool==null)return;java.nio.file.Files.createSymbolicLink(new File(bin,"libffmpeg.so").toPath(),java.nio.file.Paths.get(tool));
+  java.lang.reflect.Method tag=null;for(java.lang.reflect.Method m:Class.forName("app.sahab.video.Edit").getDeclaredMethods())if(m.getName().equals("tag")&&m.getParameterCount()==5)tag=m;tag.setAccessible(true);
+  for(String e:new String[]{"m4a","mp3"}){
+   File f=new File(dir,"clip."+e);java.lang.Process p=new ProcessBuilder(tool,"-loglevel","error","-y","-f","lavfi","-i","sine=d=3",f.getPath()).start();if(p.waitFor()!=0){System.out.println("== no "+e+" here");continue;}
+   Object j=job("RUN","سورة الملك = \"كاملة\"; #1",50,"","");set0(j,"artist","القارئ");android.graphics.Bitmap b=android.graphics.Bitmap.createBitmap(320,180,android.graphics.Bitmap.Config.ARGB_8888);b.eraseColor(0xffff6620);set0(j,"pic",b);
+   File out=(File)tag.invoke(null,app,j,f,bin,bin.getPath());Assert.assertEquals(f,out);
+   p=new ProcessBuilder(tool,"-hide_banner","-i",f.getPath()).redirectErrorStream(true).start();String said=new String(p.getInputStream().readAllBytes(),"UTF-8");System.out.println("== named "+e+" "+said.replaceAll("\\s+"," "));
+   Assert.assertTrue(said.contains("سورة الملك = \"كاملة\"; #1"));Assert.assertTrue(said.contains("القارئ"));Assert.assertTrue(said.contains("attached pic"));Assert.assertTrue(said.contains("00:00:03.0"));Assert.assertFalse(new File(dir,"cover.jpg").exists());
+   long had=f.length();set0(j,"title","غيره");tag.invoke(null,app,j,f,bin,bin.getPath());Assert.assertEquals("what has a name keeps it",had,f.length());}
+ }
  @Test public void pausing()throws Exception{
   Application app=RuntimeEnvironment.getApplication();for(int mode=1;mode<3;mode++){
   jobs().clear();Activity a=open(mode,1f);View r=a.getWindow().getDecorView();Object j=job("RUN","رحلة الشتاء إلى وادي رم",46,"22 من 48 م.ب","");set0(j,"length",272L);jobs().add(j);set("running",true);
