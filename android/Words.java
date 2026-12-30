@@ -9,11 +9,18 @@ import org.json.*;
 /** What is said in a video or a sound: kept beside it inside the app, found by its link. */
 final class Words{
  int shift;
- final String title,lang;final boolean auto;final int[] from,to;final String[] said;
+ final String title,lang;/** Written by Sahab from the sound. */final boolean auto,made;final int[] from,to;final String[] said;
  private Words(JSONObject o)throws JSONException{
-  title=o.optString("title");lang=o.optString("lang");auto=o.optBoolean("auto");shift=o.optInt("shift");JSONArray a=o.getJSONArray("lines");int n=a.length();
+  title=o.optString("title");lang=o.optString("lang");auto=o.optBoolean("auto");made=o.optBoolean("made");shift=o.optInt("shift");JSONArray a=o.getJSONArray("lines");int n=a.length();
   from=new int[n];to=new int[n];said=new String[n];
   for(int i=0;i<n;i++){JSONArray l=a.getJSONArray(i);from[i]=Math.max(0,l.getInt(0)+shift);to[i]=Math.max(0,l.getInt(1)+shift);said[i]=l.getString(2);}
+ }
+ static Words of(JSONObject o)throws JSONException{return new Words(o);}
+ /** Another text for one line; none = the line goes. */
+ static void fix(Context c,String url,int item,int k,String text)throws Exception{
+  File f=file(c,url,item);JSONObject o=new JSONObject(new String(java.nio.file.Files.readAllBytes(f.toPath()),"UTF-8"));JSONArray l=o.getJSONArray("lines");
+  if(text.isEmpty())l.remove(k);else l.getJSONArray(k).put(2,text);File n=new File(f.getPath()+".new");java.nio.file.Files.write(n.toPath(),o.toString().getBytes("UTF-8"));
+  java.nio.file.Files.move(n.toPath(),f.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
  }
  /** Letters made alike for a search: no marks, one alif, one yeh. map[i] = where the i-th letter stood. */
  static String fold(String s,int[] map){
@@ -90,7 +97,7 @@ final class Words{
   try{
    JSONArray l=new JSONArray();for(int i=0;i<w.said.length;i++)if(b<=0||w.to[i]>a+200&&w.from[i]<b-200)l.put(new JSONArray().put(Math.max(0,w.from[i]-a)).put((b>0?Math.min(b,w.to[i]):w.to[i])-a).put(w.said[i]));
    if(l.length()==0)return;File f=File.createTempFile("words","",c.getCacheDir());
-   java.nio.file.Files.write(f.toPath(),new JSONObject().put("title",w.title).put("lang",w.lang).put("auto",w.auto).put("lines",l).toString().getBytes("UTF-8"));put(c,to,0,f);
+   java.nio.file.Files.write(f.toPath(),new JSONObject().put("title",w.title).put("lang",w.lang).put("auto",w.auto).put("made",w.made).put("lines",l).toString().getBytes("UTF-8"));put(c,to,0,f);
   }catch(Exception ignored){}
  }
  /** The words of a film that lost some of its parts: those that are left, each moved back by what went before it. */
@@ -100,7 +107,7 @@ final class Words{
    JSONArray l=new JSONArray();int at=0;
    for(int[] k:keep){for(int i=0;i<w.said.length;i++){int x=Math.max(w.from[i],k[0]),z=Math.min(w.to[i],k[1]);if(z-x>=Math.min(400,(w.to[i]-w.from[i])/2)&&z>x)l.put(new JSONArray().put(x-k[0]+at).put(z-k[0]+at).put(w.said[i]));}if(k[1]==Integer.MAX_VALUE)break;at+=k[1]-k[0];}
    if(l.length()==0)return;File f=File.createTempFile("words","",c.getCacheDir());
-   java.nio.file.Files.write(f.toPath(),new JSONObject().put("title",w.title).put("lang",w.lang).put("auto",w.auto).put("lines",l).toString().getBytes("UTF-8"));put(c,to,0,f);
+   java.nio.file.Files.write(f.toPath(),new JSONObject().put("title",w.title).put("lang",w.lang).put("auto",w.auto).put("made",w.made).put("lines",l).toString().getBytes("UTF-8"));put(c,to,0,f);
   }catch(Exception ignored){}
  }
  /** Into Download/Sahab and the archive. */

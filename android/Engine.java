@@ -54,6 +54,9 @@ class Engine {
    case "mute":return "لا يوجد صوت في هذا الفيديو.";
    case "files":return "لم أجد ملفات في هذه الصفحة. بعض الصفحات لا تُظهر ملفاتها إلا بعد الدخول.";
    case "wait":return "يعطي هذا الموقع الرابط بعد انتظار. افتح الصفحة، وحين يجهز اضغط زر التحميل مطولًا وشارك الرابط إلى سحاب.";
+   case "voice":return "تعذّرت كتابة النص من هذا المقطع.";
+   case "silent":return "لم أجد في هذا المقطع كلامًا عربيًا أكتبه.";
+   case "pack":return "تعذّر تنزيل ملف العربية.";
    case "edit":return "تعذّر تجهيز هذا الملف.";
    case "small":return "هذا الحجم لا يكفي لطوله. اختر حجمًا أكبر أو قص منه مقطعًا.";
    case "lost":return "الملف لم يعد في الجوال.";
@@ -229,7 +232,7 @@ class Engine {
     byte[] buf=new byte[65536];int n,shown=-1;
     while((n=in.read(buf))!=-1){
      if(job.ends())throw new Cancelled();
-     if(job.app()&&Work.link())throw new Aside();
+     if((job.app()||job.write())&&Work.link())throw new Aside();
      done+=n;if(done>(250L<<20))throw new Fail("bad");
      out.write(buf,0,n);
      int now=all>0?(int)(done*100/all):0;

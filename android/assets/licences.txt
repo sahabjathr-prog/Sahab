@@ -9,6 +9,12 @@ yt-dlp-ejs
 رخصة Unlicense، وفيه أجزاء برخص MIT وISC
 github.com/yt-dlp/ejs
 
+TinyASR
+يكتب النص من الصوت على الجوال نفسه. البرنامج وملف العربية لصانعه، وتدرّب على أصوات YODAS برخصة CC BY 3.0.
+رخصة Apache 2.0، ومعه Silero VAD برخصة MIT
+github.com/dkaraush/tinyasr
+github.com/snakers4/silero-vad
+
 FFmpeg 7.1
 القص والتصغير ودمج الصوت والصورة.
 رخصة GPL 3، لأن معه x264 وx265 وغيرهما

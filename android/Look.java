@@ -96,7 +96,7 @@ abstract class Look extends Activity {
  TextView label(String s,int size,int color){
   TextView t=new TextView(this);t.setTypeface(medium);t.setText(s);t.setTextColor(color);t.setTextSize(size);t.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);t.setPadding(dp(6),dp(5),dp(6),dp(5));return t;
  }
- static final int HOME=0,DOWN=1,BOX=2,TUNE=3,SUN=4,MOON=5,AUTO=6,BOLT=7,PLAY=8,SHARE=9,BIN=10,PEN=11,LINK=12,DOTS=13,CROSS=14,AGAIN=15,FLAG=16,OK=17,NOTE=18,PAGE=19,VOL=20,PAUSE=21,BACK=22,CC=23,TEXT=24,FULL=25,LOCK=26,FIND=27,COPY=28,FLOAT=29,EAR=30,SIZE=31,CAST=32,LOOP=33,SHOT=34,NEAR=35,PHONE=36,GET=37,NEXT=38,ADD=39,SMALL=40,CUT=41,FAST=42,REW=43,GRID=44,BELL=45,PUT=46,CLOCK=47;
+ static final int HOME=0,DOWN=1,BOX=2,TUNE=3,SUN=4,MOON=5,AUTO=6,BOLT=7,PLAY=8,SHARE=9,BIN=10,PEN=11,LINK=12,DOTS=13,CROSS=14,AGAIN=15,FLAG=16,OK=17,NOTE=18,PAGE=19,VOL=20,PAUSE=21,BACK=22,CC=23,TEXT=24,FULL=25,LOCK=26,FIND=27,COPY=28,FLOAT=29,EAR=30,SIZE=31,CAST=32,LOOP=33,SHOT=34,NEAR=35,PHONE=36,GET=37,NEXT=38,ADD=39,SMALL=40,CUT=41,FAST=42,REW=43,GRID=44,BELL=45,PUT=46,CLOCK=47,WAVE=48;
  Drawable symbol(int id){return symbol(id,id<4?24:21,Color.WHITE);}
  Drawable symbol(int id,int dps,int color){
   int size=dp(dps);
@@ -191,6 +191,8 @@ abstract class Look extends Activity {
     path.moveTo(9,5);path.lineTo(16,12);path.lineTo(9,19);break;
    case CC:
     c.drawRoundRect(2.5f,5,21.5f,19,3.5f,3.5f,p);c.drawLine(13,12,18,12,p);c.drawLine(6,12,10,12,p);c.drawLine(15.5f,15.5f,18,15.5f,p);c.drawLine(6,15.5f,12.5f,15.5f,p);break;
+   case WAVE:
+    c.drawLine(4,10,4,14,p);c.drawLine(8,7,8,17,p);c.drawLine(12,4,12,20,p);c.drawLine(16,8,16,16,p);c.drawLine(20,10.5f,20,13.5f,p);break;
    case TEXT:
     c.drawLine(20,5,8,5,p);c.drawLine(20,9.7f,4,9.7f,p);c.drawLine(20,14.4f,8,14.4f,p);c.drawLine(20,19,13,19,p);break;
    case FULL:

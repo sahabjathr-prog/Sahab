@@ -181,7 +181,7 @@ final class Edit{
   }
  }
  /** The file itself when Android lets it be read by its path, else a copy for the time of the work. */
- private static String path(Context c,Work.Job j,File dir)throws Exception{
+ static String path(Context c,Work.Job j,File dir)throws Exception{
   try(android.database.Cursor q=c.getContentResolver().query(j.src,new String[]{"_data"},null,null,null)){
    if(q!=null&&q.moveToFirst()&&q.getString(0)!=null){File f=new File(q.getString(0));try(FileInputStream i=new FileInputStream(f)){if(i.read()>=0)return f.getPath();}catch(IOException ignored){}}
   }catch(RuntimeException ignored){}

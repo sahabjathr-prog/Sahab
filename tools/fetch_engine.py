@@ -1,7 +1,7 @@
 """python3 tools/fetch_engine.py DIR [ABI]
 Fetches the download engine from its original sources into DIR, ready to be added to the APK:
   ABI is arm64-v8a, or armeabi-v7a for phones whose Android is 32-bit.
-  DIR/lib/ABI/lib{python,qjs,ffmpeg,ffprobe}.so
+  DIR/lib/ABI/lib{python,qjs,ffmpeg,ffprobe,write}.so
   DIR/assets/runtime.zip   Python, FFmpeg libraries, yt-dlp, certificates and android/engine.py
   DIR/assets/engine.version  number of yt-dlp + engine.py; phones take a renewed engine only if its number is higher
   DIR/assets/engine.id     fingerprint of runtime.zip: a new one makes phones unpack the engine again
@@ -22,6 +22,9 @@ SOURCES=dict(
  curl=(PYPI+'9e/c1/2caa57ae8944daa2e1992e93d590dd1fc27086101725bd898ac29909ea46/curl_cffi-0.17.1-cp313-cp313-android_24_arm64_v8a.whl','60d0030e9962553b95850c2b0b4ced93de03b5d20dfb74be593256796bea8174'),
  curl_test=(PYPI+'cc/08/e381c2b9883fa1416ef440a44b39f38363b7d2888311f95591394b2c61b5/curl_cffi-0.17.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl','1772943383feef3e9d3234c0f7955a7a03de8ccf4b9d765a61d03fa3918bd232'),
  certifi=(PYPI+'6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl','7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f'))
+# Writes words from sound: made from voice/ by the workflow "voice"
+WRITE={'arm64-v8a':'8417a492e308e95b2b472e8b99c3ade7b0965784703429de82971d4efa4dda33','armeabi-v7a':'9416e213f39fc0880c8e7ea8c613ca705823017453e6655f6e23e92093801cc5'}
+VOICE='https://github.com/sahabjathr-prog/Sahab/releases/download/voice/write-'
 # Raise REVISION when android/engine.py changes and yt-dlp does not; back to 0 with a new yt-dlp.
 REVISION=21
 PROTOCOL=4
@@ -30,16 +33,18 @@ CACHE=ROOT/'out'/'cache'
 ABIS=('arm64-v8a','armeabi-v7a')
 
 def fetch(name):
- url,sha=SOURCES[name];path=CACHE/url.rsplit('/',1)[1]
+ return zipfile.ZipFile(io.BytesIO(get(*SOURCES[name])))
+def get(url,sha):
+ path=CACHE/url.rsplit('/',1)[1]
  if path.exists():
   data=path.read_bytes()
-  if hashlib.sha256(data).hexdigest()==sha:return zipfile.ZipFile(io.BytesIO(data))
+  if hashlib.sha256(data).hexdigest()==sha:return data
  print('Fetching',path.name,file=sys.stderr)
  with urllib.request.urlopen(url,timeout=120) as r:data=r.read()
  if hashlib.sha256(data).hexdigest()!=sha:sys.exit(f'SHA-256 mismatch: {url}')
  CACHE.mkdir(parents=True,exist_ok=True)
  part=path.with_name(path.name+'.part');part.write_bytes(data);os.replace(part,path)
- return zipfile.ZipFile(io.BytesIO(data))
+ return data
 
 def version():
  y,m,d=re.search(r'yt_dlp-(\d+)\.(\d+)\.(\d+)-',SOURCES['yt_dlp'][0]).groups()
@@ -68,6 +73,7 @@ def main(target,abi=ABIS[0]):
  libs=target/'lib'/abi;libs.mkdir(parents=True,exist_ok=True)
  for z,names in ((library,('python','qjs')),(ffmpeg,('ffmpeg','ffprobe'))):
   for n in names:(libs/f'lib{n}.so').write_bytes(z.read(f'{JNI}lib{n}.so'))
+ (libs/'libwrite.so').write_bytes(get(VOICE+abi,WRITE[abi]))
  files,links={},{}
  for z,name in ((library,'python'),(ffmpeg,'ffmpeg')):
   inner=zipfile.ZipFile(io.BytesIO(z.read(f'{JNI}lib{name}.zip.so')))

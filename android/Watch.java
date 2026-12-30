@@ -610,7 +610,28 @@ public class Watch extends Look{
   Work.Job j=Early.job;if(coming==null||j==null||!mine())return;boolean stopped=j.ends()||j.state==Work.FAIL||j.state==Work.HOLD;int at=Play.at();
   coming.setText(stopped?"توقف التحميل.":(Early.more(j)?"نسخة أخف من الموقع، تستهلك إنترنت إضافيًا":Play.playing()&&Early.now!=null&&at>=Early.limit(Play.length())+1500?"ينتظر التحميل…":"يُعرض ما نزل منه")+"  ·  "+j.percent+"%");
  }
+ // ---- the words written from the sound
+ /** Not for what is still coming, not for the private folder, and not for a recitation. */
+ boolean writes(){return !early()&&!track.secret&&!Voice.recited(track.name);}
+ ProgressBar wbar;TextView wline;String wshape="";
+ String shape(Work.Job j){return j==null?"":j.state==Work.FAIL?"x"+j.why:"on";}
+ void write(){
+  Work.Job j=Work.writing(key(),track.item);Runnable go=()->{if(checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0&&Build.VERSION.SDK_INT>=33&&!prefs.getBoolean("asked",false)){prefs.edit().putBoolean("asked",true).apply();requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);}Work.write(this,track.uri,track.name,track.type,key(),track.item,Math.max(track.length,Play.length()/1000));sync();};
+  if(Voice.has(this)||j!=null){go.run();return;}
+  Sheet s=new Sheet("اكتب النص من الصوت");TextView t=label("يسمع سحاب الكلام العربي ويكتبه على جوالك.\nفي أول مرة ينزّل ملف العربية: "+Engine.mb(Voice.SIZE)+".\n\nهذا المقطع يحتاج "+Voice.about(Voice.needs(this,Math.max(track.length,Play.length()/1000)))+".",16,ink);
+  t.setLineSpacing(0,1.25f);t.setPadding(dp(6),dp(6),dp(6),dp(12));s.view(t).buttons("نزّله واكتب",go,"إلغاء").show();
+ }
+ /** Another text for one line: heard again as often as needed, then kept. */
+ void correct(int k){
+  int from=words.from[k],to=Math.max(words.to[k],from+800);Sheet s=new Sheet("صحّح السطر");EditText e=field("اتركه فارغًا ليُحذف السطر");e.setInputType(0x20001);e.setSingleLine(false);e.setMaxLines(4);e.setCompoundDrawables(null,null,null,null);e.setText(words.said[k]);e.setSelection(e.length());
+  GradientDrawable g=bg(night?0x1cffffff:0xb0ffffff);g.setCornerRadius(dp(16));g.setStroke(dp(1),orange);e.setBackground(g);e.setPadding(dp(12),dp(10),dp(12),dp(10));e.setMinHeight(dp(54));s.view(e);
+  LinearLayout r=box(true);r.setPadding(0,dp(8),0,0);boolean was=Play.playing();
+  add(r,button("احفظ",true,()->{try{Words.fix(this,key(),track.item,k,e.getText().toString().replaceAll("\\s+"," ").trim());}catch(Exception x){snack("تعذّر حفظ التصحيح.",null,null,null);}s.dismiss();words=Words.get(this,key(),track.item);line=-2;touched=0;words();sync();}),1);
+  add(r,button(PLAY,"اسمعه",false,()->{Play.part(from,to);if(!Play.playing())Play.play();sync();}),1);s.view(r);
+  Play.pause();s.setOnDismissListener(d->{if(Play.a==from)Play.part(-1,0);if(was)Play.play();sync();});s.show();
+ }
  void words(){
+  Work.Job wj=Work.writing(key(),track.item);boolean writing=wj!=null&&wj.state!=Work.FAIL;wshape=shape(wj);wbar=null;wline=null;if(writing)words=wj.live;
   coming=null;  card.removeAllViews();list=null;wait=null;
   if(cutter!=null){card.addView(cutter.view(),-1,-1);return;}
   if(early()){coming=label("",15,secondary());coming.setGravity(Gravity.CENTER);coming.setPadding(dp(14),dp(12),dp(14),dp(12));card.addView(coming,-1,-2);}
@@ -622,40 +643,47 @@ public class Watch extends Look{
    add(card,seg(n,n,tabs.indexOf(tab),i->{tab=tabs.get(i);card.post(this::words);}),0);
    if(tab>0){card.addView(tab==1?chapters():others(),new LinearLayout.LayoutParams(-1,0,1));return;}
   }
-  if(words==null){
-   if(track.sound()){TextView t=label("يكمل التشغيل ولو أُغلقت الشاشة أو خرجت من سحاب",15,secondary());t.setGravity(Gravity.CENTER);card.addView(t,-1,-2);if(track.url.isEmpty()||Work.fetching(track.url,track.item)==null)return;}
+  if(words==null&&!writing){
+   if(track.sound()){TextView t=label("يكمل التشغيل ولو أُغلقت الشاشة أو خرجت من سحاب",15,secondary());t.setGravity(Gravity.CENTER);card.addView(t,-1,-2);if(writes())add(card,button(WAVE,wj!=null?wj.why+"  أعد المحاولة":"اكتب النص من الصوت",true,this::write),0);if(track.url.isEmpty()||Work.fetching(track.url,track.item)==null)return;}
+   if(writes()&&!track.sound())add(card,button(WAVE,wj!=null?wj.why+"  أعد المحاولة":"اكتب النص من الصوت",true,this::write),0);
    if(!track.url.isEmpty()&&!track.secret){wait=button(TEXT,"أحضر النص والترجمة",false,this::fetch);add(card,wait,0);}
    add(card,button(CC,"أضف ملف ترجمة من الجوال",false,this::pick),0);return;
   }
   LinearLayout all=box(false);panel(all);all.setPadding(dp(6),dp(2),dp(6),dp(6));card.addView(all,-1,-1);
   LinearLayout head=box(true);TextView t=label(tabs.size()>1?"":"النص",17,orange);t.setTypeface(bold);head.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+  if(writing){head.addView(corner(CROSS,"إلغاء الكتابة",()->{Work.Job j=Work.writing(key(),track.item);if(j!=null)Work.cancel(this,j);}),dp(48),dp(46));all.addView(head,-1,-2);wait=null;}
   find=field("ابحث عن كلمة");find.setInputType(1);find.setCompoundDrawables(null,null,null,null);find.setVisibility(8);
   head.addView(corner(FIND,"بحث في النص",()->{boolean on=find.getVisibility()!=0;find.setVisibility(on?0:8);if(on){find.requestFocus();getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(find,0);}else{find.setText("");getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(find.getWindowToken(),0);}}),dp(48),dp(46));
   LinearLayout tune=box(false);tune.setVisibility(8);
   head.addView(corner(CC,"إضافة ترجمة وضبطها",()->tune.setVisibility(tune.getVisibility()==0?8:0)),dp(48),dp(46));
-  LinearLayout row=box(true);add(row,button(CC,"ملف من الجوال",false,this::pick),1);if(!track.url.isEmpty()&&!track.secret){wait=button(TEXT,"من الموقع",false,this::fetch);add(row,wait,1);}tune.addView(row,-1,-2);
+  LinearLayout row=box(true);add(row,button(CC,"ملف من الجوال",false,this::pick),1);if(!track.url.isEmpty()&&!track.secret){wait=button(TEXT,"من الموقع",false,this::fetch);add(row,wait,1);}tune.addView(row,-1,-2);if(writes()&&(words==null||!words.made))add(tune,button(WAVE,"اكتبه من الصوت",false,this::write),0);
   LinearLayout when=box(true);TextView now=label("",15,ink);now.setTypeface(bold);now.setGravity(Gravity.CENTER);
-  Runnable say=()->now.setText(words.shift==0?"في وقتها":(words.shift>0?"تتأخر ":"تسبق ")+(Math.abs(words.shift)%1000==0?Math.abs(words.shift)/1000+"":Math.abs(words.shift)/1000f+"")+" ث");say.run();
+  Runnable say=()->now.setText(words.shift==0?"في وقتها":(words.shift>0?"تتأخر ":"تسبق ")+(Math.abs(words.shift)%1000==0?Math.abs(words.shift)/1000+"":Math.abs(words.shift)/1000f+"")+" ث");if(words!=null)say.run();
   java.util.function.IntConsumer by=d->{try{int k=words.shift+d;Words.shift(this,key(),track.item,k);words=Words.get(this,key(),track.item);line=-2;touched=0;say.run();sync();}catch(Exception e){}};
   when.addView(sign("−","الترجمة أبكر نصف ثانية",()->by.accept(-500)),dp(56),dp(48));when.addView(now,new LinearLayout.LayoutParams(0,-2,1));when.addView(sign("+","الترجمة أبعد نصف ثانية",()->by.accept(500)),dp(56),dp(48));tune.addView(when,-1,-2);
   if(!track.secret)head.addView(corner(PAGE,"قراءة النص كاملًا",()->startActivity(Read.of(this,track.uri,track.name,key(),track.item))),dp(48),dp(46));
   if(!track.secret)head.addView(corner(DOWN,"حفظ النص",()->Read.keep(this,words,track.name,key(),track.item)),dp(48),dp(46));
-  all.addView(head,-1,-2);all.addView(tune,-1,-2);all.addView(find,-1,dp(48));
-  rows=new ArrayList<>();for(int i=0;i<words.said.length;i++)rows.add(i);
+  if(!writing){all.addView(head,-1,-2);all.addView(tune,-1,-2);all.addView(find,-1,dp(48));}
+  if(writing)while(head.getChildCount()>2)head.removeViewAt(2); // nothing to search or keep yet
+  if(!writing&&words.made){TextView n=label("كتبه سحاب من الصوت، وقد يخطئ. لا تعتمد عليه في القرآن والحديث.",13,secondary());n.setGravity(Gravity.CENTER);n.setPadding(dp(8),dp(5),dp(8),dp(5));GradientDrawable g=bg(night?0x14ffffff:0x18234263);g.setCornerRadius(dp(12));n.setBackground(g);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(dp(4),0,dp(4),dp(4));all.addView(n,p);}
+  rows=new ArrayList<>();for(int i=0;words!=null&&i<words.said.length;i++)rows.add(i);
   list=slim(new ListView(this));list.setDivider(null);list.setSelector(new ColorDrawable(0));list.setVerticalFadingEdgeEnabled(true);list.setFadingEdgeLength(dp(22));list.setCacheColorHint(0);
   list.setAdapter(new BaseAdapter(){
    public int getCount(){return rows.size();}public Object getItem(int i){return i;}public long getItemId(int i){return rows.get(i);}
    public View getView(int i,View v,ViewGroup g){
     LinearLayout l=(LinearLayout)v;int k=rows.get(i);
-    if(l==null){l=box(true);TextView a=label("",12,secondary()),b=label("",16,ink);a.setPadding(dp(4),0,dp(2),0);a.setTextSize(1,12);b.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);b.setPadding(dp(6),dp(8),dp(8),dp(8));l.addView(a,dp(48),-2);l.addView(b,new LinearLayout.LayoutParams(0,-2,1));l.setMinimumHeight(dp(46));}
+    if(l==null){l=box(true);TextView a=label("",12,secondary()),b=label("",16,ink);a.setPadding(dp(4),0,dp(2),0);a.setTextSize(1,12);b.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);b.setPadding(dp(6),dp(8),dp(8),dp(8));l.addView(a,dp(48),-2);l.addView(b,new LinearLayout.LayoutParams(0,-2,1));ImageView pen=corner(PEN,"صحّح السطر",()->{});pen.setFocusable(false);l.addView(pen,dp(42),dp(42));l.setMinimumHeight(dp(46));}
     TextView a=(TextView)l.getChildAt(0),b=(TextView)l.getChildAt(1);a.setText(time(words.from[k]/1000));b.setText(words.said[k]);
-    boolean on=k==line;b.setTypeface(on?bold:medium);b.setTextColor(on?ink:secondary());l.setBackground(on?round(0x33ff720d,14):touch());return l;
+    boolean on=k==line;View pen=l.getChildAt(2);pen.setVisibility(on&&!writing?0:8);pen.setOnClickListener(x->correct(k));b.setTypeface(on?bold:medium);b.setTextColor(on?ink:secondary());l.setBackground(on?round(0x33ff720d,14):touch());return l;
    }
   });
   list.setOnItemClickListener((p,v,i,id)->{touched=0;if(Play.a>=0)Play.part(-1,0);Play.go(words.from[(int)id]);if(!Play.playing())Play.play();sync();});
   list.setOnItemLongClickListener((p,v,i,id)->{int k=(int)id;touched=0;Play.part(words.from[k],Math.max(words.to[k],words.from[k]+800));if(!Play.playing())Play.play();sync();return true;}); // held: this line again and again
   list.setOnTouchListener((v,e)->{touched=SystemClock.uptimeMillis();return false;});
   all.addView(list,new LinearLayout.LayoutParams(-1,0,1));
+  if(writing){
+   wline=label("",14,secondary());wline.setGravity(Gravity.CENTER);wbar=bar();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(8));p.setMargins(dp(12),dp(8),dp(12),dp(2));all.addView(wbar,p);all.addView(wline,-1,-2);written(wj);return;
+  }
   find.addTextChangedListener(new android.text.TextWatcher(){
    public void afterTextChanged(android.text.Editable e){String w=e.toString().trim().toLowerCase(Locale.ROOT);rows=new ArrayList<>();for(int i=0;i<words.said.length;i++)if(w.isEmpty()||words.said[i].toLowerCase(Locale.ROOT).contains(w))rows.add(i);((BaseAdapter)list.getAdapter()).notifyDataSetChanged();}
    public void beforeTextChanged(CharSequence s,int a,int b,int c){}public void onTextChanged(CharSequence s,int a,int b,int c){}
@@ -663,9 +691,19 @@ public class Watch extends Look{
  }
  TextView sign(String s,String name,Runnable run){TextView t=label(s,24,ink);t.setTypeface(bold);t.setGravity(Gravity.CENTER);t.setPadding(0,0,0,0);t.setContentDescription(name);t.setBackground(touch());t.setOnClickListener(v->run.run());return t;}
  void fetch(){if(!track.url.isEmpty())Work.fetch(this,track.url,track.item,track.name);}
+ /** What is written so far, as it comes: the lines that are there stay where they are. */
+ void written(Work.Job j){
+  if(wline==null||j==null)return;String s=j.state==Work.WAIT?j.percent>0?"توقف عند "+j.percent+"%، ويكمل بعد التحميل":Work.running?"يبدأ بعد التحميل":"يبدأ الآن…":(Voice.has(this)?"":"ملف العربية: ")+j.line;if(!s.contentEquals(wline.getText()))wline.setText(s);wbar.setProgress(j.percent,fx);
+  if(j.live!=null&&j.live!=words){words=j.live;for(int i=rows.size();i<words.said.length;i++)rows.add(i);while(rows.size()>words.said.length)rows.remove(rows.size()-1);((BaseAdapter)list.getAdapter()).notifyDataSetChanged();}
+ }
  int lastW;
  void sync(){
   if(track==null||stage==null)return;
+  if(card!=null&&cutter==null){
+   Work.Job j=Work.writing(key(),track.item);String s=shape(j);
+   if(!s.equals(wshape)){boolean was=wshape.equals("on");wshape=s;if(was){words=Words.get(this,key(),track.item);if(j==null&&words!=null&&words.made){Work.wrote=null;cc=true;prefs.edit().putInt("cc",1).apply();}}line=-2;touched=0;words();}
+   else written(j);
+  }
   if(wait!=null&&!track.url.isEmpty()){
    Work.Job j=Work.fetching(track.url,track.item);
    if(j==null&&"on".equals(wait.getTag())){wait.setTag(null);Words w=Words.get(this,key(),track.item);if(w!=null)fresh();else wait.setText("أحضر النص والترجمة");}

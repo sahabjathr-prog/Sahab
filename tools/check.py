@@ -10,7 +10,7 @@ with zipfile.ZipFile(apk) as z:
  abis={n.split('/')[1] for n in z.namelist() if n.startswith('lib/')};assert len(abis)==1,abis
  abi=abis.pop();kind={'arm64-v8a':b'\x02','armeabi-v7a':b'\x01'}[abi]
  if len(sys.argv)>2:assert (abi=='armeabi-v7a')==apk.stem.endswith('-32'),'wrong file name'
- for binary in ('python','ffmpeg','ffprobe','qjs'):
+ for binary in ('python','ffmpeg','ffprobe','qjs','write'):
   assert z.read(f'lib/{abi}/lib{binary}.so')[:5]==b'\x7fELF'+kind,binary
  assert len(z.read('assets/engine.id'))==16 and int(z.read('assets/engine.version'))>2026000000
  with zipfile.ZipFile(io.BytesIO(z.read('assets/runtime.zip'))) as r:

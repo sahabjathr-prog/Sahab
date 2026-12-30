@@ -846,6 +846,48 @@ public class ShotTest{
    a=Robolectric.buildActivity(K,new Intent(i).putExtra(Intent.EXTRA_STREAM,android.net.Uri.parse("content://nobody/film"))).setup().get();idle();find(dialog(),"احفظه في سحاب").performClick();for(int k=0;k<100&&find(dialog(),"لم يعطِ")==null;k++){Thread.sleep(40);idle();}Assert.assertNotNull(find(dialog(),"لم يعطِ"));a.finish();}
   Object j=job("RUN","منشور",0,"","");set0(j,"url","https://t.me/c/1/2");Service s=Robolectric.buildService((Class<? extends Service>)Class.forName("app.sahab.video.Work")).get();net(app,1);java.lang.reflect.Method w=s.getClass().getDeclaredMethod("work",j.getClass());w.setAccessible(true);w.invoke(s,j);Assert.assertEquals("fail",get(j,"state"));Assert.assertEquals("tgc",get(j,"kind"));
  }
+ @Test public void voice()throws Exception{
+  Application app=RuntimeEnvironment.getApplication();net(app,1);
+  java.lang.reflect.Method recited=method("Voice","recited");
+  for(String s:new String[]{"سورة الملك","تلاوة خاشعة","القرآن الكريم كاملًا","ما تيسر من سور القرآن","Surah Yasin"})Assert.assertEquals(s,true,recited.invoke(null,s));
+  for(String s:new String[]{"شرح درس الكسور","تفسير سورة الملك","أسوار القدس","درس عن القرآن","رحلة","مسورة",""})Assert.assertEquals(s,false,recited.invoke(null,s));
+  List<String[]> w=new ArrayList<>();int at=0;for(String x:"أهلًا بكم في درس الكسور. اليوم نتعلم كيف نجمع نصفًا وربعًا، ثم نتدرب على ذلك من الكتاب حتى نتقنه تمامًا أووووووه نعم".split(" ")){w.add(new String[]{at+"",(at+300)+"","0",x});at+=320;}w.add(new String[]{"60000","60200","0","انتهى."});
+  org.json.JSONArray l=(org.json.JSONArray)method("Voice","lines").invoke(null,w);System.out.println("== lines "+l);Assert.assertEquals("أهلًا بكم في درس الكسور.",l.getJSONArray(0).getString(2));Assert.assertEquals("انتهى.",l.getJSONArray(l.length()-1).getString(2));Assert.assertFalse(l.toString().contains("وووو"));
+  for(int i=0;i<l.length();i++){Assert.assertTrue(l.getJSONArray(i).getString(2).length()<62);if(i>0)Assert.assertTrue(l.getJSONArray(i).getInt(0)>=l.getJSONArray(i-1).getInt(1));}
+  // the real program, stopped by a link and going on; a film without a sound, and one without words
+  String real=System.getenv("VOICE");if(real!=null){
+   Robolectric.setupContentProvider(Real.class,"real");File dir=new File(app.getCacheDir(),"v"),with=new File(real);java.lang.reflect.Method run=method("Voice","run",6);jobs().clear();
+   Object j=job("RUN","x",0,"","");set0(j,"q","write");set0(j,"key","content://real/1");set0(j,"src",android.net.Uri.parse("content://real/1"));set0(j,"length",60L);Real.file=new File(with,"talk.mp4");
+   Object link=job("WAIT","رابط",0,"","");jobs().add(link);dir.mkdirs();
+   int stops=0;while(true)try{run.invoke(null,app,j,dir,with,real,with);break;}catch(java.lang.reflect.InvocationTargetException e){if(!e.getCause().getClass().getName().endsWith("Aside"))throw new AssertionError(e.getCause());if(++stops==2)jobs().clear();}
+   Object said=method("Words","get").invoke(null,app,"content://real/1",0);String all=(String)method("Words","text").invoke(said);System.out.println("== voice, stops "+stops+" "+get(j,"percent")+" "+get(j,"line")+"\n"+all+method("Words","srt").invoke(said));
+   Assert.assertEquals(2,stops);Assert.assertEquals(6,all.split("استعد للانطلاق",-1).length-1);Assert.assertEquals(6,all.split("دؤوب",-1).length-1);Assert.assertEquals(true,get(said,"made"));int[] f=(int[])get(said,"from");for(int i=1;i<f.length;i++)Assert.assertTrue(f[i]>f[i-1]);Assert.assertTrue(f[f.length-1]>50000&&f[f.length-1]<60500);
+   for(String[] x:new String[][]{{"mute.mp4","mute"},{"wordless.mp4","silent"}}){Real.file=new File(with,x[0]);File d=new File(app.getCacheDir(),x[1]);d.mkdirs();try{run.invoke(null,app,j,d,with,real,with);Assert.fail(x[0]);}catch(java.lang.reflect.InvocationTargetException e){Assert.assertEquals(x[1],e.getCause().getMessage());}}
+  }
+  // the page
+  Robolectric.setupContentProvider(Fake.class,"fake");Class<? extends Activity> W=(Class<? extends Activity>)Class.forName("app.sahab.video.Watch");File home=(File)method("Voice","home").invoke(null,app);String key="https://youtu.be/abcdefghijk";
+  for(int mode=1;mode<3;mode++)for(int kind=0;kind<2;kind++){
+   String type=kind==0?"video/mp4":"audio/mp4",n=mode+""+kind;int id=kind+1;jobs().clear();((File)method("Words","file").invoke(null,app,key,0)).delete();home.delete();app.getSharedPreferences("local",0).edit().putInt("mode",mode).putBoolean("asked",true).remove("places").commit();play("close",new Class[0]);
+   Activity a=Robolectric.buildActivity(W,watch(app,id,type,"شرح درس الكسور للصف الرابع",725000)).setup().get();idleFor(600);View r=a.getWindow().getDecorView();shot(a,"voice_button"+n,false);
+   find(r,"اكتب النص من الصوت").performClick();idle();shot(a,"voice_ask"+n,true);Assert.assertEquals(0,jobs().size());find(dialog(),"نزّله واكتب").performClick();idleFor(300);Assert.assertEquals(1,jobs().size());Object j=jobs().get(0);Assert.assertEquals("write",get(j,"q"));Assert.assertEquals(725L,get(j,"length"));
+   set0(j,"state","run");set0(j,"line","12 م.ب من 32 م.ب");set0(j,"percent",38);idleFor(1200);shot(a,"voice_get"+n,false);Assert.assertNotNull(find(r,"ملف العربية: 12"));Assert.assertNull(find(r,"اكتب النص من الصوت"));
+   home.mkdirs();words(app);Object whole=method("Words","get").invoke(null,app,"https://www.youtube.com/watch?v=abcdefghijk",0);File kept=(File)method("Words","file").invoke(null,app,key,0);if(kept.exists())kept.delete();
+   org.json.JSONArray some=new org.json.JSONArray();for(int i=0;i<4;i++)some.put(new org.json.JSONArray().put(i*3500).put(i*3500+3000).put(((String[])get(whole,"said"))[i]));set0(j,"live",method("Words","of").invoke(null,new org.json.JSONObject().put("lines",some)));set0(j,"line","كتب 4:35 من 12:05  ·  بقي نحو دقيقة");idleFor(1200);
+   shot(a,"voice_run"+n,false);Assert.assertNotNull(find(r,"كتب 4:35"));Assert.assertNotNull(find(r,"إلغاء الكتابة"));Assert.assertNotNull(find(r,"فكل نصف"));Assert.assertNull(find(r,"صحّح السطر"));Assert.assertNull(find(r,"بحث في النص"));
+   if(kind==1){find(r,"إلغاء الكتابة").performClick();idleFor(1200);set0(j,"state","fail");set0(j,"why","لم أجد في هذا المقطع كلامًا عربيًا أكتبه.");if(!jobs().contains(j))jobs().add(j);idleFor(1200);shot(a,"voice_none"+n,false);Assert.assertNotNull(find(r,"لم أجد في هذا المقطع"));a.finish();continue;}
+   // ready
+   words(app);File said=(File)method("Words","file").invoke(null,app,"https://www.youtube.com/watch?v=abcdefghijk",0);org.json.JSONObject o=new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(said.toPath()),"UTF-8"));o.put("made",true);kept=(File)method("Words","file").invoke(null,app,key,0);java.nio.file.Files.write(kept.toPath(),o.toString().getBytes("UTF-8"));
+   jobs().clear();play("go",new Class[]{int.class},266500);idleFor(1500);idle();shot(a,"voice_done"+n,false);Assert.assertNotNull(find(r,"كتبه سحاب من الصوت"));Assert.assertNotNull(find(r,"بحث في النص"));
+   View pen=find(r,"صحّح السطر");Assert.assertNotNull(pen);pen.performClick();idle();shot(a,"voice_fix"+n,true);Assert.assertEquals(false,play("playing",new Class[0]));
+   android.widget.EditText e=(android.widget.EditText)find(dialog(),android.widget.EditText.class);String was=e.getText().toString();int k=(Integer)get(a,"line");find(dialog(),"اسمعه").performClick();idleFor(200);Assert.assertEquals(true,play("playing",new Class[0]));e.setText("السطر  الصحيح");find(dialog(),"احفظ").performClick();idleFor(400);
+   Object now=method("Words","get").invoke(null,app,key,0);System.out.println("== fixed "+k+" "+was);Assert.assertTrue(Arrays.asList((String[])get(now,"said")).indexOf("السطر الصحيح")>=0);Assert.assertEquals(200,((String[])get(now,"said")).length);Assert.assertEquals(-1,get(null,"Play.a"));a.finish();
+  }
+  home.delete();play("close",new Class[0]);jobs().clear();
+  // a recitation has no such button
+  {Activity a=Robolectric.buildActivity(W,watch(app,3,"video/mp4","سورة الملك",725000)).setup().get();((File)method("Words","file").invoke(null,app,key,0)).delete();idleFor(300);Activity b=Robolectric.buildActivity(W,watch(app,3,"video/mp4","سورة الملك",725000)).setup().get();idleFor(600);Assert.assertNull(find(b.getWindow().getDecorView(),"اكتب النص"));Assert.assertNotNull(find(b.getWindow().getDecorView(),"أحضر النص"));a.finish();b.finish();play("close",new Class[0]);}
+  // whose turn it is
+  java.lang.reflect.Method turn=method("Work","turn");Object x=job("WAIT","a",0,"",""),y=job("WAIT","b",0,"","");set0(x,"q","write");Assert.assertTrue((Integer)turn.invoke(null,x)>(Integer)turn.invoke(null,y));jobs().add(x);Assert.assertEquals(false,method("Work","link").invoke(null));jobs().add(y);Assert.assertEquals(true,method("Work","link").invoke(null));jobs().clear();
+ }
  public static class Lender extends ContentProvider{
   static File film;public boolean onCreate(){return true;}public String getType(android.net.Uri u){return "video/mp4";}
   public ParcelFileDescriptor openFile(android.net.Uri u,String m)throws FileNotFoundException{return ParcelFileDescriptor.open(film,ParcelFileDescriptor.MODE_READ_ONLY);}

@@ -34,7 +34,9 @@ public class Work extends Service {
   Uri src;int from,to;long limit;boolean send;String key="",pick="";
   /** What is taken away ("from-to,from-to"), or how long each piece of a series is; and all the pieces when they are saved. */
   String parts="";int each;List<Uri> pieces=new ArrayList<>();boolean series(){return each>0;}
-  boolean edit(){return "edit".equals(q);}
+  boolean edit(){return "edit".equals(q)||write();}
+  /** The words written from the sound of a saved file (q "write"), and those that are ready so far. */
+  boolean write(){return "write".equals(q);}volatile Words live;
   /** Put off: "wifi", or "night" with the moment it may begin. */
   String when="";long at;
   /** Who it is by, and its picture on the net: for the sound's own tags. */
@@ -121,7 +123,8 @@ public class Work extends Service {
   return null;
  }
  /** A link waits: the app's own update is never in its way. */
- static boolean link(){return waiting()>0;}
+ static boolean link(){for(Job j:jobs)if(ready(j)&&!j.app()&&!j.write())return true;return false;}
+ static boolean fresher(){for(Job j:jobs)if(ready(j)&&j.app())return true;return false;}
  static int waiting(){int n=0;for(Job j:jobs)if(ready(j)&&!j.app())n++;return n;}
  /** The last links that were given to Sahab, as numbers only, so that the clipboard does not offer them again. */
  static boolean known(Context c,String url){return (" "+c.getSharedPreferences("local",0).getString("links","")+" ").contains(" "+Engine.same(url).hashCode()+" ");}
@@ -148,10 +151,19 @@ public class Work extends Service {
   j=fresh();j.url=url;j.item=item;j.q="text";j.lang="best";j.title=title;jobs.add(j);keep(c);changed();go(c);
  }
  static Job fetching(String url,int item){for(Job j:jobs)if(j.words()&&j.form.isEmpty()&&j.lang.equals("best")&&j.url.equals(url)&&j.item==item)return j;return null;}
+ /** Writes the words of a saved file from its sound. */
+ static void write(Context c,Uri src,String name,String type,String key,int item,long length){
+  load(c);Job j=writing(key,item);if(j!=null){if(j.state==FAIL)retry(c,j);return;}
+  for(Job x:jobs)if(x.state==DONE)jobs.remove(x);
+  j=fresh();j.q="write";j.url="";j.src=src;j.title=name;j.type=type;j.key=key;j.item=item;j.length=length;jobs.add(j);keep(c);changed();go(c);
+ }
+ static Job writing(String key,int item){for(Job j:jobs)if(j.write()&&j.state!=DONE&&j.key.equals(key)&&j.item==item)return j;return null;}
+ /** The last whose words were written while the app was open, until it is told. */
+ static volatile Job wrote;
  /** A part of a saved file, or a smaller one; the work goes through the same list. Null when it is there already. */
  static Job edit(Context c,Uri src,String name,String type,String key,int item,int from,int to,long limit,boolean send){return edit(c,src,name,type,key,item,from,to,limit,send,"",0);}
  static Job edit(Context c,Uri src,String name,String type,String key,int item,int from,int to,long limit,boolean send,String parts,int each){
-  load(c);for(Job x:jobs)if(x.edit()&&x.state!=DONE&&x.src.equals(src)&&x.from==from&&x.to==to&&x.limit==limit&&x.parts.equals(parts)&&x.each==each){if(x.state==FAIL){retry(c,x);return x;}return null;}
+  load(c);for(Job x:jobs)if(x.edit()&&!x.write()&&x.state!=DONE&&x.src.equals(src)&&x.from==from&&x.to==to&&x.limit==limit&&x.parts.equals(parts)&&x.each==each){if(x.state==FAIL){retry(c,x);return x;}return null;}
   for(Job x:jobs)if(x.state==DONE)jobs.remove(x);
   Job j=fresh();j.q="edit";j.url="";j.src=src;j.title=name;j.type=type;j.key=key;j.item=item;j.from=from;j.to=to;j.limit=limit;j.send=send;j.parts=parts;j.each=each;jobs.add(j);keep(c);changed();go(c);return j;
  }
@@ -278,14 +290,15 @@ public class Work extends Service {
   stopForeground(true);stopSelf();
  }
  volatile boolean over;
+ static int turn(Job j){return j.write()?2:j.app()?1:0;}
  void loop(){
   PowerManager.WakeLock wake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"sahab:download");
   wake.acquire(6*3600000L);
   try{
    while(!over){
-    Job next=null;for(Job j:jobs)if(ready(j)&&(next==null||next.app())){next=j;if(!j.app())break;} // links before the update
+    Job next=null;for(Job j:jobs)if(ready(j)&&(next==null||turn(j)<turn(next)))next=j; // links before the update, and both before writing
     if(next==null)break;
-    now=next;next.state=RUN;next.line="يجهّز التحميل…";keep(this);changed();
+    now=next;next.state=RUN;next.line=next.write()?"يفتح الملف…":"يجهّز التحميل…";keep(this);changed();
     work(next);
     now=null;keep(this);changed();
    }
@@ -308,6 +321,7 @@ public class Work extends Service {
      if(visible)arrived=true;else tell(j);
      return;
     }
+    if(j.write()){Voice.run(this,j,dir(this,j));jobs.remove(j);Engine.wipe(dir(this,j));j.state=DONE;if(visible)wrote=j;else tell(j);return;}
     save(j);if(j.state!=ASK&&!j.edit()&&!j.here&&!j.counted){j.counted=true;Tally.count(this,j.url,null,"");}if(j.state==RUN){jobs.remove(j);return;}tell(j);return;
    }
    catch(Throwable e){
@@ -315,10 +329,12 @@ public class Work extends Service {
     if(j.paused&&!j.cancelled){rest(this,j);return;}
     if(j.cancelled||e instanceof Engine.Cancelled){jobs.remove(j);Engine.wipe(dir(this,j));return;}
     String kind=Engine.kind(this,e);
+    // writing needs no network, once it has what it writes with
+    if(j.write())kind=e instanceof Engine.Fail?e.getMessage():kind.equals("space")?kind:Voice.has(this)?"voice":"net";
     if(j.app()&&kind.equals("other"))kind=e instanceof java.net.SocketException||e instanceof java.net.SocketTimeoutException||e instanceof java.net.UnknownHostException||e instanceof EOFException||e instanceof java.net.ProtocolException?"net":"app";
     j.detail=e instanceof Engine.Fail?((Engine.Fail)e).said:String.valueOf(e);
     if(kind.equals("net")&&j.when.equals("wifi")&&!Follow.wifi(this)){j.state=WAIT;j.line="";keep(this);Later.plan(this);return;} // it goes on with the Wi-Fi
-    if(kind.equals("net")&&!j.edit()&&++tries<=5&&back(j,tries))continue;
+    if(kind.equals("net")&&(!j.edit()||j.write())&&++tries<=5&&back(j,tries))continue;
     if(j.paused&&!j.cancelled){rest(this,j);return;}
     if(j.cancelled){jobs.remove(j);Engine.wipe(dir(this,j));return;}
     if((kind.equals("other")||kind.equals("link"))&&!renewed&&!j.edit()){
@@ -481,6 +497,11 @@ public class Work extends Service {
    return;
   }
   boolean ok=j.state==DONE;int id=j.id.hashCode();
+  if(j.write()){
+   Intent at=Main.show(this,j.src,j.title,j.type,j.key.startsWith("http")?j.key:"",j.item,j.length);
+   getSystemService(NotificationManager.class).notify("done",id,note(DONE,ok?"النص جاهز":"لم يكتمل النص",ok?j.name():j.why).setAutoCancel(true).setSmallIcon(ok?android.R.drawable.stat_sys_download_done:android.R.drawable.stat_notify_error)
+    .setContentIntent(PendingIntent.getActivity(this,id,at,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT)).build());return;
+  }
   Notification.Builder n=note(DONE,ok?j.series()?"السلسلة جاهزة، "+Archive.clips(j.pieces.size()):j.edit()?j.limit<0?"حُفظ الصوت":j.limit>0?"صار الملف أصغر":"حُفظ المقطع":"اكتمل التحميل":j.edit()?"لم يكتمل تجهيز الملف":"لم يكتمل التحميل",ok?j.name():j.why).setAutoCancel(true).setContentIntent(open(ok?1:j.app()?2:0))
    .setSmallIcon(ok?android.R.drawable.stat_sys_download_done:android.R.drawable.stat_notify_error);
   if(ok){
