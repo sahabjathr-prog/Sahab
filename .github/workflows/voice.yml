@@ -1,0 +1,26 @@
+# Makes what writes the words from the sound (see voice/build.sh) and puts it in the prerelease "voice", once for each of its versions.
+# By hand only, on the owner's word: phones fetch voice-ar-1.zip from there, and the build takes the two programs.
+name: voice
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  voice:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Build
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.2.12479018' >/dev/null || true
+          rustup toolchain install 1.92.0 --profile minimal && rustup default 1.92.0
+          NDK=$ANDROID_HOME/ndk/27.2.12479018 bash voice/build.sh
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view voice >/dev/null 2>&1 || gh release create voice --prerelease --latest=false --title "كتابة النص من الصوت" --notes "ينزّله سحاب وحده عند أول استعمال. لا تنزّله يدويًا."
+          cd out/voice/pack && gh release upload voice write-arm64-v8a write-armeabi-v7a voice-ar-1.zip SHA256
