@@ -238,6 +238,11 @@ public class ShotTest{
   View root=a.getWindow().getDecorView();shot(a,"play_nowords",false);Assert.assertNotNull(find(root,"أحضر النص"));Assert.assertEquals(true,play("playing",new Class[0]));
   find(root,"أحضر النص").performClick();idle();Assert.assertEquals(1,jobs().size());words(app);jobs().clear();idleFor(1500);Assert.assertNull(find(root,"أحضر النص"));
   play("go",new Class[]{int.class},266500);idleFor(900);idle();shot(a,"play_video",false);
+  {android.widget.ListView li=(android.widget.ListView)get(a,"list");java.lang.reflect.Method tp=li.getClass().getDeclaredMethod("top"),sz=li.getClass().getDeclaredMethod("size");tp.setAccessible(true);sz.setAccessible(true);
+   li.scrollListBy(30);idleFor(100);li.scrollListBy(1);float y=(Float)tp.invoke(li)+(Float)sz.invoke(li)/2;int first=li.getFirstVisiblePosition();touch(li,0,10,y);Assert.assertEquals(true,get(li,"held"));int lh=li.getHeight();touch(li,2,10,lh*.6f);idleFor(50);shot(a,"words_pull",false);int mid=li.getFirstVisiblePosition();Assert.assertTrue(first+" "+mid,mid>100&&mid<150);
+   touch(li,2,10,lh+50);idleFor(50);Assert.assertEquals(199,li.getLastVisiblePosition());touch(li,2,10,-50);idleFor(50);Assert.assertEquals(0,li.getFirstVisiblePosition());touch(li,1,10,-50);Assert.assertEquals(false,get(li,"held"));Assert.assertEquals(true,play("playing",new Class[0]));
+   idleFor(6000);touch(li,0,li.getWidth()-40,60);Assert.assertEquals(false,get(li,"held"));touch(li,3,li.getWidth()-40,60);}
+  play("go",new Class[]{int.class},266500);idleFor(5000);
   find(root,"إضافة ترجمة وضبطها").performClick();idle();for(int i=0;i<3;i++)find(root,"الترجمة أبعد").performClick();idle();Assert.assertNotNull(find(root,"تتأخر 1.5"));Assert.assertEquals(1500,get(get(a,"words"),"shift"));shot(a,"play_tune",false);for(int i=0;i<3;i++)find(root,"الترجمة أبكر").performClick();idle();Assert.assertNotNull(find(root,"في وقتها"));find(root,"إضافة ترجمة وضبطها").performClick();idle();
   // the finger: across (to the left = forward), up at the right, up at the left, twice at the left side
   View v=(View)get(a,"screen");int w=v.getWidth(),h=v.getHeight();int at=(Integer)play("at",new Class[0]);
@@ -291,6 +296,13 @@ public class ShotTest{
   Application app=RuntimeEnvironment.getApplication();Robolectric.setupContentProvider(Fake.class,"fake");jobs().clear();play("close",new Class[0]);app.getSharedPreferences("local",0).edit().remove("places").putInt("mode",2).putString("archive","[{\"uri\":\"content://fake/1\",\"name\":\"شرح درس الكسور للصف الرابع\",\"url\":\"https://youtu.be/abcdefghijk\",\"size\":45678901,\"length\":725}]").commit();
   Class<? extends Activity> W=(Class<? extends Activity>)Class.forName("app.sahab.video.Watch");Intent i=watch(app,2,"audio/mp4","سورة الملك",820000);i.putExtra("url","");
   org.robolectric.android.controller.ActivityController<? extends Activity> c=Robolectric.buildActivity(W,i).setup();Activity a=c.get();idleFor(600);play("go",new Class[]{int.class},508000);idleFor(600);shot(a,"play_sound",false);
+  // the finger on the cloud of a sound: held, across, twice; a touch stops it
+  {Object pl=((List)get(a,"panels")).get(0);View rd=(View)get(pl,"ride"),cv=(View)((View)get(a,"tip")).getParent();int w=cv.getWidth(),h=cv.getHeight();float px=a.getResources().getDisplayMetrics().density;
+   touch(cv,0,w*.3f,h*.5f);idleFor(600);Assert.assertEquals(2f,get(null,"Play.speed"));Assert.assertEquals("2×",get(rd,"say"));Assert.assertTrue(rd.isShown());Assert.assertTrue(((View)get(a,"tip")).isShown());shot(a,"sound_hold",false);touch(cv,1,w*.3f,h*.5f);idleFor(300);Assert.assertFalse(rd.isShown());Assert.assertEquals(1f,get(null,"Play.speed"));Assert.assertEquals(true,play("playing",new Class[0]));
+   int at=(Integer)play("at",new Class[0]);touch(cv,0,w*.8f,h*.5f);idleFor(1200);Assert.assertEquals(-1,get(rd,"way"));touch(cv,1,w*.8f,h*.5f);idleFor(300);Assert.assertTrue((Integer)play("at",new Class[0])<at);
+   at=(Integer)play("at",new Class[0]);touch(cv,0,w*.6f,h*.5f);for(int q=1;q<6;q++)touch(cv,2,w*(.6f-q*.05f),h*.5f);idle();Assert.assertTrue(((String)get(rd,"say")).startsWith("+"));touch(cv,1,w*.35f,h*.5f);idleFor(300);Assert.assertTrue((Integer)play("at",new Class[0])>at+3000);
+   float l=a.getWindow().getAttributes().screenBrightness;drag(cv,w*.2f,h*.2f,w*.2f,h*.8f);Assert.assertEquals(l,a.getWindow().getAttributes().screenBrightness,0);touch(cv,0,w*.5f,h*.5f);touch(cv,1,w*.5f,h*.5f);idleFor(400);Assert.assertEquals(false,play("playing",new Class[0]));touch(cv,0,w*.5f,h*.5f);touch(cv,1,w*.5f,h*.5f);idleFor(400);Assert.assertEquals(true,play("playing",new Class[0]));
+   play("go",new Class[]{int.class},508000);idleFor(400);}
   find(a.getWindow().getDecorView(),"بعد 30 دقيقة").performClick();idle();
   Service s=Robolectric.buildService((Class<? extends Service>)Class.forName("app.sahab.video.Play")).create().startCommand(0,1).get();Assert.assertNotNull(Shadows.shadowOf(s).getLastForegroundNotification());
   c.pause().stop().destroy();Assert.assertEquals(true,play("playing",new Class[0]));

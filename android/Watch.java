@@ -177,9 +177,12 @@ public class Watch extends Look{
  void sound(LinearLayout all){
   // the cloud is still here: it may be a recitation
   mark=new Mark();mark.setClickable(false);mark.setOnClickListener(null);mark.setClickable(false);
-  boolean small=words!=null||getResources().getConfiguration().screenHeightDp<640;all.addView(mark,-1,dp(small?110:190));
-  TextView n=label(track.name,20,ink);n.setTypeface(bold);n.setGravity(Gravity.CENTER);n.setMaxLines(2);n.setEllipsize(android.text.TextUtils.TruncateAt.END);add(all,n,0);
+  boolean small=words!=null||getResources().getConfiguration().screenHeightDp<640;LinearLayout cover=box(false);cover.addView(mark,-1,dp(small?110:190));
+  TextView n=label(track.name,20,ink);n.setTypeface(bold);n.setGravity(Gravity.CENTER);n.setMaxLines(2);n.setEllipsize(android.text.TextUtils.TruncateAt.END);add(cover,n,0);
+  // the same finger as over a film: across, held, twice; nothing up and down
+  FrameLayout f=new FrameLayout(this);f.addView(cover,-1,-2);tip=tips();f.addView(tip,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));f.setOnTouchListener(new Finger());all.addView(f,-1,-2);
  }
+ TextView tips(){TextView t=label("",15,Color.WHITE);t.setTypeface(bold);t.setGravity(Gravity.CENTER);t.setBackground(round(0xa0101b2e,16));t.setPadding(dp(14),dp(4),dp(14),dp(4));t.setCompoundDrawablePadding(dp(10));t.setVisibility(8);t.setTextDirection(View.TEXT_DIRECTION_LTR);return t;}
  /** When it should stop by itself. */
  void night(LinearLayout all){
   LinearLayout row=box(true);TextView t=label("يتوقف بعد",15,ink);t.setCompoundDrawables(null,null,symbol(MOON,20,secondary()),null);t.setCompoundDrawablePadding(dp(8));row.addView(t);
@@ -215,7 +218,7 @@ public class Watch extends Look{
   over=new FrameLayout(this);screen.addView(over,-1,-1);
   ride=new Ride(null);FrameLayout.LayoutParams rp=new FrameLayout.LayoutParams(-1,dp(104),Gravity.BOTTOM);screen.addView(ride,rp);
   screen.addView(said,new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL));
-  tip=label("",15,Color.WHITE);tip.setTypeface(bold);tip.setGravity(Gravity.CENTER);tip.setBackground(round(0xa0101b2e,16));tip.setPadding(dp(14),dp(4),dp(14),dp(4));tip.setCompoundDrawablePadding(dp(10));tip.setVisibility(8);tip.setTextDirection(View.TEXT_DIRECTION_LTR);
+  tip=tips();
   screen.addView(tip,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL)); // at the edge: the middle belongs to the film
   screen.setOnTouchListener(new Finger());screen.setContentDescription("الفيديو");
   area.addView(screen,1,1);
@@ -355,7 +358,7 @@ public class Watch extends Look{
     public void onStopTrackingTouch(SeekBar b){dragging=false;if(peek!=null)peek.hide();Play.go((int)(b.getProgress()*(long)Play.length()/1000));if(full)show(true);Watch.this.sync();}
     public void onProgressChanged(SeekBar b,int v,boolean user){if(user){int at=(int)(v*(long)Play.length()/1000);from.setText(time(at/1000));if(dragging&&peek!=null)peek.at(b,at);else if(!dragging)Play.go(at);}}
    });
-   FrameLayout both=new FrameLayout(Watch.this);both.addView(bar,-1,-1);marks=new Marks(dark);both.addView(marks,-1,-1);part=new Again(dark);part.setVisibility(8);both.addView(part,-1,-1);if(!dark&&!sound){ride=new Ride(this);both.addView(ride,-1,-1);}l.addView(both,-1,dp(46));
+   FrameLayout both=new FrameLayout(Watch.this);both.addView(bar,-1,-1);marks=new Marks(dark);both.addView(marks,-1,-1);part=new Again(dark);part.setVisibility(8);both.addView(part,-1,-1);if(!dark){ride=new Ride(this);both.addView(ride,-1,-1);}l.addView(both,-1,dp(46));
    LinearLayout t=box(true);t.setPadding(dp(10),0,dp(10),0);from=label("0:00",13,dark?Color.WHITE:secondary());to=label("",13,dark?Color.WHITE:secondary());to.setGravity(Gravity.LEFT);loop=label("",15,dark?Color.WHITE:ink);loop.setTypeface(bold);loop.setGravity(Gravity.CENTER);loop.setPadding(dp(14),0,dp(14),0);loop.setCompoundDrawablePadding(dp(7));loop.setMinHeight(dp(40));GradientDrawable g=round(dark?0x73000000:night?0x1cffffff:0x66ffffff,20);g.setStroke(dp(1),dark||night?0x38ffffff:0x99ffffff);InsetDrawable in=new InsetDrawable(g,0,dp(4),0,dp(4));loop.setBackground(new LayerDrawable(new Drawable[]{in,touch()}));loop.setPadding(dp(14),0,dp(14),0);loop.setMaxLines(1);named(loop);loop.setOnClickListener(v->{part();if(full)show(true);});
    for(TextView x:new TextView[]{from,loop,to}){if(x!=loop)x.setPadding(0,0,0,0);t.addView(x,x==loop?new LinearLayout.LayoutParams(-2,dp(48)):new LinearLayout.LayoutParams(0,-2,1));}l.addView(t,-1,-2);
    // large letters, but all of it stays in one line
@@ -406,6 +409,43 @@ public class Watch extends Look{
  }
  void lift(int y){if(said==null||said.getTag()!=null&&(Integer)said.getTag()==y)return;said.setTag(y);if(fx)said.animate().translationY(-y).setDuration(130).start();else said.setTranslationY(-y);}
  final Runnable off=()->{if(ride!=null)ride.setVisibility(8);for(Panel p:panels)if(p.ride!=null)p.ride.setVisibility(8);if(over!=null&&(tip==null||tip.getVisibility()!=0))over.setAlpha(1);lift(0);};
+ /** The pill itself, its middle at x, kept between two sides. way: its arrows, 0 = none. */
+ final Paint pill=new Paint(1),inPill=new Paint(1);
+ void pill(Canvas c,String say,int way,float x,float y,float left,float right){
+  Paint p=pill,t=inPill;t.setTypeface(bold);t.setColor(Color.WHITE);t.setTextAlign(Paint.Align.CENTER);t.setTextSize(dp(17));float s=dp(18),w=pill(say,way),h=dp(36),m=Math.max(left+w/2+dp(2),Math.min(right-w/2-dp(2),x));
+  RectF r=new RectF(m-w/2,y-h/2,m+w/2,y+h/2);p.setStyle(Paint.Style.FILL);p.setColor(0xff000000);p.setShadowLayer(dp(5),0,dp(2),0x70000000);p.setShader(new LinearGradient(r.right,0,r.left,0,0xffff9434,0xffff4a00,Shader.TileMode.CLAMP));c.drawRoundRect(r,h/2,h/2,p);p.setShader(null);p.clearShadowLayer();
+  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(Color.WHITE);c.drawRoundRect(r,h/2,h/2,p);
+  float mid=m;if(way!=0){ // the arrows go first, the way the time goes
+   Drawable d=symbol(way>0?FAST:REW,18,Color.WHITE);float e=way>0?r.left+dp(13):r.right-dp(13)-s;c.save();c.translate(e,y-s/2);d.setBounds(0,0,(int)s,(int)s);d.draw(c);c.restore();mid+=way*(s+dp(6))/2;
+  }
+  Rect n=new Rect();t.getTextBounds("0",0,1,n);c.drawText(say,mid,y-n.exactCenterY(),t); // by its digits, which the font sets high
+ }
+ float pill(String say,int way){inPill.setTypeface(bold);inPill.setTextSize(dp(17));return inPill.measureText(say)+dp(28)+(way==0?0:dp(24));}
+ /** How long a part is, while one of its ends is pulled: inside it, or beside it, away from the finger, when it is too short. */
+ void length(Canvas c,int ms,boolean first,float xa,float xb,float y,float width){
+  String s=time(ms/1000)+(ms%1000>=100?"."+ms%1000/100:"");float w=pill(s,0);boolean in=xa-xb>w+dp(24);pill(c,s,0,in?(xa+xb)/2:first?xb-dp(16)-w/2:xa+dp(16)+w/2,y,0,width);
+ }
+ /** The lines of the words: its bar can be pulled, and says to which time. */
+ class Lines extends ListView{
+  boolean held;float gap;long moved;Lines(){super(Watch.this);}
+  float size(){return Math.max(dp(28),getHeight()*(float)computeVerticalScrollExtent()/Math.max(1,computeVerticalScrollRange()));}
+  float top(){return (getHeight()-size())*computeVerticalScrollOffset()/Math.max(1f,computeVerticalScrollRange()-computeVerticalScrollExtent());}
+  protected void onScrollChanged(int a,int b,int c,int d){super.onScrollChanged(a,b,c,d);moved=SystemClock.uptimeMillis();}
+  boolean grip(MotionEvent e){return e.getX()<dp(32)&&SystemClock.uptimeMillis()-moved<1800&&computeVerticalScrollRange()>computeVerticalScrollExtent()*2&&e.getY()>top()-dp(14)&&e.getY()<top()+size()+dp(14);}
+  public boolean onInterceptTouchEvent(MotionEvent e){if(e.getActionMasked()==MotionEvent.ACTION_DOWN&&grip(e)){take(e);return true;}return super.onInterceptTouchEvent(e);}
+  void take(MotionEvent e){held=true;gap=e.getY()-top();getParent().requestDisallowInterceptTouchEvent(true);setScrollbarFadingEnabled(false);smoothScrollBy(0,0);invalidate();}
+  public boolean onTouchEvent(MotionEvent e){
+   int k=e.getActionMasked();if(!held&&k==MotionEvent.ACTION_DOWN&&grip(e))take(e);if(!held)return super.onTouchEvent(e);
+   touched=SystemClock.uptimeMillis();
+   if(k==MotionEvent.ACTION_MOVE){float f=Math.max(0,Math.min(1,(e.getY()-gap)/Math.max(1,getHeight()-size())));setSelection(Math.round(f*Math.max(0,getCount()-getChildCount()+1)));invalidate();}
+   else if(k==MotionEvent.ACTION_UP||k==MotionEvent.ACTION_CANCEL){held=false;setScrollbarFadingEnabled(true);moved=touched;invalidate();}
+   return true;
+  }
+  protected void dispatchDraw(Canvas c){
+   super.dispatchDraw(c);int i=getFirstVisiblePosition();if(!held||words==null||i<0||i>=rows.size())return;
+   pill(c,time(words.from[rows.get(i)]/1000),0,dp(26)+pill("00:00",0)/2,Math.max(dp(28),Math.min(getHeight()-dp(28),top()+size()/2)),dp(22),getWidth());
+  }
+ }
  class Ride extends View{
   final Panel of;String say="";int way,at,was=-1;final Paint p=new Paint(1),t=new Paint(1);
   Ride(Panel of){super(Watch.this);this.of=of;setVisibility(8);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);t.setTypeface(bold);t.setColor(Color.WHITE);}
@@ -419,13 +459,7 @@ public class Watch extends Look{
     t.setShadowLayer(dp(3),0,dp(1),0xc0000000);t.setTextSize(dp(13));t.setTextAlign(Paint.Align.RIGHT);c.drawText(time(0),x(0),y+dp(25),t);t.setTextAlign(Paint.Align.LEFT);c.drawText(time(Play.length()/1000),x(Play.length()),y+dp(25),t);
    }
    if(was>=0){p.setColor(of!=null&&!night?0xff132a46:0xe6ffffff);float a=x(was);c.drawRect(Math.min(a,now),y-dp(4),Math.max(a,now),y+dp(4),p);}
-   t.clearShadowLayer();t.setTextAlign(Paint.Align.CENTER);t.setTextSize(dp(17));float s=dp(18),w=t.measureText(say)+dp(28)+(way==0?0:s+dp(6)),h=dp(36),m=Math.max(w/2+dp(2),Math.min(getWidth()-w/2-dp(2),now));
-   r.set(m-w/2,y-h/2,m+w/2,y+h/2);p.setColor(0xff000000);p.setShadowLayer(dp(5),0,dp(2),0x70000000);p.setShader(new LinearGradient(r.right,0,r.left,0,0xffff9434,0xffff4a00,Shader.TileMode.CLAMP));c.drawRoundRect(r,h/2,h/2,p);p.setShader(null);p.clearShadowLayer();
-   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(Color.WHITE);c.drawRoundRect(r,h/2,h/2,p);p.setStyle(Paint.Style.FILL);
-   float mid=m;if(way!=0){ // the arrows go first, the way the time goes
-    Drawable d=symbol(way>0?FAST:REW,18,Color.WHITE);float e=way>0?r.left+dp(13):r.right-dp(13)-s;c.save();c.translate(e,y-s/2);d.setBounds(0,0,(int)s,(int)s);d.draw(c);c.restore();mid+=way*(s+dp(6))/2;
-   }
-   Rect n=new Rect();t.getTextBounds("0",0,1,n);c.drawText(say,mid,y-n.exactCenterY(),t); // by its digits, which the font sets high
+   pill(c,say,way,now,y,0,getWidth());t.setTextAlign(Paint.Align.CENTER);t.setTextSize(dp(17));float h=dp(36);
    if(of==null){t.setShadowLayer(dp(3),0,dp(1),0xc0000000);String now_=time(at/1000);c.drawText(now_,Math.max(t.measureText(now_)/2,Math.min(getWidth()-t.measureText(now_)/2,now)),y-h/2-dp(9),t);}
   }
  }
@@ -443,6 +477,7 @@ public class Watch extends Look{
    p.setColor(accent);p.setShader(new LinearGradient(xb,0,Math.max(xb+1,xa),0,0xffff5a1f,0xffff9a3c,Shader.TileMode.CLAMP));c.drawRect(xb,y-dp(7),xa,y+dp(7),p);p.setShader(null);
    int at=Play.at();if(at>=w0&&at<=w1){p.setColor(at<a||at>b?dark?Color.WHITE:ink:Color.WHITE);c.drawRoundRect(x(at)-dp(3)/2f,y-dp(12),x(at)+dp(3)/2f,y+dp(12),dp(2),dp(2),p);}
    for(float x:new float[]{xa,xb}){p.setColor(accent);c.drawRoundRect(x-dp(7),y-dp(16),x+dp(7),y+dp(16),dp(7),dp(7),p);p.setColor(Color.WHITE);c.drawRoundRect(x-dp(4),y-dp(13),x+dp(4),y+dp(13),dp(4),dp(4),p);}
+   if(held())length(c,b-a,hold==1,xa,xb,y,getWidth());
   }
   public boolean onTouchEvent(MotionEvent e){
    float x=e.getX();int k=e.getActionMasked();
@@ -563,6 +598,7 @@ public class Watch extends Look{
     if(mode==2){p.setColor(Color.WHITE);for(int k=1,n=Math.min(Edit.MOST,Edit.split(a,b,each*1000,Collections.emptyList()).size());k<n;k++){float m=x(a+k*(each*1000-Edit.SPARE));if(m>xb+dp(9))c.drawRect(m-dp(1),y-r,m+dp(1),y+r,p);}}
     int at=Play.at();if(at>=w0&&at<=w1){p.setColor(ink);c.drawRoundRect(x(at)-dp(1),y-dp(14),x(at)+dp(1),y+dp(14),dp(1),dp(1),p);}
     for(float x:new float[]{xa,xb}){p.setColor(accent);c.drawRoundRect(x-dp(8),y-dp(20),x+dp(8),y+dp(20),dp(8),dp(8),p);p.setColor(Color.WHITE);c.drawRoundRect(x-dp(1),y-dp(7),x+dp(1),y+dp(7),dp(1),dp(1),p);}
+    if(hold>0)length(c,b-a,hold==1,xa,xb,y,getWidth());
    }
    public boolean onTouchEvent(MotionEvent e){
     float x=e.getX();
@@ -701,7 +737,7 @@ public class Watch extends Look{
   if(writing)while(head.getChildCount()>2)head.removeViewAt(2); // nothing to search or keep yet
   if(!writing&&words.made){TextView n=label("كتبه سحاب من الصوت، وقد يخطئ. لا تعتمد عليه في القرآن والحديث.",13,secondary());n.setGravity(Gravity.CENTER);n.setPadding(dp(8),dp(5),dp(8),dp(5));GradientDrawable g=bg(night?0x14ffffff:0x18234263);g.setCornerRadius(dp(12));n.setBackground(g);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(dp(4),0,dp(4),dp(4));all.addView(n,p);}
   rows=new ArrayList<>();for(int i=0;words!=null&&i<words.said.length;i++)rows.add(i);
-  list=slim(new ListView(this));list.setDivider(null);list.setSelector(new ColorDrawable(0));list.setVerticalFadingEdgeEnabled(true);list.setFadingEdgeLength(dp(22));list.setCacheColorHint(0);
+  list=slim(new Lines());list.setDivider(null);list.setSelector(new ColorDrawable(0));list.setVerticalFadingEdgeEnabled(true);list.setFadingEdgeLength(dp(22));list.setCacheColorHint(0);
   list.setAdapter(new BaseAdapter(){
    public int getCount(){return rows.size();}public Object getItem(int i){return i;}public long getItemId(int i){return rows.get(i);}
    public View getView(int i,View v,ViewGroup g){
@@ -772,7 +808,7 @@ public class Watch extends Look{
  void tip(int icon,String s,int part){
   // what lies over the film gives way for as long as it is seen
   if(over!=null&&icon!=LOCK)over.setAlpha(0);
-  int y=dp(8);WindowInsets in=screen.getRootWindowInsets();if(full&&in!=null&&in.getDisplayCutout()!=null)y+=in.getDisplayCutout().getSafeInsetTop();
+  int y=dp(8);WindowInsets in=tip.getRootWindowInsets();if(full&&in!=null&&in.getDisplayCutout()!=null)y+=in.getDisplayCutout().getSafeInsetTop();
   FrameLayout.LayoutParams at=(FrameLayout.LayoutParams)tip.getLayoutParams();if(at.topMargin!=y){at.topMargin=y;tip.setLayoutParams(at);}
   tip.setText(s);Drawable d=symbol(icon,20,Color.WHITE);
   if(part>=0){ // how much, as a small bar beside the sign
@@ -789,7 +825,7 @@ public class Watch extends Look{
   // held down at the left half it runs forward, at the right half backwards; the finger then moved along goes faster, and against it slower
   final float[] gears={.5f,1,2,3,4,8,16};int gear,dir;boolean back,hint;
   void hold(){
-   if(what!=0||!Play.ready)return;fast=true;back=x>stage.getWidth()/2f;gear=2;dir=0;speedWas=Play.speed;int n=prefs.getInt("rush",0);hint=n<4;if(hint)prefs.edit().putInt("rush",n+1).apply();
+   if(what!=0||!Play.ready)return;fast=true;back=x>stage.getWidth()/2f;gear=2;dir=0;speedWas=Play.speed;String k=track.sound()?"rushed":"rush";int n=prefs.getInt(k,0);hint=n<4;if(hint)prefs.edit().putInt(k,n+1).apply();
    stage.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);rush();clock.postDelayed(running,100);
   }
   void rush(){float g=gears[gear];if(!back&&g<=4&&Play.playing())Play.speed(g,false);Play.rush(back?-g:g);said();}
@@ -808,7 +844,7 @@ public class Watch extends Look{
      x=e.getX();y=e.getY();what=0;fast=false;from=aim=Play.at();down=e.getEventTime();v.getParent().requestDisallowInterceptTouchEvent(true);
      clock.postDelayed(held,480);return true;
     case MotionEvent.ACTION_POINTER_DOWN:
-     if(e.getPointerCount()!=2||fast)return true;clock.removeCallbacks(held);if(what==1){dragging=false;Play.go(from);off.run();}
+     if(e.getPointerCount()!=2||fast||track.sound())return true;clock.removeCallbacks(held);if(what==1){dragging=false;Play.go(from);off.run();}
      what=4;gap=gap(e);z0=zoom;fx0=(e.getX(0)+e.getX(1))/2;fy0=(e.getY(0)+e.getY(1))/2;return true;
     case MotionEvent.ACTION_MOVE:
      if(what==4){
@@ -819,7 +855,7 @@ public class Watch extends Look{
      if(fast){int far=(int)((back?dx:-dx)/dp(36)),g=Math.max(0,Math.min(gears.length-1,2+far));if(g!=gear){gear=g;dir=1;v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);rush();}return true;}
      if(what==0){
       if(Math.max(Math.abs(dx),Math.abs(dy))<slop*1.3f)return true;clock.removeCallbacks(held);
-      what=Math.abs(dx)>Math.abs(dy)?1:x>w/2f?2:3;x=e.getX();y=e.getY();dx=dy=0;
+      what=Math.abs(dx)>Math.abs(dy)?1:track.sound()?5:x>w/2f?2:3;x=e.getX();y=e.getY();dx=dy=0;
       vol=am.getStreamVolume(AudioManager.STREAM_MUSIC)/(float)max;light=getWindow().getAttributes().screenBrightness;
       if(light<0)try{light=(float)Math.sqrt(android.provider.Settings.System.getInt(getContentResolver(),android.provider.Settings.System.SCREEN_BRIGHTNESS)/255f);}catch(Exception z){light=.6f;}else light=(float)Math.sqrt(light);
      }
