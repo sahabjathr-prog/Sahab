@@ -24,7 +24,7 @@ public class Play extends Service{
 
  static void open(Context c,Track t){
   if(now!=null&&now.uri.equals(t.uri)&&mp!=null&&why.isEmpty()){if(t.from>0){now.from=t.from;if(ready){go(t.from);if(!wants)play();}}return;}
-  drop();app=c.getApplicationContext();now=t;why="";ready=false;wants=true;width=height=0;
+  drop();if(follows!=t)boost=100;app=c.getApplicationContext();now=t;why="";ready=false;wants=true;width=height=0;
   speed=app.getSharedPreferences("local",0).getFloat("rate",1);
   mp=new MediaPlayer();MediaPlayer me=mp;
   try{
@@ -33,7 +33,7 @@ public class Play extends Service{
    if(surface!=null&&!t.sound())mp.setSurface(surface);
    mp.setOnVideoSizeChangedListener((m,w,h)->{if(m==mp){width=w;height=h;tell();}});
    mp.setOnPreparedListener(m->{
-    if(m!=mp)return;ready=true;if(m.getDuration()>0)now.length=m.getDuration()/1000;
+    if(m!=mp)return;ready=true;if(boost>100)boost(boost);if(m.getDuration()>0)now.length=m.getDuration()/1000;
     int at=place(app,now.uri.toString());if(now.from>0)go(now.from);else if(at>3000&&at<m.getDuration()-5000)go(at);
     if(wants)play();else tell();
    });
@@ -52,6 +52,17 @@ public class Play extends Service{
   }catch(Exception e){bad();}
   tell();
  }
+ /** Louder than the phone goes: 100 = as it is, 300 = three times. Android's own loudener holds the peaks back, so that it does not crackle.
+  It stays for the rest of a row and ends with the player, so that the next sound does not startle. */
+ static final int LOUDEST=300;static int boost=100;private static android.media.audiofx.LoudnessEnhancer loud;
+ static int gain(int p){return (int)Math.round(2000*Math.log10(Math.max(100,p)/100.0));}
+ /** False when this phone does not do it. */
+ static boolean boost(int p){
+  p=Math.max(100,Math.min(LOUDEST,p));if(mp==null)return false;
+  try{if(loud==null){if(p==100){boost=100;return true;}loud=new android.media.audiofx.LoudnessEnhancer(mp.getAudioSessionId());}loud.setTargetGain(gain(p));loud.setEnabled(p>100);boost=p;return true;}
+  catch(RuntimeException|LinkageError e){quiet();boost=100;return false;}
+ }
+ private static void quiet(){if(loud!=null)try{loud.release();}catch(RuntimeException ignored){}loud=null;}
  /** What comes after this one in its list or group; null when there is none. */
  static Track next;
  static Track follows;
@@ -148,12 +159,12 @@ public class Play extends Service{
  static void show(Surface s){surface=s;if(mp!=null&&now!=null&&!now.sound())try{mp.setSurface(s);}catch(RuntimeException ignored){}}
  /** Lets go of the file alone; the service and the phone's controls stay for the one that follows. */
  private static void drop(){
-  if(mp!=null)keep(false);Early.end();if(mp!=null)mp.release();
+  if(mp!=null)keep(false);Early.end();quiet();if(mp!=null)mp.release();
   run=0;main.removeCallbacks(roll);mp=null;now=null;next=null;ready=wants=seeking=false;aim=-1;why="";a=-1;b=0;main.removeCallbacks(beat);main.removeCallbacks(on);main.removeCallbacks(again);
  }
  /** Forgets it: the page of a video was left, or the small bar was closed. */
  static void close(){
-  drop();sleep(0);
+  drop();sleep(0);boost=100;
   if(app!=null){if(focus!=null)app.getSystemService(AudioManager.class).abandonAudioFocusRequest(focus);if(!starting)app.stopService(new Intent(app,Play.class));app.getSystemService(NotificationManager.class).cancel(2);}
   if(session!=null){session.release();session=null;}
   tell();

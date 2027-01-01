@@ -248,6 +248,10 @@ public class ShotTest{
   View v=(View)get(a,"screen");int w=v.getWidth(),h=v.getHeight();int at=(Integer)play("at",new Class[0]);
   drag(v,w*.7f,h*.5f,w*.4f,h*.5f);idleFor(400);int then=(Integer)play("at",new Class[0]);System.out.println("== drag "+at+" "+then);Assert.assertTrue(then>at+5000);
   android.media.AudioManager am=app.getSystemService(android.media.AudioManager.class);am.setStreamVolume(3,3,0);drag(v,w*.8f,h*.8f,w*.8f,h*.3f);idleFor(100);Assert.assertTrue(am.getStreamVolume(3)>5);shot(a,"play_vol",false);
+  {int top=am.getStreamMaxVolume(3);am.setStreamVolume(3,top-3,0);touch(v,0,w*.8f,h*.9f);for(int i=1;i<9;i++)touch(v,2,w*.8f,h*(.9f-i*.1f));idleFor(50);Assert.assertEquals("never past it in one pull",100,get(null,"Play.boost"));Assert.assertEquals(top,am.getStreamVolume(3));Assert.assertNotNull(find(root,"100%"));shot(a,"loud_end",false);touch(v,1,w*.8f,h*.1f);idleFor(900);
+   touch(v,0,w*.8f,h*.8f);for(int i=1;i<5;i++)touch(v,2,w*.8f,h*(.8f-i*.1f));int half=(Integer)get(null,"Play.boost");System.out.println("== loud "+half);Assert.assertTrue(half>110&&half<260);for(int i=5;i<9;i++)touch(v,2,w*.8f,h*(.8f-i*.1f));touch(v,2,w*.8f,-h*.9f);Assert.assertEquals(300,get(null,"Play.boost"));idleFor(50);shot(a,"loud_300",false);touch(v,1,w*.8f,-h);idleFor(900);
+   Assert.assertEquals(954,method("Play","gain").invoke(null,300));Assert.assertEquals(0,method("Play","gain").invoke(null,100));
+   drag(v,w*.8f,h*.4f,w*.8f,h*.8f);int less=(Integer)get(null,"Play.boost");Assert.assertTrue(""+less,less<300&&less>100);Assert.assertEquals(top,am.getStreamVolume(3));idleFor(900);drag(v,w*.8f,h*.4f,w*.8f,h*2.2f);Assert.assertEquals(100,get(null,"Play.boost"));Assert.assertTrue(am.getStreamVolume(3)<top);idleFor(900);method("Play","boost",1).invoke(null,200);}
   float l=a.getWindow().getAttributes().screenBrightness;drag(v,w*.2f,h*.3f,w*.2f,h*.8f);float l2=a.getWindow().getAttributes().screenBrightness;System.out.println("== light "+l+" "+l2);Assert.assertTrue(l2>0&&l2<1);
   idleFor(900);at=(Integer)play("at",new Class[0]);touch(v,0,w*.1f,h*.5f);touch(v,1,w*.1f,h*.5f);idleFor(60);touch(v,0,w*.1f,h*.5f);touch(v,1,w*.1f,h*.5f);idleFor(300);then=(Integer)play("at",new Class[0]);Assert.assertTrue(at+" "+then,then>=at+9900&&then<at+12000);
   // held down: forward at the left, backwards at the right; drawn along it goes faster, against it slower; up again it plays as before
@@ -307,8 +311,10 @@ public class ShotTest{
   Service s=Robolectric.buildService((Class<? extends Service>)Class.forName("app.sahab.video.Play")).create().startCommand(0,1).get();Assert.assertNotNull(Shadows.shadowOf(s).getLastForegroundNotification());
   c.pause().stop().destroy();Assert.assertEquals(true,play("playing",new Class[0]));
   Activity b=open(2,1f);call(b,"select",int.class,1);wait(b,"شرح درس");idleFor(300);shot(b,"play_mini",false);View r=b.getWindow().getDecorView();Assert.assertNotNull(find(r,"سورة الملك"));
+  Assert.assertEquals("another file begins as usual",100,get(null,"Play.boost"));method("Play","boost",1).invoke(null,200);
   idleFor(31*60000);Assert.assertEquals(false,play("playing",new Class[0]));
   find(r,"إغلاق المشغّل").performClick();idle();Assert.assertNull(find(r,"إغلاق المشغّل"));
+  Assert.assertEquals(100,get(null,"Play.boost"));
  }
  @Test public void subtitles()throws Exception{
   Application app=RuntimeEnvironment.getApplication();Class<?> W=Class.forName("app.sahab.video.Words");

@@ -813,17 +813,28 @@ public class Watch extends Look{
   tip.setText(s);Drawable d=symbol(icon,20,Color.WHITE);
   if(part>=0){ // how much, as a small bar beside the sign
    int w=dp(140),h=dp(24);Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);Paint p=new Paint(1);d.draw(c);
-   p.setColor(0x55ffffff);RectF r=new RectF(dp(36),dp(9),w,dp(15));c.drawRoundRect(r,dp(3),dp(3),p);p.setColor(accent);r.right=r.left+r.width()*part/100;c.drawRoundRect(r,dp(3),dp(3),p);d=new BitmapDrawable(getResources(),b);d.setBounds(0,0,w,h);
+   p.setColor(0x55ffffff);RectF r=new RectF(dp(36),dp(9),w,dp(15));c.drawRoundRect(r,dp(3),dp(3),p);float all=r.width(),one=all/(part>100?Play.LOUDEST/100f:1);p.setColor(accent);r.right=r.left+one*part/100;c.drawRoundRect(r,dp(3),dp(3),p);
+   if(part>100){p.setColor(0xffff3b30);c.drawRect(r.left+one,r.top,r.right-dp(2),r.bottom,p);p.setColor(Color.WHITE);c.drawRect(r.left+one-dp(1),r.top-dp(3),r.left+one+dp(1),r.bottom+dp(3),p);} // past the mark: more than the phone gives
+   d=new BitmapDrawable(getResources(),b);d.setBounds(0,0,w,h);
   }
   tip.setCompoundDrawables(d,null,null,null);tip.setVisibility(0);clock.removeCallbacks(quiet);clock.postDelayed(quiet,700);
  }
  final Runnable quiet=()->{if(tip!=null)tip.setVisibility(8);if(over!=null&&(ride==null||ride.getVisibility()!=0))over.setAlpha(1);};
  class Finger implements View.OnTouchListener{
-  float x,y,vol,light;int what,from,aim;long down,tap;boolean fast;final int slop=ViewConfiguration.get(Watch.this).getScaledTouchSlop();
+  float x,y,vol,light;int what,from,aim,loud;boolean top;long down,tap;boolean fast;final int slop=ViewConfiguration.get(Watch.this).getScaledTouchSlop();
   final AudioManager am=getSystemService(AudioManager.class);final int max=am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
   final Runnable one=()->{if(full)show(!shown);else Play.toggle();},held=()->hold();
   // held down at the left half it runs forward, at the right half backwards; the finger then moved along goes faster, and against it slower
   final float[] gears={.5f,1,2,3,4,8,16};int gear,dir;boolean back,hint;
+  /** Up to what the phone has; from there only a new pull goes on, up to three times as loud: nobody gets there without meaning it. */
+  void louder(float by){
+   boolean more=loud>100||vol>=1;float l=more?loud/100f+by*2:vol+by;int b=!more?100:Math.max(100,Math.min(Play.LOUDEST,Math.round(l*10)*10));
+   float v=Math.max(0,Math.min(1,!more?l:l<1?vol-(1-l)/2:vol));int step=Math.round(v*max);if(step!=am.getStreamVolume(AudioManager.STREAM_MUSIC))try{am.setStreamVolume(AudioManager.STREAM_MUSIC,step,0);}catch(SecurityException ignored){}
+   if(b!=Play.boost&&!Play.boost(b)){tip(VOL,"100%\nلا يرفعه جوالك أكثر من ذلك",100);return;}
+   if(b>100){tip(VOL,b+"%"+(b>200?"\nاحذر مع السماعات":""),b);return;}
+   boolean end=!more&&l>=1.04f;if(end&&!top){top=true;stage.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);}
+   tip(VOL,Math.round(v*100)+"%"+(end?"\n\u2067اسحب ثانية حتى \u2066300%\u2069\u2069":""),Math.round(v*100));
+  }
   void hold(){
    if(what!=0||!Play.ready)return;fast=true;back=x>stage.getWidth()/2f;gear=2;dir=0;speedWas=Play.speed;String k=track.sound()?"rushed":"rush";int n=prefs.getInt(k,0);hint=n<4;if(hint)prefs.edit().putInt(k,n+1).apply();
    stage.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);rush();clock.postDelayed(running,100);
@@ -855,8 +866,8 @@ public class Watch extends Look{
      if(fast){int far=(int)((back?dx:-dx)/dp(36)),g=Math.max(0,Math.min(gears.length-1,2+far));if(g!=gear){gear=g;dir=1;v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);rush();}return true;}
      if(what==0){
       if(Math.max(Math.abs(dx),Math.abs(dy))<slop*1.3f)return true;clock.removeCallbacks(held);
-      what=Math.abs(dx)>Math.abs(dy)?1:track.sound()?5:x>w/2f?2:3;x=e.getX();y=e.getY();dx=dy=0;
-      vol=am.getStreamVolume(AudioManager.STREAM_MUSIC)/(float)max;light=getWindow().getAttributes().screenBrightness;
+      what=Math.abs(dx)>Math.abs(dy)?1:x>w/2f?2:track.sound()?5:3;x=e.getX();y=e.getY();dx=dy=0;
+      vol=am.getStreamVolume(AudioManager.STREAM_MUSIC)/(float)max;loud=Play.boost;top=false;light=getWindow().getAttributes().screenBrightness;
       if(light<0)try{light=(float)Math.sqrt(android.provider.Settings.System.getInt(getContentResolver(),android.provider.Settings.System.SCREEN_BRIGHTNESS)/255f);}catch(Exception z){light=.6f;}else light=(float)Math.sqrt(light);
      }
      if(what==1&&Play.ready){
@@ -866,8 +877,7 @@ public class Watch extends Look{
       dragging=true;for(Panel p:panels){p.bar.setProgress(all>0?(int)(aim*1000L/all):0);p.from.setText(time(aim/1000));}
       ride((by<0?"−":"+")+time(Math.abs(by)),0,aim,from);Play.go(aim);
      }else if(what==2){
-      float now=Math.max(0,Math.min(1,vol-dy/h*1.15f));int step=Math.round(now*max);if(step!=am.getStreamVolume(AudioManager.STREAM_MUSIC))try{am.setStreamVolume(AudioManager.STREAM_MUSIC,step,0);}catch(SecurityException ignored){}
-      tip(VOL,Math.round(now*100)+"%",Math.round(now*100));
+      louder(-dy/Math.max(h,dp(220))*1.15f);
      }else if(what==3){
       // the eye feels the dark steps more, so the finger moves along a square
       float now=Math.max(.08f,Math.min(1,light-dy/h*1.15f));WindowManager.LayoutParams a=getWindow().getAttributes();a.screenBrightness=now*now;getWindow().setAttributes(a);tip(SUN,Math.round(now*100)+"%",Math.round(now*100));
