@@ -230,6 +230,7 @@ public class ShotTest{
  }
  static void idleFor(int ms){Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms));}
  static Object play(String n,Class<?>[] c,Object... v)throws Exception{java.lang.reflect.Method m=Class.forName("app.sahab.video.Play").getDeclaredMethod(n,c);m.setAccessible(true);return m.invoke(null,v);}
+ static void m0(Activity a)throws Exception{java.lang.reflect.Method m=a.getClass().getDeclaredMethod("show",boolean.class);m.setAccessible(true);m.invoke(a,true);idleFor(100);}
  @Test public void player()throws Exception{
   Application app=RuntimeEnvironment.getApplication();Shadows.shadowOf(app.getPackageManager()).setSystemFeature("android.software.picture_in_picture",true);Robolectric.setupContentProvider(Fake.class,"fake");jobs().clear();play("close",new Class[0]);app.getSharedPreferences("local",0).edit().remove("places").putBoolean("named",true).putInt("mode",1).putString("archive","[{\"uri\":\"content://fake/1\",\"name\":\"شرح درس الكسور للصف الرابع\",\"url\":\"https://youtu.be/abcdefghijk\",\"size\":45678901,\"length\":725},{\"uri\":\"content://fake/2\",\"name\":\"سورة الملك\",\"url\":\"\",\"size\":9678901,\"length\":820}]").commit();
   Class<? extends Activity> W=(Class<? extends Activity>)Class.forName("app.sahab.video.Watch");
@@ -248,14 +249,22 @@ public class ShotTest{
   {float px=a.getResources().getDisplayMetrics().density;for(int side=0;side<2;side++){
    float x0=w*(side==0?.3f:.7f),s0=side==0?-1:1,way=-s0;play("go",new Class[]{int.class},350000);idleFor(500);touch(v,0,x0,h*.5f);idleFor(500);
    if(side==0)Assert.assertEquals(2f,get(null,"Play.speed"));else Assert.assertEquals(-2f,pace(500),.3f);{View tp=(View)get(a,"tip");Assert.assertTrue("at the edge, not over the film's middle",tp.isShown()&&tp.getBottom()<v.getHeight()/4+20&&tp.getTop()<40);}shot(a,"play_hold"+side,false);
+   View pl=(View)get(((List)get(a,"panels")).get(0),"ride");Assert.assertTrue("the speed is on the line",pl.isShown());Assert.assertEquals("2×",get(pl,"say"));
    touch(v,2,x0+s0*px*80,h*.5f);if(side==0)Assert.assertEquals(4f,get(null,"Play.speed"));else Assert.assertEquals(-4f,pace(500),.3f);
    touch(v,2,x0+s0*px*150,h*.5f);Assert.assertEquals(16*way,pace(500),1f);
    touch(v,2,x0-s0*px*40,h*.5f);if(side==0)Assert.assertEquals(1f,get(null,"Play.speed"));else Assert.assertEquals(-1f,pace(500),.3f);
    touch(v,1,x0-s0*px*40,h*.5f);idleFor(300);Assert.assertEquals(1f,get(null,"Play.speed"));Assert.assertEquals(0f,get(null,"Play.run"));Assert.assertEquals(true,play("playing",new Class[0]));Assert.assertEquals(1f,pace(1000),.2f);}
+   Assert.assertFalse(((View)get(((List)get(a,"panels")).get(0),"ride")).isShown());Assert.assertEquals("the signs over the film are back",1f,((View)get(a,"over")).getAlpha(),0);
    // in a paused film too, which then stays paused; and not past the beginning
    play("pause",new Class[0]);play("go",new Class[]{int.class},1500);idleFor(300);touch(v,0,w*.8f,h*.5f);idleFor(2500);Assert.assertEquals(0,((Integer)play("at",new Class[0])).intValue());touch(v,1,w*.8f,h*.5f);idleFor(300);Assert.assertEquals(false,play("playing",new Class[0]));play("go",new Class[]{int.class},300000);play("play",new Class[0]);idleFor(300);}
   find(root,"سرعة التشغيل").performClick();idle();Assert.assertNotNull(find(root,"سرعة التشغيل 1.25"));
   find(root,"ملء الشاشة").performClick();idle();RuntimeEnvironment.setQualifiers("+land");c.configurationChange();idleFor(500);shot(a,"play_full",false);Assert.assertNotNull(find(root,"قفل اللمس"));
+  {View s=(View)get(a,"screen"),rd=(View)get(a,"ride"),ov=(View)get(a,"over");int fw=s.getWidth(),fh=s.getHeight();float px=a.getResources().getDisplayMetrics().density;play("go",new Class[]{int.class},350000);idleFor(300);
+   touch(s,0,fw*.3f,fh*.5f);idleFor(600);Assert.assertTrue(rd.isShown());Assert.assertEquals(0f,ov.getAlpha(),0);shot(a,"ride_hold",false);touch(s,2,fw*.3f-px*120,fh*.5f);idleFor(300);Assert.assertEquals("8×",get(rd,"say"));shot(a,"ride_fast",false);touch(s,1,fw*.3f-px*120,fh*.5f);idleFor(300);Assert.assertFalse(rd.isShown());Assert.assertEquals(1f,ov.getAlpha(),0);
+   app.getSharedPreferences("local",0).edit().putInt("rush",9).commit();touch(s,0,fw*.95f,fh*.5f);idleFor(900);shot(a,"ride_back",false);Assert.assertEquals(-1,get(rd,"way"));touch(s,1,fw*.95f,fh*.5f);idleFor(300);
+   touch(s,0,fw*.7f,fh*.5f);for(int i=1;i<8;i++)touch(s,2,fw*(.7f-i*.05f),fh*.5f);idle();Assert.assertTrue(((String)get(rd,"say")).startsWith("+"));shot(a,"ride_swipe",false);touch(s,1,fw*.35f,fh*.5f);idleFor(200);Assert.assertFalse(rd.isShown());
+   touch(s,0,fw*.05f,fh*.5f);touch(s,1,fw*.05f,fh*.5f);idleFor(60);touch(s,0,fw*.05f,fh*.5f);touch(s,1,fw*.05f,fh*.5f);idleFor(100);Assert.assertEquals("+10",get(rd,"say"));Assert.assertTrue(rd.isShown());shot(a,"ride_ten",false);idleFor(900);Assert.assertFalse(rd.isShown());Assert.assertEquals(1f,ov.getAlpha(),0);
+   play("go",new Class[]{int.class},266500);idleFor(300);m0(a);}
   find(root,"طريقة العرض").performClick();idleFor(100);find(root,"يتمدد في").performClick();idleFor(200);v=(View)get(a,"screen");View pic=(View)get(a,"video");Assert.assertEquals(v.getWidth(),pic.getLayoutParams().width);Assert.assertEquals(v.getHeight(),pic.getLayoutParams().height);shot(a,"play_shape",false);
   find(root,"الأبعاد الأصلية").performClick();idleFor(200);Assert.assertTrue(pic.getLayoutParams().height<v.getHeight()||pic.getLayoutParams().width<v.getWidth());
   pinch(v,200,400);idleFor(50);Assert.assertEquals(2f,pic.getScaleX(),.05f);pinch(v,400,150);idleFor(50);Assert.assertNull(find(root,"قفل اللمس"));find(root,"ملء الشاشة").performClick();idleFor(100);

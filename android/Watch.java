@@ -213,6 +213,7 @@ public class Watch extends Look{
   screen.addView(video,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
   said=label("",17,Color.WHITE);said.setTypeface(bold);said.setGravity(Gravity.CENTER);said.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);said.setBackground(round(0xa8000000,10));said.setPadding(dp(12),dp(3),dp(12),dp(4));said.setVisibility(8);
   over=new FrameLayout(this);screen.addView(over,-1,-1);
+  ride=new Ride(null);FrameLayout.LayoutParams rp=new FrameLayout.LayoutParams(-1,dp(104),Gravity.BOTTOM);screen.addView(ride,rp);
   screen.addView(said,new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL));
   tip=label("",15,Color.WHITE);tip.setTypeface(bold);tip.setGravity(Gravity.CENTER);tip.setBackground(round(0xa0101b2e,16));tip.setPadding(dp(14),dp(4),dp(14),dp(4));tip.setCompoundDrawablePadding(dp(10));tip.setVisibility(8);tip.setTextDirection(View.TEXT_DIRECTION_LTR);
   screen.addView(tip,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL)); // at the edge: the middle belongs to the film
@@ -341,7 +342,7 @@ public class Watch extends Look{
 
  /** The bar of the time and the five buttons under it. */
  class Panel{
-  boolean dark;SeekBar bar;Again part;Marks marks;LinearLayout many;TextView from,to,rate,loop;ImageView play,text;
+  boolean dark;SeekBar bar;Ride ride;Again part;Marks marks;LinearLayout many;TextView from,to,rate,loop;ImageView play,text;
   int color(){return dark?Color.WHITE:ink;}
   View view(boolean sound){
    LinearLayout l=box(false);if(dark)l.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0,0x80000000,0x80000000}));bar=new SeekBar(Watch.this);bar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);bar.setMax(1000);bar.setContentDescription("مكان التشغيل");
@@ -354,7 +355,7 @@ public class Watch extends Look{
     public void onStopTrackingTouch(SeekBar b){dragging=false;if(peek!=null)peek.hide();Play.go((int)(b.getProgress()*(long)Play.length()/1000));if(full)show(true);Watch.this.sync();}
     public void onProgressChanged(SeekBar b,int v,boolean user){if(user){int at=(int)(v*(long)Play.length()/1000);from.setText(time(at/1000));if(dragging&&peek!=null)peek.at(b,at);else if(!dragging)Play.go(at);}}
    });
-   FrameLayout both=new FrameLayout(Watch.this);both.addView(bar,-1,-1);marks=new Marks(dark);both.addView(marks,-1,-1);part=new Again(dark);part.setVisibility(8);both.addView(part,-1,-1);l.addView(both,-1,dp(46));
+   FrameLayout both=new FrameLayout(Watch.this);both.addView(bar,-1,-1);marks=new Marks(dark);both.addView(marks,-1,-1);part=new Again(dark);part.setVisibility(8);both.addView(part,-1,-1);if(!dark&&!sound){ride=new Ride(this);both.addView(ride,-1,-1);}l.addView(both,-1,dp(46));
    LinearLayout t=box(true);t.setPadding(dp(10),0,dp(10),0);from=label("0:00",13,dark?Color.WHITE:secondary());to=label("",13,dark?Color.WHITE:secondary());to.setGravity(Gravity.LEFT);loop=label("",15,dark?Color.WHITE:ink);loop.setTypeface(bold);loop.setGravity(Gravity.CENTER);loop.setPadding(dp(14),0,dp(14),0);loop.setCompoundDrawablePadding(dp(7));loop.setMinHeight(dp(40));GradientDrawable g=round(dark?0x73000000:night?0x1cffffff:0x66ffffff,20);g.setStroke(dp(1),dark||night?0x38ffffff:0x99ffffff);InsetDrawable in=new InsetDrawable(g,0,dp(4),0,dp(4));loop.setBackground(new LayerDrawable(new Drawable[]{in,touch()}));loop.setPadding(dp(14),0,dp(14),0);loop.setMaxLines(1);named(loop);loop.setOnClickListener(v->{part();if(full)show(true);});
    for(TextView x:new TextView[]{from,loop,to}){if(x!=loop)x.setPadding(0,0,0,0);t.addView(x,x==loop?new LinearLayout.LayoutParams(-2,dp(48)):new LinearLayout.LayoutParams(0,-2,1));}l.addView(t,-1,-2);
    // large letters, but all of it stays in one line
@@ -393,6 +394,39 @@ public class Watch extends Look{
   protected void onDraw(Canvas c){
    if(parts==null||all<=0)return;float in=dp(14),w=getWidth()-2*in,y=getHeight()/2f,now=getWidth()-in-w*at/all;p.setColor(dark?0xe6000000:night?0xff0c1a33:0xffffffff);
    for(int i=1;i<parts.length();i++){float x=getWidth()-in-w*from(i)/all;if(from(i)<all&&Math.abs(x-now)>dp(13))c.drawRect(x-dp(1),y-dp(4),x+dp(1),y+dp(4),p);}
+  }
+ }
+ // ---- while the finger moves the time: a pill on the line itself says how fast, or how far
+ Ride ride;
+ /** say = what the pill says, way = 1 forward, -1 back, 0 without arrows, was = where it began, or -1. */
+ void ride(String say,int way,int at,int was){
+  Ride r=full?ride:panels.isEmpty()?null:panels.get(0).ride;if(r==null||Play.length()<=0)return;
+  r.say=say;r.way=way;r.at=at;r.was=was;r.setVisibility(0);r.invalidate();clock.removeCallbacks(off);
+  if(full){over.setAlpha(0);int low=((FrameLayout.LayoutParams)said.getLayoutParams()).bottomMargin;lift(Math.max(0,dp(112)-low));}
+ }
+ void lift(int y){if(said==null||said.getTag()!=null&&(Integer)said.getTag()==y)return;said.setTag(y);if(fx)said.animate().translationY(-y).setDuration(130).start();else said.setTranslationY(-y);}
+ final Runnable off=()->{if(ride!=null)ride.setVisibility(8);for(Panel p:panels)if(p.ride!=null)p.ride.setVisibility(8);if(over!=null&&(tip==null||tip.getVisibility()!=0))over.setAlpha(1);lift(0);};
+ class Ride extends View{
+  final Panel of;String say="";int way,at,was=-1;final Paint p=new Paint(1),t=new Paint(1);
+  Ride(Panel of){super(Watch.this);this.of=of;setVisibility(8);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);t.setTypeface(bold);t.setColor(Color.WHITE);}
+  float x(int ms){if(of!=null&&of.part.getVisibility()==0)return of.part.x(Math.max(of.part.w0,Math.min(of.part.w1,ms)));float in=dp(of!=null?14:42);return getWidth()-in-(getWidth()-2*in)*Math.min(1,ms/(float)Math.max(1,Play.length()));}
+  protected void onDraw(Canvas c){
+   float y=of!=null?getHeight()/2f:getHeight()-dp(38),now=x(at);RectF r=new RectF();
+   if(of==null){ // on the whole screen the line comes with it, and both its ends
+    p.setColor(0xff000000);p.setShader(new LinearGradient(0,0,0,getHeight(),0,0xb8000000,Shader.TileMode.CLAMP));c.drawRect(0,0,getWidth(),getHeight(),p);p.setShader(null);
+    p.setColor(0x55ffffff);c.drawRoundRect(x(Play.length()),y-dp(4),x(0),y+dp(4),dp(4),dp(4),p);
+    p.setColor(0xff000000);p.setShader(new LinearGradient(now,0,Math.max(now+1,x(0)),0,new int[]{0xffff7526,0xffc6b6bb,0xff57a6ff},null,Shader.TileMode.CLAMP));c.drawRoundRect(now,y-dp(4),x(0),y+dp(4),dp(4),dp(4),p);p.setShader(null);
+    t.setShadowLayer(dp(3),0,dp(1),0xc0000000);t.setTextSize(dp(13));t.setTextAlign(Paint.Align.RIGHT);c.drawText(time(0),x(0),y+dp(25),t);t.setTextAlign(Paint.Align.LEFT);c.drawText(time(Play.length()/1000),x(Play.length()),y+dp(25),t);
+   }
+   if(was>=0){p.setColor(of!=null&&!night?0xff132a46:0xe6ffffff);float a=x(was);c.drawRect(Math.min(a,now),y-dp(4),Math.max(a,now),y+dp(4),p);}
+   t.clearShadowLayer();t.setTextAlign(Paint.Align.CENTER);t.setTextSize(dp(17));float s=dp(18),w=t.measureText(say)+dp(28)+(way==0?0:s+dp(6)),h=dp(36),m=Math.max(w/2+dp(2),Math.min(getWidth()-w/2-dp(2),now));
+   r.set(m-w/2,y-h/2,m+w/2,y+h/2);p.setColor(0xff000000);p.setShadowLayer(dp(5),0,dp(2),0x70000000);p.setShader(new LinearGradient(r.right,0,r.left,0,0xffff9434,0xffff4a00,Shader.TileMode.CLAMP));c.drawRoundRect(r,h/2,h/2,p);p.setShader(null);p.clearShadowLayer();
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(Color.WHITE);c.drawRoundRect(r,h/2,h/2,p);p.setStyle(Paint.Style.FILL);
+   float mid=m;if(way!=0){ // the arrows go first, the way the time goes
+    Drawable d=symbol(way>0?FAST:REW,18,Color.WHITE);float e=way>0?r.left+dp(13):r.right-dp(13)-s;c.save();c.translate(e,y-s/2);d.setBounds(0,0,(int)s,(int)s);d.draw(c);c.restore();mid+=way*(s+dp(6))/2;
+   }
+   Rect n=new Rect();t.getTextBounds("0",0,1,n);c.drawText(say,mid,y-n.exactCenterY(),t); // by its digits, which the font sets high
+   if(of==null){t.setShadowLayer(dp(3),0,dp(1),0xc0000000);String now_=time(at/1000);c.drawText(now_,Math.max(t.measureText(now_)/2,Math.min(getWidth()-t.measureText(now_)/2,now)),y-h/2-dp(9),t);}
   }
  }
  static final int[] TIMES={3,5,10,0};
@@ -747,7 +781,7 @@ public class Watch extends Look{
   }
   tip.setCompoundDrawables(d,null,null,null);tip.setVisibility(0);clock.removeCallbacks(quiet);clock.postDelayed(quiet,700);
  }
- final Runnable quiet=()->{if(tip!=null)tip.setVisibility(8);if(over!=null)over.setAlpha(1);};
+ final Runnable quiet=()->{if(tip!=null)tip.setVisibility(8);if(over!=null&&(ride==null||ride.getVisibility()!=0))over.setAlpha(1);};
  class Finger implements View.OnTouchListener{
   float x,y,vol,light;int what,from,aim;long down,tap;boolean fast;final int slop=ViewConfiguration.get(Watch.this).getScaledTouchSlop();
   final AudioManager am=getSystemService(AudioManager.class);final int max=am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
@@ -759,7 +793,10 @@ public class Watch extends Look{
    stage.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);rush();clock.postDelayed(running,100);
   }
   void rush(){float g=gears[gear];if(!back&&g<=4&&Play.playing())Play.speed(g,false);Play.rush(back?-g:g);said();}
-  void said(){float g=gears[gear];tip(back?REW:FAST,(g<1?"0.5":""+(int)g)+"×   "+time(Play.at()/1000)+(hint&&dir==0?back?"\nاسحب يمينًا للأسرع":"\nاسحب يسارًا للأسرع":""),-1);clock.removeCallbacks(quiet);}
+  void said(){
+   float g=gears[gear];ride((g<1?"0.5":""+(int)g)+"×",back?-1:1,Play.at(),-1);
+   if(hint&&dir==0){tip(back?REW:FAST,back?"اسحب يمينًا للأسرع":"اسحب يسارًا للأسرع",-1);clock.removeCallbacks(quiet);}else if(tip.getVisibility()==0)tip.setVisibility(8);
+  }
   final Runnable running=new Runnable(){public void run(){if(!fast)return;said();sync();clock.postDelayed(this,100);}};
   float speedWas,gap,z0,fx0,fy0;
   float gap(MotionEvent e){return Math.max(1,(float)Math.hypot(e.getX(0)-e.getX(1),e.getY(0)-e.getY(1)));}
@@ -771,7 +808,7 @@ public class Watch extends Look{
      x=e.getX();y=e.getY();what=0;fast=false;from=aim=Play.at();down=e.getEventTime();v.getParent().requestDisallowInterceptTouchEvent(true);
      clock.postDelayed(held,480);return true;
     case MotionEvent.ACTION_POINTER_DOWN:
-     if(e.getPointerCount()!=2||fast)return true;clock.removeCallbacks(held);if(what==1){dragging=false;Play.go(from);}
+     if(e.getPointerCount()!=2||fast)return true;clock.removeCallbacks(held);if(what==1){dragging=false;Play.go(from);off.run();}
      what=4;gap=gap(e);z0=zoom;fx0=(e.getX(0)+e.getX(1))/2;fy0=(e.getY(0)+e.getY(1))/2;return true;
     case MotionEvent.ACTION_MOVE:
      if(what==4){
@@ -791,7 +828,7 @@ public class Watch extends Look{
       int all=Play.length();float part=-dx/w,span=Math.max(60000,Math.min(all*.35f,900000));
       aim=(int)Math.max(0,Math.min(all,from+Math.signum(part)*Math.pow(Math.abs(part),1.35)*span));int by=(aim-from)/1000;
       dragging=true;for(Panel p:panels){p.bar.setProgress(all>0?(int)(aim*1000L/all):0);p.from.setText(time(aim/1000));}
-      tip(by<0?AGAIN:PLAY,time(aim/1000)+"   "+(by<0?"−":"+")+time(Math.abs(by)),-1);Play.go(aim);
+      ride((by<0?"−":"+")+time(Math.abs(by)),0,aim,from);Play.go(aim);
      }else if(what==2){
       float now=Math.max(0,Math.min(1,vol-dy/h*1.15f));int step=Math.round(now*max);if(step!=am.getStreamVolume(AudioManager.STREAM_MUSIC))try{am.setStreamVolume(AudioManager.STREAM_MUSIC,step,0);}catch(SecurityException ignored){}
       tip(VOL,Math.round(now*100)+"%",Math.round(now*100));
@@ -802,15 +839,15 @@ public class Watch extends Look{
      return true;
     case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:
      clock.removeCallbacks(held);
-     if(fast){fast=false;clock.removeCallbacks(running);Play.rush(0);Play.speed(speedWas,false);tip.setVisibility(8);sync();return true;}
-     if(what==1){dragging=false;Play.go(aim);if(full&&shown)show(true);sync();return true;}
+     if(fast){fast=false;clock.removeCallbacks(running);Play.rush(0);Play.speed(speedWas,false);quiet.run();off.run();sync();return true;}
+     if(what==1){dragging=false;Play.go(aim);off.run();if(full&&shown)show(true);sync();return true;}
      if(what==4){ // out of the page = the whole screen, and back
       if(!full&&zoom>1.12f)full(true);else if(full&&zoom<.86f)full(false);else if(!full||zoom<1.06f){panX=panY=0;zoom(1);}
       return true;
      }
      if(what!=0||e.getActionMasked()==MotionEvent.ACTION_CANCEL)return true;
      long now=e.getEventTime();float side=x/w;
-     if(now-tap<300&&(side<.36f||side>.64f)){clock.removeCallbacks(one);tap=now-1;Play.step(side<.36f?10000:-10000);tip(side<.36f?PLAY:AGAIN,(side<.36f?"+10":"−10"),-1);}
+     if(now-tap<300&&(side<.36f||side>.64f)){clock.removeCallbacks(one);tap=now-1;{int by=side<.36f?10000:-10000,was=Play.at();Play.step(by);ride(by>0?"+10":"−10",0,Math.max(0,Math.min(Play.length(),was+by)),was);clock.postDelayed(off,700);}}
      else{tap=now;clock.removeCallbacks(one);clock.postDelayed(one,side<.36f||side>.64f?300:0);}
      v.playSoundEffect(SoundEffectConstants.CLICK);return true;
    }
